@@ -107,20 +107,22 @@
                   @switch (column.key) {
                     @case ('employee') {
                       <td>
-                      <div class="cell-strong">{{ employee.firstName }} {{ employee.lastName }}</div>
-                    </td>
+                        <div class="cell-strong">
+                          {{ employee.firstName }} {{ employee.lastName }}
+                        </div>
+                      </td>
                     }
                     @case ('position') {
                       <td>{{ employee.position ?? '–' }}</td>
                     }
                     @case ('personalId') {
                       <td>
-                      @if (employee.personalId) {
-                        <code class="code-tag">{{ employee.personalId }}</code>
-                      } @else {
-                        <span class="muted">–</span>
-                      }
-                    </td>
+                        @if (employee.personalId) {
+                          <code class="code-tag">{{ employee.personalId }}</code>
+                        } @else {
+                          <span class="muted">–</span>
+                        }
+                      </td>
                     }
                     @case ('email') {
                       <td>{{ employee.email ?? '–' }}</td>
@@ -130,83 +132,98 @@
                     }
                     @case ('role') {
                       <td>
-                      <span
-                        class="badge"
-                        [class.badge--admin]="employee.role !== null"
-                        [class.badge--staff]="employee.role === null"
-                      >
-                        {{ (employee.role ? roleLabels[employee.role] : 'No role') | t }}
-                      </span>
-                      @if (employee.module && isSystemAdmin()) {
-                        <div class="cell-sub">{{ moduleLabels[employee.module] | t }}</div>
-                      }
-                    </td>
+                        <span
+                          class="badge"
+                          [class.badge--admin]="employee.role !== null"
+                          [class.badge--staff]="employee.role === null"
+                        >
+                          {{ (employee.role ? roleLabels[employee.role] : 'No role') | t }}
+                        </span>
+                        @if (employee.module && isSystemAdmin()) {
+                          <div class="cell-sub">{{ moduleLabels[employee.module] | t }}</div>
+                        }
+                      </td>
                     }
                     @case ('login') {
                       <td>
-                      @if (!canManage(employee)) {
-                        <span class="muted">{{ employee.username ?? '–' }}</span>
-                      } @else if (employee.username) {
-                        <code class="code-tag">{{ employee.username }}</code>
-                        <div>
-                          <button type="button" class="link-button" (click)="issueLogin(employee)">
-                            {{ 'Reset password' | t }}
-                          </button>
-                        </div>
-                        @if (employee.module === 'store') {
+                        @if (!canManage(employee)) {
+                          <span class="muted">{{ employee.username ?? '–' }}</span>
+                        } @else if (employee.username) {
+                          <code class="code-tag">{{ employee.username }}</code>
                           <div>
-                            <button type="button" class="link-button" (click)="resetPin(employee)">
-                              {{ 'Reset PIN' | t }}
+                            <button
+                              type="button"
+                              class="link-button"
+                              (click)="issueLogin(employee)"
+                            >
+                              {{ 'Reset password' | t }}
                             </button>
                           </div>
+                          @if (employee.module === 'store') {
+                            <div>
+                              <button
+                                type="button"
+                                class="link-button"
+                                (click)="resetPin(employee)"
+                              >
+                                {{ 'Reset PIN' | t }}
+                              </button>
+                            </div>
+                          }
+                        } @else if (canHaveLogin(employee)) {
+                          <button
+                            type="button"
+                            class="button button--secondary button--sm"
+                            (click)="issueLogin(employee)"
+                          >
+                            {{ 'Create login' | t }}
+                          </button>
+                        } @else {
+                          <span class="muted">–</span>
                         }
-                      } @else if (canHaveLogin(employee)) {
-                        <button
-                          type="button"
-                          class="button button--secondary button--sm"
-                          (click)="issueLogin(employee)"
-                        >
-                          {{ 'Create login' | t }}
-                        </button>
-                      } @else {
-                        <span class="muted">–</span>
-                      }
-                    </td>
+                      </td>
                     }
                     @case ('status') {
                       <td class="nowrap">
-                      <span
-                        class="badge"
-                        [class.badge--active]="employee.status === 'active'"
-                        [class.badge--inactive]="employee.status === 'former'"
-                      >
-                        {{ employee.status === 'active' ? ('Active' | t) : ('Former' | t) }}
-                      </span>
-                      @if (employee.endDate) {
-                        <div class="cell-sub">
-                          {{ (employee.status === 'former' ? 'since' : 'until') | t }}
-                          {{ employee.endDate | date: 'dd.MM.yyyy' }}
-                        </div>
-                      }
-                    </td>
+                        <span
+                          class="badge"
+                          [class.badge--active]="employee.status === 'active'"
+                          [class.badge--inactive]="employee.status === 'former'"
+                        >
+                          {{ employee.status === 'active' ? ('Active' | t) : ('Former' | t) }}
+                        </span>
+                        @if (employee.endDate) {
+                          <div class="cell-sub">
+                            {{ (employee.status === 'former' ? 'since' : 'until') | t }}
+                            {{ employee.endDate | date: 'dd.MM.yyyy' }}
+                          </div>
+                        }
+                      </td>
                     }
                     @case ('hireDate') {
                       <td class="nowrap">
-                      {{ employee.hireDate ? (employee.hireDate | date: 'dd.MM.yyyy') : '–' }}
-                    </td>
+                        {{ employee.hireDate ? (employee.hireDate | date: 'dd.MM.yyyy') : '–' }}
+                      </td>
                     }
                   }
                 }
                 <td>
                   <div class="icon-actions">
-                    <button type="button" class="icon-action" [title]="'View' | t" (click)="viewEmployee(employee)">
+                    <button
+                      type="button"
+                      class="icon-action"
+                      [title]="'View' | t"
+                      (click)="viewEmployee(employee)"
+                    >
                       <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
                     </button>
                     <button
                       type="button"
                       class="icon-action icon-action--danger"
                       [disabled]="!canManage(employee)"
-                      [title]="(canManage(employee) ? 'Remove' : 'You cannot remove this person') | t"
+                      [title]="
+                        (canManage(employee) ? 'Remove' : 'You cannot remove this person') | t
+                      "
                       (click)="deleteEmployee(employee)"
                     >
                       <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
@@ -257,9 +274,21 @@
         } @else {
           @if (person.role === 'manager' || places.manages.length > 0) {
             <div>
-              <h3 class="card-title">{{ (places.kind === 'store' ? 'Manages these stores' : 'Manages these warehouses') | t }}</h3>
+              <h3 class="card-title">
+                {{
+                  (places.kind === 'store' ? 'Manages these stores' : 'Manages these warehouses')
+                    | t
+                }}
+              </h3>
               @if (places.manages.length === 0) {
-                <p class="page-description">{{ (places.kind === 'store' ? 'No store yet. The Store admin picks the manager on Store → Stores.' : 'No warehouse yet. The WMS admin picks the manager on WMS → Warehouses.') | t }}</p>
+                <p class="page-description">
+                  {{
+                    (places.kind === 'store'
+                      ? 'No store yet. The Store admin picks the manager on Store → Stores.'
+                      : 'No warehouse yet. The WMS admin picks the manager on WMS → Warehouses.'
+                    ) | t
+                  }}
+                </p>
               } @else {
                 <table class="data-table">
                   <tbody>
@@ -281,7 +310,12 @@
           }
           @if (places.worksIn.length > 0 || person.role === 'cashier') {
             <div>
-              <h3 class="card-title">{{ (places.kind === 'store' ? 'Works in these stores' : 'Works in these warehouses') | t }}</h3>
+              <h3 class="card-title">
+                {{
+                  (places.kind === 'store' ? 'Works in these stores' : 'Works in these warehouses')
+                    | t
+                }}
+              </h3>
               @if (places.worksIn.length === 0) {
                 <p class="page-description">{{ 'None.' | t }}</p>
               } @else {
@@ -304,16 +338,37 @@
             </div>
           }
           @if (person.role === 'admin') {
-            <p class="page-description">{{ (places.kind === 'store' ? 'A module admin works with all of the company\'s stores.' : 'A module admin works with all of the company\'s warehouses.') | t }}</p>
-          } @else if (places.manages.length === 0 && places.worksIn.length === 0 && person.role !== 'manager' && person.role !== 'cashier') {
-            <p class="page-description">{{ (places.kind === 'store' ? 'Not linked to any store.' : 'Not linked to any warehouse.') | t }}</p>
+            <p class="page-description">
+              {{
+                (places.kind === 'store'
+                  ? "A module admin works with all of the company's stores."
+                  : "A module admin works with all of the company's warehouses."
+                ) | t
+              }}
+            </p>
+          } @else if (
+            places.manages.length === 0 &&
+            places.worksIn.length === 0 &&
+            person.role !== 'manager' &&
+            person.role !== 'cashier'
+          ) {
+            <p class="page-description">
+              {{
+                (places.kind === 'store'
+                  ? 'Not linked to any store.'
+                  : 'Not linked to any warehouse.'
+                ) | t
+              }}
+            </p>
           }
         }
       } @else {
         <p class="page-description">{{ 'Loading…' | t }}</p>
       }
       <div class="button-row form-actions">
-        <button type="button" class="button button--outline" (click)="viewing.set(null)">{{ 'Close' | t }}</button>
+        <button type="button" class="button button--outline" (click)="viewing.set(null)">
+          {{ 'Close' | t }}
+        </button>
       </div>
     </div>
   }

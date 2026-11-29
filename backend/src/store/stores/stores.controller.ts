@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CreateStoreDto, UpdateStoreDto } from './dto/store.dto.js';
 import {
@@ -30,7 +30,7 @@ export class StoresController {
   }
 
   @Get('options')
-  @Roles(UserRole.MODULE_ADMIN, UserRole.SYSTEM_ADMIN)
+  @Roles(...ADMIN_ROLES)
   options(
     @CurrentUser() user: AuthUser,
   ): Promise<{ managers: PersonRef[]; warehouses: WarehouseOption[] }> {
@@ -38,7 +38,7 @@ export class StoresController {
   }
 
   @Post()
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateStoreDto,
@@ -47,7 +47,7 @@ export class StoresController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -57,7 +57,7 @@ export class StoresController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
