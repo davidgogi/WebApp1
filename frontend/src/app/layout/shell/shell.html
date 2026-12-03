@@ -190,7 +190,7 @@
 
           @if (isSidebarOpen() && isStoreExpanded()) {
             <div class="shell-nav__submenu">
-              @if (isAdmin() || isManager()) {
+              @if (isManagerOrAbove()) {
                 <a
                   class="shell-nav__subitem"
                   routerLink="/store/stores"
@@ -222,7 +222,7 @@
               >
                 {{ 'Sales' | t }}
               </a>
-              @if (isAdmin() || isManager()) {
+              @if (isManagerOrAbove()) {
                 <a
                   class="shell-nav__subitem"
                   routerLink="/store/reports"

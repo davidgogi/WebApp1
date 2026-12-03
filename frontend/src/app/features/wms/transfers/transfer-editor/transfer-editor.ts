@@ -22,6 +22,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 interface EditableLine {
   productId: string | null;
@@ -69,7 +70,7 @@ export class TransferEditor implements OnInit {
   protected readonly warehouses = signal<WarehouseOption[]>([]);
   protected readonly sourceStock = signal<WarehouseStockRow[]>([]);
   protected readonly products = signal<ProductOption[]>([]);
-  protected readonly canCreateProducts = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly canCreateProducts = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   protected readonly isProductFormOpen = signal(false);
   protected readonly linkingIndex = signal<number | null>(null);
   protected readonly productNotice = signal('');

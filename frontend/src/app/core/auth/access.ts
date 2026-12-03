@@ -1,6 +1,16 @@
 import { AccessModule, Role, SessionUser } from './auth.model';
 
-export const ADMIN_ROLES: Role[] = ['system_admin', 'module_admin'];
+const COMPANY_ROLES: Role[] = ['cashier', 'manager', 'module_admin', 'system_admin'];
+
+export function atLeast(role: Role): Role[] {
+  return COMPANY_ROLES.slice(COMPANY_ROLES.indexOf(role));
+}
+
+export function isAtLeast(user: SessionUser | null | undefined, role: Role): boolean {
+  return !!user && COMPANY_ROLES.indexOf(user.role) >= COMPANY_ROLES.indexOf(role);
+}
+
+export const ADMIN_ROLES: Role[] = atLeast('module_admin');
 
 export function canAccessModule(user: SessionUser | null, module: AccessModule): boolean {
   if (!user || user.role === 'superuser') {

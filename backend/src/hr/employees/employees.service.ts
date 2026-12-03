@@ -10,7 +10,7 @@ import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Credentials, UsersService } from '../../auth/users.service.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { rankOf, UserRole } from '../../auth/user-role.enum.js';
 import { User } from '../../auth/user.entity.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { isUniqueViolation } from '../../common/is-unique-violation.js';
@@ -25,7 +25,7 @@ import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 
 const USER_ROLES: Record<EmployeeRole, UserRole> = {
-  [EmployeeRole.SYSTEM_ADMIN]: UserRole.MODULE_ADMIN,
+  [EmployeeRole.SYSTEM_ADMIN]: UserRole.SYSTEM_ADMIN,
   [EmployeeRole.ADMIN]: UserRole.MODULE_ADMIN,
   [EmployeeRole.MANAGER]: UserRole.MANAGER,
   [EmployeeRole.CASHIER]: UserRole.CASHIER,
@@ -74,7 +74,9 @@ export class EmployeesService {
       order: { createdAt: 'DESC' },
     });
 
-    return this.withUsernames(employees);
+    return this.withUsernames(
+      employees.filter((employee) => employee.role !== EmployeeRole.SYSTEM_ADMIN),
+    );
   }
 
   async findOne(actor: AuthUser, id: string): Promise<Employee> {
@@ -86,7 +88,7 @@ export class EmployeesService {
             where: { ...this.scope(actor), id },
           });
 
-    if (!employee) {
+    if (!employee || employee.role === EmployeeRole.SYSTEM_ADMIN) {
       throw new NotFoundException(`Employee ${id} not found`);
     }
 
@@ -101,10 +103,12 @@ export class EmployeesService {
       dto.module ?? null,
     );
 
-    const link =
-      actor.role === UserRole.MANAGER
-        ? await this.prepareWorkplaces(actor, workplaceIds ?? [])
-        : null;
+    const link = await this.prepareWorkplaces(
+      actor,
+      module,
+      role,
+      workplaceIds ?? [],
+    );
     const employee = this.employeesRepository.create({
       ...fields,
       role,
@@ -289,26 +293,50 @@ export class EmployeesService {
 
   private async prepareWorkplaces(
     actor: AuthUser,
+    module: AppModuleName | null,
+    role: EmployeeRole | null,
     ids: string[],
-  ): Promise<(person: Employee) => Promise<void>> {
+  ): Promise<((person: Employee) => Promise<void>) | null> {
     const uniqueIds = [...new Set(ids)];
-    const kind = actor.module === AppModuleName.WMS ? 'warehouse' : 'store';
-    if (uniqueIds.length === 0) {
+    const isManager = actor.role === UserRole.MANAGER;
+    const kind =
+      module === AppModuleName.WMS
+        ? 'warehouse'
+        : module === AppModuleName.STORE
+          ? 'store'
+          : null;
+    if (!kind) {
+      if (uniqueIds.length > 0) {
+        throw new BadRequestException(
+          'Only Store and WMS people work in stores or warehouses',
+        );
+      }
+      return null;
+    }
+    if (
+      uniqueIds.length === 0 &&
+      (isManager || role === EmployeeRole.CASHIER)
+    ) {
       throw new BadRequestException(
         `Choose the ${kind}(s) this person works in`,
       );
     }
+    if (uniqueIds.length === 0) {
+      return null;
+    }
     const where = {
       id: In(uniqueIds),
       companyId: actor.companyId!,
-      managerId: actor.employeeId!,
+      ...(isManager ? { managerId: actor.employeeId! } : {}),
     };
 
-    if (actor.module === AppModuleName.WMS) {
+    if (kind === 'warehouse') {
       const warehouses = await this.warehousesRepository.find({ where });
       if (warehouses.length !== uniqueIds.length) {
         throw new BadRequestException(
-          'You can only pick warehouses that you manage',
+          isManager
+            ? 'You can only pick warehouses that you manage'
+            : 'Pick warehouses of your company',
         );
       }
 
@@ -325,7 +353,11 @@ export class EmployeesService {
 
     const stores = await this.storesRepository.find({ where });
     if (stores.length !== uniqueIds.length) {
-      throw new BadRequestException('You can only pick stores that you manage');
+      throw new BadRequestException(
+        isManager
+          ? 'You can only pick stores that you manage'
+          : 'Pick stores of your company',
+      );
     }
     return async (person) => {
       await this.storeEmployeesRepository.save(
@@ -343,34 +375,13 @@ export class EmployeesService {
     role: EmployeeRole | null,
     requested: AppModuleName | null,
   ): { role: EmployeeRole | null; module: AppModuleName | null } {
-    let module = requested;
-
-    if (actor.role === UserRole.MODULE_ADMIN) {
-      if (role !== null && role !== EmployeeRole.MANAGER) {
-        throw new ForbiddenException(
-          'Module admins can only give the manager role',
-        );
-      }
-      module = actor.module;
-    } else if (actor.role === UserRole.MANAGER) {
-      if (
-        role !== null &&
-        !(role === EmployeeRole.CASHIER && actor.module === AppModuleName.STORE)
-      ) {
-        throw new ForbiddenException(
-          actor.module === AppModuleName.STORE
-            ? 'Managers can only give the cashier role'
-            : 'WMS managers can only add people without a role',
-        );
-      }
-      module = actor.module;
-    } else if (role === null) {
-      module = null;
-    } else if (role !== EmployeeRole.ADMIN) {
+    if (role !== null && this.rankOfRole(role) >= rankOf(actor.role)) {
       throw new ForbiddenException(
-        'The system admin can only give the module admin role',
+        'You can only give roles below your own',
       );
     }
+    const module =
+      actor.role === UserRole.SYSTEM_ADMIN ? requested : actor.module;
     if (role !== null && !module) {
       throw new BadRequestException('Choose a module for this role');
     }
@@ -387,23 +398,17 @@ export class EmployeesService {
 
   private assertCanChange(actor: AuthUser, employee: Employee): void {
     if (
-      actor.role === UserRole.MODULE_ADMIN &&
       employee.role !== null &&
-      employee.role !== EmployeeRole.MANAGER
+      this.rankOfRole(employee.role) >= rankOf(actor.role)
     ) {
       throw new ForbiddenException(
-        'Module admins can only change managers and people without a role',
+        'You can only change people below your own role',
       );
     }
-    if (
-      actor.role === UserRole.MANAGER &&
-      employee.role !== null &&
-      employee.role !== EmployeeRole.CASHIER
-    ) {
-      throw new ForbiddenException(
-        'Managers can only change cashiers and people without a role',
-      );
-    }
+  }
+
+  private rankOfRole(role: EmployeeRole): number {
+    return rankOf(USER_ROLES[role]);
   }
 
   private async syncLogin(employee: Employee): Promise<void> {

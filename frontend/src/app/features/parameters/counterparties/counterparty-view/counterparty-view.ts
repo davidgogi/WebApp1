@@ -28,7 +28,7 @@ import { Modal } from '../../../../shared/modal/modal';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { canAccessModule } from '../../../../core/auth/access';
+import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
 import { saveFile } from '../../../../shared/xlsx-import/xlsx-import.model';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -146,7 +146,7 @@ export class CounterpartyView implements OnInit {
     const counterparty = this.counterparty();
     return (
       this.canSeeReceipts() &&
-      this.auth.user()?.role === 'module_admin' &&
+      isAtLeast(this.auth.user(), 'module_admin') &&
       !!counterparty?.isSupplier &&
       counterparty.status === 'active'
     );

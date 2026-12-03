@@ -14,6 +14,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-categories-list',
@@ -33,7 +34,7 @@ export class CategoriesList implements OnInit {
   private readonly categoryService = inject(CategoryService);
   private readonly auth = inject(AuthService);
 
-  protected readonly canManage = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly canManage = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
 
   protected readonly EditIcon = PenLine;
   protected readonly DeleteIcon = Trash2;

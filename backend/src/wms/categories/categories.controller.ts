@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CategoriesService } from './categories.service.js';
 import { Category } from './category.entity.js';
@@ -29,7 +29,7 @@ export class CategoriesController {
   }
 
   @Post()
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateCategoryDto,
@@ -38,7 +38,7 @@ export class CategoriesController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -48,7 +48,7 @@ export class CategoriesController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

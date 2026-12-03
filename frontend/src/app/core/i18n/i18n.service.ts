@@ -36,8 +36,11 @@ export class I18nService {
 
   t(text: string, params?: TranslationParams): string {
     const template = DICTIONARIES[this.language()]?.[text] ?? text;
+
     return params
-      ? template.replace(/\{(\w+)\}/g, (match, key: string) => (key in params ? String(params[key] ?? '') : match))
+      ? template.replace(/\{(\w+)\}/g, (match, key: string) =>
+          key in params ? String(params[key] ?? '') : match,
+        )
       : template;
   }
 }

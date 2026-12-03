@@ -428,10 +428,11 @@ submodules are planned, so keep to the structure below.
     open; WMS refuses to make that warehouse main / inactive or delete it (`storeUsing` in the warehouses
     service, a raw query so WMS doesn't import Store). A store with register history can't be deleted.
     Who works in a store (`store_employees`) is set only when a Store manager adds someone in HR.
-  - *Roles*: Store admin = stores + managers + read everything, can't sell; manager = his stores, works a
-    register too, does returns, covers shortages, closes anyone's forgotten register in his store; cashier =
-    opens any free register of a store he works in (no fixed register per cashier, the user's choice), sells,
-    adds / takes out cash, closes his own. The system admin reads everything.
+  - *Roles* (see **Role hierarchy**): cashier = opens any free register of a store he works in (no fixed
+    register per cashier, the user's choice), sells, adds / takes out cash, closes his own; manager = all of
+    that in his stores, plus returns, covers shortages, closes anyone's forgotten register in his store; Store
+    admin = all of that in every store, plus stores, managers and the expense catalogue; the system admin =
+    everything the Store admin can.
   - **PIN** (`users.pin_hash`, scrypt like passwords, `select: false`): 4 digits, asked **only to open and to
     close a register** (the user's decision; RetailApp also asked it to enter the page). Set / changed on the
     Cash register page (`PUT /store/cash-register/pin`, the current PIN is needed to change it). "Reset PIN" on
@@ -445,7 +446,13 @@ submodules are planned, so keep to the structure below.
     (2026-11-24): two routes with the same path, the History one has `canMatch: [historyTab]` (reads the query
     param from `Router.currentNavigation()`), the old `/cash-register/cash-register-history` URL is a guard
     redirect (a plain `redirectTo` kept showing Ongoing). The two pages are near-copies (shared PIN / notices /
-    dialog code duplicated): merging them is a pending cleanup. The pill-style tabs are `.pill-tabs` in `styles.css`. **Close**:
+    dialog code duplicated): merging them is a pending cleanup. The pill-style tabs are `.pill-tabs` in `styles.css`. **Ongoing** (2026-12-03) shows *My register* and, for managers and up, **Open registers**
+    (`GET /store/cash-register/sessions/open`: the stores they manage with their register count, and every open
+    session in them, no period): a red **Forgotten** box on top (a session is `forgotten` when it was opened
+    before today, Tbilisi day; computed in `toViews`), then one row per store (open / total, expected cash,
+    forgotten count) that expands into its registers, with View / Close (closing someone else's register uses
+    the closer's own PIN). Search by person, store filter, "Only forgotten"; the pager counts stores; stores start
+    collapsed for every role and expand while a filter is on. Cashiers see only their own register. **Close**:
     counted cash + PIN; `expected_cash` and `variance` (counted − expected) are stored, a note is required when
     they differ, and a shortage gets `coverage_status` uncovered. **Shortage coverage** (`shortage_coverages`,
     CV-000001, by the store manager or Store admin, partial or full → partly_covered / covered) **also records an
@@ -568,18 +575,31 @@ Read this before adding any module, endpoint or page.
   migration moved the existing superuser across with the same id and password.
 - **Roles** (`auth/user-role.enum.ts`): `superuser` (a platform admin, see above; no company; own area), `system_admin` (whole
   company: HR + every bought module), `module_admin` (one module + HR limited to that module's people),
-  `manager` and `cashier` (one module only, never HR). A system admin is not an employee; the others are
-  an `Employee` + a `User` (login) linked by `users.employee_id`. Employees without a login are normal
-  (people without a role).
+  `manager` and `cashier` (one module only, never HR). Everyone, the system admin included, is an
+  `Employee` + a `User` (login) linked by `users.employee_id`. Employees without a login are normal
+  (people without a role). The system admin's employee row (role `system_admin`, no module) is created
+  with the company (migration `SystemAdminBecomesEmployee` linked the older ones); it exists so he can own
+  register shifts, and HR hides it (not listed, 404 on open / change / delete, not counted).
+- **Role hierarchy** (2026-12-03, the user's decision; it overrides older notes in this file that say
+  "read-only for the system admin", "WMS / Store admin only", "managers only", "can't sell"):
+  `cashier < manager < module_admin < system_admin`. Each role can do everything the roles below it can,
+  in its own module (the system admin in every bought module): the system admin and module admins open
+  registers, sell, return, cover shortages, create WMS documents, etc. Written in one place,
+  `auth/user-role.enum.ts`: `atLeast(role)` for `@Roles(...atLeast(UserRole.MANAGER))`, `isAtLeast(actor,
+  role)` in services, `ADMIN_ROLES` = `atLeast(MODULE_ADMIN)`; the frontend mirrors it in
+  `core/auth/access.ts`. Store uses `managesStore(actor, store)` (`store-scope.ts`: an admin manages every
+  store, a manager his own) and admins "work in" every store. Ownership rules stay: "my open register"
+  is still per person. Still system admin only: the audit log and the RS connection. Gap: nobody can reset
+  the system admin's register PIN (it needs the current one).
 - **Who adds whom**: the superuser creates a company (and its system admin's login) in the superuser
-  area. Everyone who has HR can add people **without a role** (no app access). Each level adds exactly
-  one role down: the **system admin gives only the module admin role** (his role-less people belong to
-  no module; he still sees and can remove/reset anyone in the company). A **module admin gives only
-  the manager role** (their own module is forced; if a manager is away they add another manager); his role-less
-  people are in his module but in no store. A **Store manager gives only the cashier role**; a **WMS manager
-  gives no role** (WMS has no cashiers). Either must tick which of his own stores / warehouses the
-  person works in; his HR page shows, and lets him remove / reset the login of, only the people of his
-  stores / warehouses. Module admins also *see* their module's cashiers but cannot change them.
+  area. Everyone who has HR can add people **without a role** (no app access). Each role gives only roles
+  **below its own** and changes only people below its own role (`resolveRoleAndModule` /
+  `assertCanChange` by rank): the system admin gives module admin, manager, cashier (any bought module;
+  his role-less people may have a module or none); a module admin gives manager or cashier (Store only)
+  in his own module; a Store manager gives cashier; a WMS manager no role. Nobody gives `system_admin`.
+  Workplaces: a manager must tick his own stores / warehouses; an admin may tick any of the company's
+  (required for a cashier). A manager's HR page shows, and lets him remove / reset the login of, only the
+  people of his stores / warehouses.
   Logins: username + one-time password, stored only as a scrypt hash ("Reset password" gets a new
   one). No emails yet: credentials are shown on screen. Manager-scoped HR knows about the Store and
   Warehouse entities (`store_employees`, `warehouse_employees`), a deliberate exception to module

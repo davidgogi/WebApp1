@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router, Routes } from '@angular/router';
+import { atLeast } from '../../core/auth/access';
 import { accessGuard } from '../../core/auth/auth.guards';
 
 const historyTab: CanMatchFn = () =>
@@ -9,7 +10,7 @@ export default [
   { path: '', pathMatch: 'full', redirectTo: 'cash-register' },
   {
     path: 'stores',
-    canActivate: [accessGuard('store', ['system_admin', 'module_admin', 'manager'])],
+    canActivate: [accessGuard('store', atLeast('manager'))],
     loadComponent: () => import('./stores/stores-list/stores-list').then((m) => m.StoresList),
   },
   {
@@ -36,7 +37,7 @@ export default [
   },
   {
     path: 'pos',
-    canActivate: [accessGuard('store', ['manager', 'cashier'])],
+    canActivate: [accessGuard('store', atLeast('cashier'))],
     loadComponent: () => import('./pos/pos-page/pos-page').then((m) => m.PosPage),
   },
   {
@@ -49,7 +50,7 @@ export default [
   },
   {
     path: 'reports',
-    canActivate: [accessGuard('store', ['system_admin', 'module_admin', 'manager'])],
+    canActivate: [accessGuard('store', atLeast('manager'))],
     loadComponent: () => import('./reports/reports-page/reports-page').then((m) => m.ReportsPage),
   },
   {

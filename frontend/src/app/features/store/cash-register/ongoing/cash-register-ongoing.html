@@ -109,16 +109,16 @@
             </div>
             <div class="button-row">
               <a class="button button--primary" routerLink="/store/pos">{{ 'Go to POS' | t }}</a>
-              <button type="button" class="button button--outline" (click)="dialog.set('in')">
+              <button type="button" class="button button--outline" (click)="act(open, 'in')">
                 {{ 'Add cash' | t }}
               </button>
-              <button type="button" class="button button--outline" (click)="dialog.set('out')">
+              <button type="button" class="button button--outline" (click)="act(open, 'out')">
                 {{ 'Take out cash' | t }}
               </button>
               <a class="button button--outline" [routerLink]="['/store/cash-register', open.id]">{{
                 'Details' | t
               }}</a>
-              <button type="button" class="button button--dark" (click)="dialog.set('close')">
+              <button type="button" class="button button--dark" (click)="act(open, 'close')">
                 {{ 'Close the register' | t }}
               </button>
             </div>
@@ -267,13 +267,197 @@
   } @else if (errorMessage()) {
     <p class="field-error">{{ errorMessage() | t }}</p>
   }
+
+  @if (seesOthers()) {
+    <div class="page-card">
+      <div class="open-head">
+        <h2 class="card-title">{{ 'Open registers' | t }}</h2>
+        <span class="muted">
+          {{ '{p0} open · {p1} forgotten' | t: { p0: totals().open, p1: totals().forgotten } }}
+        </span>
+      </div>
+
+      @if (isLoading()) {
+        <p class="page-description">{{ 'Loading…' | t }}</p>
+      } @else if (openStores().length === 0) {
+        <p class="page-description">{{ 'You do not manage a store yet.' | t }}</p>
+      } @else {
+        <div class="table-filters">
+          <div class="search-input table-filters__search">
+            <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
+            <input
+              class="text-input"
+              type="search"
+              [aria-label]="'Search people' | t"
+              [(ngModel)]="search"
+              [placeholder]="'Person working the register' | t"
+            />
+          </div>
+          @if (openStores().length > 1) {
+            <select class="text-select" [aria-label]="'Store' | t" [(ngModel)]="storeFilter">
+              <option value="">{{ 'All stores' | t }}</option>
+              @for (store of openStores(); track store.id) {
+                <option [value]="store.id">{{ store.name }}</option>
+              }
+            </select>
+          }
+          <label class="check-filter">
+            <input type="checkbox" [(ngModel)]="onlyForgotten" />
+            {{ 'Only forgotten' | t }}
+          </label>
+          <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
+        </div>
+
+        @if (forgottenSessions().length) {
+          <div class="forgotten-box">
+            <h3 class="forgotten-box__title">
+              {{ 'Forgotten registers ({p0})' | t: { p0: forgottenSessions().length } }}
+            </h3>
+            <p class="field-hint">
+              {{ 'Opened before today and still not closed. Count the cash and close them.' | t }}
+            </p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>{{ 'Store' | t }}</th>
+                    <th>{{ 'Register' | t }}</th>
+                    <th>{{ 'Person' | t }}</th>
+                    <th>{{ 'Opened' | t }}</th>
+                    <th>{{ 'Open for' | t }}</th>
+                    <th>{{ 'Expected cash' | t }}</th>
+                    <th>{{ 'Actions' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (session of forgottenSessions(); track session.id) {
+                    <tr>
+                      <td class="cell-strong">{{ session.storeName }}</td>
+                      <td class="cell-figure">#{{ session.registerNo }}</td>
+                      <td class="cell-nowrap">{{ session.cashierName }}</td>
+                      <td class="cell-nowrap">{{ session.openedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                      <td class="cell-nowrap">
+                        <span class="badge badge--cancelled">
+                          {{ daysOpen(session) === 1 ? ('1 day' | t) : ('{p0} days' | t: { p0: daysOpen(session) }) }}
+                        </span>
+                      </td>
+                      <td class="cell-figure">₾{{ session.expectedCash | number: '1.2-2' }}</td>
+                      <td>
+                        <div class="button-row">
+                          <a class="button button--outline button--sm" [routerLink]="['/store/cash-register', session.id]">
+                            {{ 'View' | t }}
+                          </a>
+                          @if (session.canClose) {
+                            <button type="button" class="button button--dark button--sm" (click)="act(session, 'close')">
+                              {{ 'Close' | t }}
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        @if (groups().length === 0) {
+          <p class="page-description">{{ 'No open register matches the filters.' | t }}</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ 'Register' | t }}</th>
+                  <th>{{ 'Person' | t }}</th>
+                  <th>{{ 'Opened' | t }}</th>
+                  <th>{{ 'Sales' | t }}</th>
+                  <th>{{ 'Net sales' | t }}</th>
+                  <th>{{ 'Expected cash' | t }}</th>
+                  <th>{{ 'Actions' | t }}</th>
+                </tr>
+              </thead>
+              @for (group of pages.items(); track group.store.id) {
+                <tbody>
+                  <tr class="store-row" (click)="toggle(group.store.id)">
+                    <td colspan="7">
+                      <div class="store-row__content">
+                        <lucide-icon
+                          [img]="isExpanded(group.store.id) ? CollapseIcon : ExpandIcon"
+                          [size]="16"
+                        ></lucide-icon>
+                        <span class="store-row__name">{{ group.store.name }}</span>
+                        <span class="muted">
+                          {{ '{p0} / {p1} open' | t: { p0: group.open, p1: group.store.registers } }}
+                        </span>
+                        @if (group.open) {
+                          <span class="muted">
+                            {{ 'expected ₾{p0}' | t: { p0: (group.expectedCash | number: '1.2-2') } }}
+                          </span>
+                        }
+                        @if (group.forgotten) {
+                          <span class="badge badge--cancelled">
+                            {{ '{p0} forgotten' | t: { p0: group.forgotten } }}
+                          </span>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                  @if (isExpanded(group.store.id)) {
+                    @for (session of group.sessions; track session.id) {
+                      <tr>
+                        <td class="cell-figure store-row__indent">#{{ session.registerNo }}</td>
+                        <td class="cell-nowrap">
+                          {{ session.cashierName }}
+                          @if (session.mine) {
+                            <span class="muted">({{ 'you' | t }})</span>
+                          }
+                        </td>
+                        <td class="cell-nowrap">
+                          {{ session.openedAt | date: 'dd.MM.yyyy HH:mm' }}
+                          @if (session.forgotten) {
+                            <span class="badge badge--cancelled">{{ 'Forgotten' | t }}</span>
+                          }
+                        </td>
+                        <td class="cell-figure">{{ session.metrics.salesCount }}</td>
+                        <td class="cell-figure">₾{{ session.metrics.netSales | number: '1.2-2' }}</td>
+                        <td class="cell-figure">₾{{ session.expectedCash | number: '1.2-2' }}</td>
+                        <td>
+                          <div class="button-row">
+                            <a class="button button--outline button--sm" [routerLink]="['/store/cash-register', session.id]">
+                              {{ 'View' | t }}
+                            </a>
+                            @if (session.canClose) {
+                              <button type="button" class="button button--dark button--sm" (click)="act(session, 'close')">
+                                {{ 'Close' | t }}
+                              </button>
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="7" class="muted store-row__indent">{{ 'No open registers.' | t }}</td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              }
+            </table>
+          </div>
+          <app-pager [pagination]="pages" />
+        }
+      }
+    </div>
+  }
 </div>
 
 <app-register-dialog
-  [session]="current()"
+  [session]="dialogSession()"
   [mode]="dialog()"
   (done)="onDialogDone($event)"
-  (closed)="dialog.set(null)"
+  (closed)="closeDialog()"
 />
 
 <app-modal [open]="pinOpen()" [title]="'Change PIN' | t" (closed)="pinOpen.set(false)">

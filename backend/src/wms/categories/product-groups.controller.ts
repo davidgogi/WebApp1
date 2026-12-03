@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import {
   CreateProductGroupDto,
@@ -21,7 +21,7 @@ import { ProductGroupsService } from './product-groups.service.js';
 
 @Controller('categories/:categoryId/groups')
 @Access(AppModuleName.WMS)
-@Roles(UserRole.MODULE_ADMIN)
+@Roles(...ADMIN_ROLES)
 export class ProductGroupsController {
   constructor(private readonly groupsService: ProductGroupsService) {}
 

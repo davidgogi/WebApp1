@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { isAtLeast, UserRole } from '../../auth/user-role.enum.js';
 import { formatDocumentNumber, nextDocumentNumber } from '../../common/document-number.js';
 import { isValidIban, normalizeIban } from '../../common/iban.js';
 import { nameKey, nameKeySql } from '../../common/name-key.js';
@@ -11,7 +11,7 @@ import { Counterparty } from '../../parameters/counterparties/counterparty.entit
 import { CounterpartyStatus } from '../../parameters/counterparties/counterparty-status.enum.js';
 import { CashRegisterService } from '../cash-register/cash-register.service.js';
 import { RegisterSession } from '../cash-register/register-session.entity.js';
-import { round2, todayInStore } from '../store-scope.js';
+import { isStoreAdmin, managesStore, round2, todayInStore } from '../store-scope.js';
 import { Store } from '../stores/store.entity.js';
 import { BankAccount } from './bank-account.entity.js';
 import { ExpenseCategory } from './expense-category.entity.js';
@@ -153,7 +153,7 @@ export class ExpensesService {
           expectedCash: await this.cashRegister.expectedCashOf(this.expensesRepository.manager, actor, openSession),
         }
       : null;
-    const canCover = actor.role === UserRole.MODULE_ADMIN || actor.role === UserRole.MANAGER;
+    const canCover = isAtLeast(actor, UserRole.MANAGER);
     return {
       today: todayInStore(),
       canCover,
@@ -163,9 +163,9 @@ export class ExpensesService {
       stores: stores.map((store) => ({ id: store.id, name: store.name })),
       suppliers: suppliers.map((supplier) => ({ id: supplier.id, name: supplier.name })),
       session,
-      canManage: actor.role === UserRole.MODULE_ADMIN,
+      canManage: isStoreAdmin(actor),
       canPostCash: !!session,
-      canPostBank: actor.role === UserRole.MODULE_ADMIN || actor.role === UserRole.MANAGER,
+      canPostBank: this.canPostBank(actor),
     };
   }
 
@@ -489,18 +489,17 @@ export class ExpensesService {
   }
 
   private canPostBank(actor: AuthUser): boolean {
-    return actor.role === UserRole.MODULE_ADMIN || actor.role === UserRole.MANAGER;
+    return isAtLeast(actor, UserRole.MANAGER);
   }
 
   private mayVoid(actor: AuthUser, expense: Expense): boolean {
     return (
-      actor.role === UserRole.MODULE_ADMIN ||
-      (actor.role === UserRole.MANAGER && !!actor.employeeId && expense.store?.managerId === actor.employeeId)
+      isStoreAdmin(actor) || (!!expense.store && managesStore(actor, expense.store))
     );
   }
 
   private storesForBank(actor: AuthUser): Promise<Store[]> {
-    if (actor.role === UserRole.MODULE_ADMIN) {
+    if (isStoreAdmin(actor)) {
       return this.storesRepository.find({ where: { companyId: actor.companyId! }, order: { name: 'ASC' } });
     }
     if (actor.role === UserRole.MANAGER && actor.employeeId) {

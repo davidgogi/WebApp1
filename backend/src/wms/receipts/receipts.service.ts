@@ -15,7 +15,7 @@ import {
 } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { isAtLeast, UserRole } from '../../auth/user-role.enum.js';
 import { RsClient, RsWaybillDetail } from '../../rs/waybills/rs-client.js';
 import { RsWaybillsService } from '../../rs/waybills/waybills.service.js';
 import { Product } from '../products/product.entity.js';
@@ -154,7 +154,7 @@ export class ReceiptsService {
     waybillId: string,
     dto: CreateReceiptFromRsDto,
   ): Promise<ReceiptView> {
-    if (actor.role !== UserRole.MODULE_ADMIN) {
+    if (!isAtLeast(actor, UserRole.MODULE_ADMIN)) {
       throw new BadRequestException(
         'Only the WMS admin creates receipts from RS waybills',
       );
@@ -230,7 +230,7 @@ export class ReceiptsService {
   }
 
   async rejectRs(actor: AuthUser, waybillId: string): Promise<void> {
-    if (actor.role !== UserRole.MODULE_ADMIN) {
+    if (!isAtLeast(actor, UserRole.MODULE_ADMIN)) {
       throw new BadRequestException('Only the WMS admin rejects RS waybills');
     }
     const existing = await this.activeReceiptFor(actor, waybillId);
@@ -735,10 +735,7 @@ export class ReceiptsService {
     warehouseId: string,
     mustBeActive = false,
   ): Promise<void> {
-    if (
-      actor.role !== UserRole.MODULE_ADMIN &&
-      actor.role !== UserRole.MANAGER
-    ) {
+    if (!isAtLeast(actor, UserRole.MANAGER)) {
       throw new NotFoundException('Receipt not found');
     }
     const warehouse = await this.dataSource.manager.findOneBy(Warehouse, {

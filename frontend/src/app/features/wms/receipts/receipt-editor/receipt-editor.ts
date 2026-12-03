@@ -23,6 +23,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 interface EditableLine {
   productId: string | null;
@@ -92,7 +93,7 @@ export class ReceiptEditor implements OnInit {
   protected readonly DeleteIcon = Trash2;
   protected readonly PlusIcon = Plus;
 
-  protected readonly canCreateProducts = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly canCreateProducts = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   protected readonly isProductFormOpen = signal(false);
   protected readonly productNotice = signal('');
 

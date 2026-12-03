@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import {
   BankAccountDto,
@@ -26,19 +26,19 @@ export class ExpensesController {
   }
 
   @Post()
-  @Roles(UserRole.MODULE_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateExpensesDto): Promise<ExpenseView[]> {
     return this.expensesService.create(user, dto);
   }
 
   @Post('categories')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   createCategory(@CurrentUser() user: AuthUser, @Body() dto: ExpenseCategoryDto): Promise<ExpenseCategoryView[]> {
     return this.expensesService.createCategory(user, dto);
   }
 
   @Patch('categories/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   updateCategory(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -48,13 +48,13 @@ export class ExpensesController {
   }
 
   @Delete('categories/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   removeCategory(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<ExpenseCategoryView[]> {
     return this.expensesService.removeCategory(user, id);
   }
 
   @Post('categories/:id/types')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   createType(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -64,7 +64,7 @@ export class ExpensesController {
   }
 
   @Patch('types/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   updateType(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -74,19 +74,19 @@ export class ExpensesController {
   }
 
   @Delete('types/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   removeType(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<ExpenseCategoryView[]> {
     return this.expensesService.removeType(user, id);
   }
 
   @Post('bank-accounts')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   createBankAccount(@CurrentUser() user: AuthUser, @Body() dto: BankAccountDto): Promise<BankAccountView[]> {
     return this.expensesService.createBankAccount(user, dto);
   }
 
   @Patch('bank-accounts/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   updateBankAccount(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -96,13 +96,13 @@ export class ExpensesController {
   }
 
   @Delete('bank-accounts/:id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   removeBankAccount(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<BankAccountView[]> {
     return this.expensesService.removeBankAccount(user, id);
   }
 
   @Post(':id/void')
-  @Roles(UserRole.MODULE_ADMIN, UserRole.MANAGER)
+  @Roles(...atLeast(UserRole.MANAGER))
   voidExpense(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

@@ -23,6 +23,7 @@ import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-warehouses-list',
@@ -35,11 +36,8 @@ export class WarehousesList implements OnInit {
   protected readonly warehouseService = inject(WarehouseService);
   private readonly auth = inject(AuthService);
 
-  protected readonly isAdmin = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'system_admin' || role === 'module_admin';
-  });
-  protected readonly canManage = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
+  protected readonly canManage = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   protected readonly managerOptions = signal<ManagerOption[]>([]);
 
   protected readonly ViewIcon = Package;

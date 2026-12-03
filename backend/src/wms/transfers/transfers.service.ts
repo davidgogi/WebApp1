@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { isAtLeast, UserRole } from '../../auth/user-role.enum.js';
 import { RsClient, RsCredentials, RsWaybillDetail } from '../../rs/waybills/rs-client.js';
 import { RsWaybillsService } from '../../rs/waybills/waybills.service.js';
 import { Product } from '../products/product.entity.js';
@@ -89,7 +89,7 @@ export class TransfersService {
   }
 
   async createFromRs(actor: AuthUser, waybillId: string, dto: CreateTransferFromRsDto): Promise<TransferView> {
-    if (actor.role !== UserRole.MODULE_ADMIN) {
+    if (!isAtLeast(actor, UserRole.MODULE_ADMIN)) {
       throw new BadRequestException('Only the WMS admin creates transfers from RS waybills');
     }
     await this.checkWarehouses(actor, dto, true);
@@ -559,7 +559,7 @@ export class TransfersService {
   }
 
   private async assertSide(actor: AuthUser, transfer: Transfer, side: Side): Promise<void> {
-    if (actor.role !== UserRole.MODULE_ADMIN && actor.role !== UserRole.MANAGER) {
+    if (!isAtLeast(actor, UserRole.MANAGER)) {
       throw new NotFoundException('Transfer not found');
     }
     const scope = await this.scope(actor);

@@ -1,16 +1,16 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CreateReceiptFromRsDto, SaveReceiptDto } from './dto/receipt.dto.js';
 import { ReceiptsService, ReceiptView, RsReceiptLink } from './receipts.service.js';
 
-const WRITERS = [UserRole.MODULE_ADMIN, UserRole.MANAGER];
+const WRITERS = atLeast(UserRole.MANAGER);
 
 @Controller('receipts')
 @Access(AppModuleName.WMS)
-@Roles(...ADMIN_ROLES, UserRole.MANAGER)
+@Roles(...atLeast(UserRole.MANAGER))
 export class ReceiptsController {
   constructor(private readonly receiptsService: ReceiptsService) {}
 
@@ -29,7 +29,7 @@ export class ReceiptsController {
   }
 
   @Post('from-rs/:waybillId')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   createFromRs(
     @CurrentUser() user: AuthUser,
     @Param('waybillId', new ParseIntPipe()) waybillId: number,
@@ -39,7 +39,7 @@ export class ReceiptsController {
   }
 
   @Post('from-rs/:waybillId/reject')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   rejectRs(@CurrentUser() user: AuthUser, @Param('waybillId', new ParseIntPipe()) waybillId: number): Promise<void> {
     return this.receiptsService.rejectRs(user, String(waybillId));
   }

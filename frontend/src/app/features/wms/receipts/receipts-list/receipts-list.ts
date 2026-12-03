@@ -14,6 +14,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-receipts-list',
@@ -45,10 +46,7 @@ export class ReceiptsList implements OnInit {
   protected readonly SearchIcon = Search;
   protected readonly statusLabels = RECEIPT_STATUS_LABELS;
 
-  protected readonly canWrite = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'module_admin' || role === 'manager';
-  });
+  protected readonly canWrite = computed(() => isAtLeast(this.auth.user(), 'manager'));
 
   protected readonly receipts = signal<Receipt[]>([]);
   protected readonly isLoading = signal(false);

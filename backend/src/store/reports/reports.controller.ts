@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, StreamableFile } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { Lang, type Language } from '../../common/i18n/translate.js';
 import { XLSX_TYPE } from '../../common/xlsx.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
@@ -10,7 +10,7 @@ import { DailyReport, ReportsService } from './reports.service.js';
 
 @Controller('reports')
 @Access(AppModuleName.STORE)
-@Roles(UserRole.SYSTEM_ADMIN, UserRole.MODULE_ADMIN, UserRole.MANAGER)
+@Roles(...atLeast(UserRole.MANAGER))
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 

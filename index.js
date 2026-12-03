@@ -1,22 +1,36 @@
-function func(array) {
-  for (let i = 0; i < array.length; i++) {
-    if (array[i] == 0) array[i] = -1;
+function func(X, Y) {
+  for (let i = 0; i < X.length; i++) {
+    if (X[i] != 0) {
+      let index = i;
+      while (index >= 1 && X[index - 1] == 0) {
+        index--;
+      }
+      X[index] = X[i];
+      X[i] = 0;
+    }
   }
-  let map = new Map();
-  map.set(0, -1);
-  let sum = 0;
-  let chosen = [];
-  for (let i = 0; i < array.length; i++) {
-    sum += array[i];
-    if (map.has(sum) && i - map.get(sum) > chosen.length) {
-      chosen = array.slice(map.get(sum) + 1, i + 1);
-    } else map.set(sum, i);
+  let index0 = X.length - 1;
+  let indexX = X.length - Y.length - 1;
+  let indexY = Y.length - 1;
+
+  while (indexX >= 0 && indexY >= 0) {
+    if (Y[indexY] > X[indexX]) {
+      X[index0--] = Y[indexY--];
+    } else {
+      X[index0] = X[indexX];
+      X[indexX] = 0;
+      indexX--;
+      index0--;
+    }
   }
-  for (let i = 0; i < chosen.length; i++) {
-    if (chosen[i] == -1) chosen[i] = 0;
+  while (indexY >= 0) {
+    X[index0--] = Y[indexY--];
   }
-  return chosen;
+
+  return X;
 }
 
-let array = [0, 0, 1, 0, 1, 0, 0];
-console.log(func(array));
+X = [0, 2, 0, 3, 0, 5, 6, 0, 0];
+Y = [1, 8, 9, 10, 15];
+
+console.log(func(X, Y));

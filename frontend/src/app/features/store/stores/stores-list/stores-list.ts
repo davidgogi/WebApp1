@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { isAtLeast } from '../../../../core/auth/access';
 import { Store, StoreOptions } from '../store.model';
 import { StoreService } from '../store.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -17,11 +18,8 @@ export class StoresList implements OnInit {
   private readonly storeService = inject(StoreService);
   private readonly auth = inject(AuthService);
 
-  protected readonly isAdmin = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'system_admin' || role === 'module_admin';
-  });
-  protected readonly canManage = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
+
   protected readonly options = signal<StoreOptions>({ managers: [], warehouses: [] });
 
   protected readonly stores = signal<Store[]>([]);

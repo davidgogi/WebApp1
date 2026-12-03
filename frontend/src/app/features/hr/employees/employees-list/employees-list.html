@@ -18,7 +18,7 @@
           }}
         } @else {
           {{
-            'The people of your module. Add managers (they get a login) or people without a role.'
+            'The people of your module. Add managers or cashiers (they get a login) or people without a role.'
               | t
           }}
         }
@@ -490,7 +490,7 @@
         <div class="field">
           <label for="module">{{ 'Module' | t }}</label>
           <select id="module" class="text-select" formControlName="module">
-            <option value="null">{{ '— None —' | t }}</option>
+            <option [ngValue]="null">{{ '— None —' | t }}</option>
             @for (module of availableModules(); track module) {
               <option [value]="module">{{ moduleLabels[module] | t }}</option>
             }
@@ -511,7 +511,7 @@
         </div>
       }
 
-      @if (isManager()) {
+      @if (showPlaces()) {
         <div class="field employee-form-grid__wide">
           <span class="field-label">
             {{
@@ -531,9 +531,13 @@
               </label>
             } @empty {
               <span class="field-hint">{{
-                (placeKind() === 'store'
-                  ? "You don't manage any stores yet."
-                  : "You don't manage any warehouses yet."
+                (isManager()
+                  ? placeKind() === 'store'
+                    ? "You don't manage any stores yet."
+                    : "You don't manage any warehouses yet."
+                  : placeKind() === 'store'
+                    ? 'The company has no stores yet.'
+                    : 'The company has no warehouses yet.'
                 ) | t
               }}</span>
             }

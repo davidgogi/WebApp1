@@ -8,7 +8,7 @@ import { User } from '../../auth/user.entity.js';
 import { UserRole } from '../../auth/user-role.enum.js';
 import { formatDocumentNumber, nextDocumentNumber } from '../../common/document-number.js';
 import { isUniqueViolation } from '../../common/is-unique-violation.js';
-import { dayInStore, localDaySql, period, round2 } from '../store-scope.js';
+import { dayInStore, isStoreAdmin, localDaySql, managesStore, period, round2, todayInStore } from '../store-scope.js';
 import { Expense } from '../expenses/expense.entity.js';
 import { ExpenseSource } from '../expenses/expense-source.enum.js';
 import { ExpenseStatus } from '../expenses/expense-status.enum.js';
@@ -58,6 +58,7 @@ export interface SessionView {
   coverageStatus: CoverageStatus | null;
   shortageLeft: number;
   metrics: SessionMetrics;
+  forgotten: boolean;
   mine: boolean;
   canClose: boolean;
   canMoveCash: boolean;
@@ -95,6 +96,11 @@ export interface CoverageView {
 export interface SessionDetail extends SessionView {
   activity: ActivityRow[];
   coverages: CoverageView[];
+}
+
+export interface OpenRegisters {
+  stores: { id: string; name: string; registers: number }[];
+  sessions: SessionView[];
 }
 
 export interface RegisterAvailability {
@@ -150,6 +156,29 @@ export class CashRegisterService {
       builder.andWhere('session.store_id = :storeId', { storeId: query.storeId });
     }
     return this.toViews(actor, await builder.getMany());
+  }
+
+  async openRegisters(actor: AuthUser): Promise<OpenRegisters> {
+    const admin = isStoreAdmin(actor);
+    if (!admin && !actor.employeeId) {
+      return { stores: [], sessions: [] };
+    }
+    const stores = await this.storesRepository.find({
+      where: admin ? { companyId: actor.companyId! } : { companyId: actor.companyId!, managerId: actor.employeeId! },
+      order: { name: 'ASC' },
+    });
+    if (!stores.length) {
+      return { stores: [], sessions: [] };
+    }
+    const sessions = await this.visibleSessions(actor)
+      .andWhere('session.closed_at IS NULL')
+      .andWhere('session.store_id IN (:...storeIds)', { storeIds: stores.map((store) => store.id) })
+      .orderBy('session.opened_at', 'ASC')
+      .getMany();
+    return {
+      stores: stores.map((store) => ({ id: store.id, name: store.name, registers: store.registers })),
+      sessions: await this.toViews(actor, sessions),
+    };
   }
 
   async findOne(actor: AuthUser, id: string): Promise<SessionDetail> {
@@ -372,7 +401,7 @@ export class CashRegisterService {
       supplierName?: string | null;
     },
   ): Promise<{ expenseId: string; summary: string }> {
-    if (!this.isStoreManager(actor, store) && actor.role !== UserRole.MODULE_ADMIN) {
+    if (!managesStore(actor, store)) {
       throw new ForbiddenException('Only the store manager or the Store admin can cover a shortage');
     }
     if (!session.closedAt) {
@@ -522,11 +551,12 @@ export class CashRegisterService {
         coverageStatus: session.coverageStatus,
         shortageLeft,
         metrics: values,
+        forgotten: !closed && dayInStore(session.openedAt) < todayInStore(),
         mine: owner,
         canClose: !closed && (owner || storeManager),
         canMoveCash: !closed && owner,
-        canComment: owner || storeManager || actor.role === UserRole.MODULE_ADMIN,
-        canCover: shortageLeft > 0 && (storeManager || actor.role === UserRole.MODULE_ADMIN),
+        canComment: owner || storeManager,
+        canCover: shortageLeft > 0 && storeManager,
       };
     });
   }
@@ -659,15 +689,13 @@ export class CashRegisterService {
     const store = await this.storesRepository.findOne({ where: { id: storeId, companyId: actor.companyId! } });
     const allowed =
       store &&
-      (actor.role === UserRole.MANAGER
-        ? store.managerId === actor.employeeId
-        : actor.role === UserRole.CASHIER &&
-          !!actor.employeeId &&
+      (managesStore(actor, store) ||
+        (!!actor.employeeId &&
           (await this.storeEmployeesRepository.existsBy({
             companyId: actor.companyId!,
             storeId: store.id,
             employeeId: actor.employeeId,
-          })));
+          }))));
     if (!store || !allowed) {
       throw new ForbiddenException('You do not work in that store');
     }
@@ -699,7 +727,7 @@ export class CashRegisterService {
   }
 
   private isStoreManager(actor: AuthUser, store: Store): boolean {
-    return actor.role === UserRole.MANAGER && !!actor.employeeId && store.managerId === actor.employeeId;
+    return managesStore(actor, store);
   }
 }
 

@@ -15,6 +15,7 @@ import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-warehouse-view',
@@ -39,10 +40,7 @@ export class WarehouseView implements OnInit {
   readonly id = input.required<string>();
 
   protected readonly SearchIcon = Search;
-  protected readonly canOpenProducts = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'system_admin' || role === 'module_admin';
-  });
+  protected readonly canOpenProducts = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
 
   protected readonly warehouse = signal<Warehouse | null>(null);
   protected readonly stock = signal<WarehouseStockRow[]>([]);

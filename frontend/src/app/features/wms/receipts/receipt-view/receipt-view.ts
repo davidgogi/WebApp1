@@ -11,6 +11,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-receipt-view',
@@ -38,17 +39,11 @@ export class ReceiptView implements OnInit {
   protected readonly errorMessage = signal('');
   protected readonly isBusy = signal(false);
 
-  protected readonly canWrite = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'module_admin' || role === 'manager';
-  });
+  protected readonly canWrite = computed(() => isAtLeast(this.auth.user(), 'manager'));
   protected readonly unlinkedCount = computed(
     () => this.receipt()?.lines?.filter((line) => !line.product).length ?? 0,
   );
-  protected readonly canOpenProducts = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'system_admin' || role === 'module_admin';
-  });
+  protected readonly canOpenProducts = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
 
   ngOnInit(): void {
     this.receiptService.get(this.id()).subscribe({

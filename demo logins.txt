@@ -35,3 +35,28 @@ People without a role (no login, no access to the app): 13
   Mikheil Mgaloblishvili (Shelf stocker)
   Eka Chikovani (Baker)
   Natia Japaridze (Baker)
+
+Added 2026-12-03 for the open-registers picture (every register PIN is 1234):
+Demo  Store admin Tornike Kvaratskhelia              store-admin.democompany.8429         xxxtazhnuv
+Demo  Store admin Salome Japaridze                   store-admin.democompany.6822         vqmqyesvvs
+Demo  Store manager Beka Gelashvili                  store-manager.democompany.8005       uyq5f2yjkz
+Demo  Store manager Keti Mamaladze                   store-manager.democompany.9067       95a9mgwsk3
+Demo  Store manager Zurab Lomtadze                   store-manager.democompany.1475       yxq2t2b2pq
+Demo  Cashier Ana Kiknadze                           cashier.democompany.7972             5a233qctpn
+Demo  Cashier Luka Beridze                           cashier.democompany.7045             69pdbcav8x
+Demo  Cashier Mariam Tsintsadze                      cashier.democompany.4486             jqt8ybmqct
+Demo  Cashier Saba Nozadze                           cashier.democompany.2687             hrmaayct2q
+Demo  Cashier Elene Gvaramia                         cashier.democompany.7545             scjdwt28rp
+Demo  Cashier Dachi Kobakhidze                       cashier.democompany.5341             29vdncwd46
+Demo  Cashier Nutsa Chikovani                        cashier.democompany.2325             c3p8gwzcwd
+Demo  Cashier Irakli Gogua                           cashier.democompany.1074             t46a2xnsb7
+Demo  Cashier Tako Shengelia                         cashier.democompany.6473             4vgshv7e5q
+Demo  Cashier Levan Kharaishvili                     cashier.democompany.9626             da6v8rd7m2
+Demo  Cashier Sopo Datuashvili                       cashier.democompany.7093             ufjhv2dvt4
+Demo  Cashier Nika Abuladze                          cashier.democompany.4156             3t6gzp7avr
+Demo  Cashier Ketevan Iashvili                       cashier.democompany.8348             fn7ejndrr7
+Demo  Cashier Gvantsa Lobzhanidze                    cashier.democompany.9888             9yrng7rryn
+Demo  Cashier Giga Tsertsvadze                       cashier.democompany.5853             uakw5tqakm
+Demo  Cashier Natia Khalvashi                        cashier.democompany.5711             vcrwxec6sy
+Demo  Cashier Revaz Surmanidze                       cashier.democompany.1106             kctpkreqwz
+Demo  Cashier Teona Kipiani                          cashier.democompany.9456             9e6zp32zts

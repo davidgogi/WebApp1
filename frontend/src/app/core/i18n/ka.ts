@@ -606,8 +606,8 @@ export const KA: Record<string, string> = {
   'Your whole team. A role gives a person a login and a limited view; with no role they are just a record here, described by their position.':
     'თქვენი მთელი გუნდი. როლი ადამიანს შესვლის მონაცემებს და შეზღუდულ ხედს აძლევს; როლის გარეშე ის მხოლოდ ჩანაწერია აქ, მისი პოზიციით.',
   ', or a cashier (they get a login),': ', ან მოლარე (მიიღებს შესვლის მონაცემებს),',
-  'The people of your module. Add managers (they get a login) or people without a role.':
-    'თქვენი მოდულის ადამიანები. დაამატეთ მენეჯერები (მიიღებენ შესვლის მონაცემებს) ან ადამიანები როლის გარეშე.',
+  'The people of your module. Add managers or cashiers (they get a login) or people without a role.':
+    'თქვენი მოდულის ადამიანები. დაამატეთ მენეჯერები ან მოლარეები (მიიღებენ შესვლის მონაცემებს) ან ადამიანები როლის გარეშე.',
   'Add employee': 'თანამშრომლის დამატება',
   Search: 'ძებნა',
   'Name, personal ID, phone or email': 'სახელი, პირადი ნომერი, ტელეფონი ან ელფოსტა',
@@ -1033,6 +1033,8 @@ export const KA: Record<string, string> = {
     'წყარო საწყობში მხოლოდ {available} {unit}-ია. გაგზავნამდე დანარჩენი მიღებით შემოიტანეთ.',
   "You don't manage any stores yet.": 'თქვენ ჯერ არცერთ მაღაზიას არ მართავთ.',
   "You don't manage any warehouses yet.": 'თქვენ ჯერ არცერთ საწყობს არ მართავთ.',
+  'The company has no stores yet.': 'კომპანიას ჯერ მაღაზიები არ აქვს.',
+  'The company has no warehouses yet.': 'კომპანიას ჯერ საწყობები არ აქვს.',
   '{code}: {question}': '{code}: {question}',
   '{module} {role}': '{module} {role}',
   "{name} was added to Products, but it is Not active, so it can't be moved.":
@@ -1603,4 +1605,23 @@ export const KA: Record<string, string> = {
   'No register of yours is open, so you can’t pay from cash.': 'თქვენი სალარო გახსნილი არ არის, ამიტომ ნაღდით გადახდა ვერ მოხერხდება.',
   'Write where the missing money went.': 'მიუთითეთ, სად წავიდა დანაკლისი თანხა.',
   'Where did the money go?': 'სად წავიდა თანხა?',
+  'Open registers': 'ღია სალაროები',
+  '{p0} open · {p1} forgotten': '{p0} ღია · {p1} დავიწყებული',
+  'You do not manage a store yet.': 'ჯერ არცერთ მაღაზიას არ მართავთ.',
+  'Search people': 'თანამშრომლის ძებნა',
+  'Person working the register': 'სალაროსთან მომუშავე პირი',
+  'Only forgotten': 'მხოლოდ დავიწყებული',
+  'Forgotten registers ({p0})': 'დავიწყებული სალაროები ({p0})',
+  'Opened before today and still not closed. Count the cash and close them.': 'გაიხსნა დღემდე და ჯერ არ დახურულა. დათვალეთ ნაღდი ფული და დახურეთ.',
+  'Person': 'პირი',
+  'Open for': 'ღიაა',
+  'No open register matches the filters.': 'ფილტრებს არცერთი ღია სალარო არ შეესაბამება.',
+  '{p0} / {p1} open': '{p0} / {p1} ღია',
+  'expected ₾{p0}': 'მოსალოდნელი ₾{p0}',
+  '{p0} forgotten': '{p0} დავიწყებული',
+  'you': 'თქვენ',
+  'Forgotten': 'დავიწყებული',
+  'No open registers.': 'ღია სალარო არ არის.',
+  'Register {p0} of {p1} is closed.': '{p1}-ის სალარო {p0} დაიხურა.',
+  '1 day': '1 დღე',
 };

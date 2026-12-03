@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { AuthUser } from '../auth/auth-user.js';
-import { UserRole } from '../auth/user-role.enum.js';
+import { isAtLeast, UserRole } from '../auth/user-role.enum.js';
 
 export const STORE_TIME_ZONE = 'Asia/Tbilisi';
 const MAX_PERIOD_DAYS = 366;
@@ -9,7 +9,11 @@ export const round2 = (value: number) => Math.round(value * 100) / 100;
 export const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
 export function isStoreAdmin(actor: AuthUser): boolean {
-  return actor.role === UserRole.SYSTEM_ADMIN || actor.role === UserRole.MODULE_ADMIN;
+  return isAtLeast(actor, UserRole.MODULE_ADMIN);
+}
+
+export function managesStore(actor: AuthUser, store: { managerId: string | null }): boolean {
+  return isStoreAdmin(actor) || (actor.role === UserRole.MANAGER && !!actor.employeeId && store.managerId === actor.employeeId);
 }
 
 export function todayInStore(): string {

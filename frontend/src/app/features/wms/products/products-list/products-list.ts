@@ -39,6 +39,7 @@ import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
+import { isAtLeast } from '../../../../core/auth/access';
 
 
 @Component({
@@ -66,7 +67,7 @@ export class ProductsList implements OnInit {
   protected readonly productService = inject(ProductService);
   private readonly auth = inject(AuthService);
 
-  protected readonly canManage = computed(() => this.auth.user()?.role === 'module_admin');
+  protected readonly canManage = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   protected readonly usageLabels = PRODUCT_USAGE_LABELS;
   protected readonly posStatusLabels = PRODUCT_POS_STATUS_LABELS;
 

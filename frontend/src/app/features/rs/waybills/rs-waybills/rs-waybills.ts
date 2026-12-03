@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Eye, LucideAngularModule, RefreshCw, Search } from 'lucide-angular';
-import { canAccessModule } from '../../../../core/auth/access';
+import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Modal } from '../../../../shared/modal/modal';
 import { Pager } from '../../../../shared/pager/pager';
@@ -56,17 +56,10 @@ export class RsWaybills implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly isSystemAdmin = computed(() => this.auth.user()?.role === 'system_admin');
-  protected readonly canSeeReceipts = computed(() => {
-    const user = this.auth.user();
-    return (
-      !!user &&
-      canAccessModule(user, 'wms') &&
-      (user.role === 'system_admin' || user.role === 'module_admin')
-    );
-  });
-  protected readonly canCreateReceipts = computed(
-    () => this.auth.user()?.role === 'module_admin' && this.auth.user()?.module === 'wms',
+  protected readonly canSeeReceipts = computed(
+    () => canAccessModule(this.auth.user(), 'wms') && isAtLeast(this.auth.user(), 'module_admin'),
   );
+  protected readonly canCreateReceipts = this.canSeeReceipts;
   protected readonly links = signal(new Map<string, RsDocumentLink>());
   protected readonly transferFor = signal<RsWaybillSummary | null>(null);
   protected readonly fromWarehouseId = signal('');

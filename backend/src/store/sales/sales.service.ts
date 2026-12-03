@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
@@ -15,7 +15,7 @@ import { SaleKind } from '../cash-register/sale-kind.enum.js';
 import { SaleLine } from '../cash-register/sale-line.entity.js';
 import { Sale } from '../cash-register/sale.entity.js';
 import { PeriodQuery } from '../cash-register/dto/register.dto.js';
-import { localDaySql, period, round2, round3 } from '../store-scope.js';
+import { localDaySql, managesStore, period, round2, round3 } from '../store-scope.js';
 import { Store } from '../stores/store.entity.js';
 import { CreateReturnDto } from './dto/sale.dto.js';
 
@@ -141,8 +141,7 @@ export class SalesService {
       canReturn:
         sale.kind === SaleKind.SALE &&
         somethingLeft &&
-        actor.role === UserRole.MANAGER &&
-        sale.session!.store.managerId === actor.employeeId,
+        managesStore(actor, sale.session!.store),
     };
   }
 
@@ -217,6 +216,9 @@ export class SalesService {
   async returnSale(actor: AuthUser, id: string, dto: CreateReturnDto): Promise<SaleDetail> {
     const created = await this.salesRepository.manager.transaction(async (manager) => {
       const { session, store } = await this.cashRegister.openSessionForSale(manager, actor);
+      if (!managesStore(actor, store)) {
+        throw new ForbiddenException('Only the store manager or an admin can return goods');
+      }
       const original = await manager.findOne(Sale, {
         where: { id, companyId: actor.companyId!, kind: SaleKind.SALE },
         lock: { mode: 'pessimistic_write' },

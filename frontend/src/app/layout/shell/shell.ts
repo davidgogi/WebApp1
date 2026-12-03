@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { canAccessModule } from '../../core/auth/access';
+import { canAccessModule, isAtLeast } from '../../core/auth/access';
 import { MODULE_LABELS, ROLE_LABELS } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -60,13 +60,9 @@ export class Shell {
   protected readonly showStore = computed(() => canAccessModule(this.user(), 'store'));
   protected readonly showRestaurant = computed(() => canAccessModule(this.user(), 'restaurant'));
   protected readonly isSystemAdmin = computed(() => this.user()?.role === 'system_admin');
-  protected readonly isAdmin = computed(
-    () => this.user()?.role === 'system_admin' || this.user()?.role === 'module_admin',
-  );
-  protected readonly isManager = computed(() => this.user()?.role === 'manager');
-  protected readonly worksARegister = computed(
-    () => this.user()?.role === 'manager' || this.user()?.role === 'cashier',
-  );
+  protected readonly isAdmin = computed(() => isAtLeast(this.user(), 'module_admin'));
+  protected readonly isManagerOrAbove = computed(() => isAtLeast(this.user(), 'manager'));
+  protected readonly worksARegister = computed(() => isAtLeast(this.user(), 'cashier'));
   protected readonly roleLabel = computed(() => {
     const user = this.user();
     if (!user) {

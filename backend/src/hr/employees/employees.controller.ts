@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { Credentials } from '../../auth/users.service.js';
 import { EmployeesService, Workplaces } from './employees.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
@@ -18,7 +18,7 @@ import { Employee } from './employee.entity.js';
 
 @Controller('employees')
 @Access('hr')
-@Roles(...ADMIN_ROLES, UserRole.MANAGER)
+@Roles(...atLeast(UserRole.MANAGER))
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
 

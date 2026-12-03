@@ -14,6 +14,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-transfer-view',
@@ -38,14 +39,8 @@ export class TransferView implements OnInit {
   protected readonly receiving = signal(false);
   protected readonly received = signal<Record<string, number>>({});
 
-  protected readonly canWrite = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'module_admin' || role === 'manager';
-  });
-  protected readonly canOpenProducts = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'system_admin' || role === 'module_admin';
-  });
+  protected readonly canWrite = computed(() => isAtLeast(this.auth.user(), 'manager'));
+  protected readonly canOpenProducts = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   private readonly mine = computed(() => new Set(this.warehouses().filter((w) => w.mine).map((w) => w.id)));
   protected readonly columnOrder = new ColumnOrder(
     'wms-transfer-lines',

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { PeriodQuery } from '../cash-register/dto/register.dto.js';
 import { CreateReturnDto } from './dto/sale.dto.js';
@@ -23,7 +23,7 @@ export class SalesController {
   }
 
   @Post(':id/returns')
-  @Roles(UserRole.MANAGER)
+  @Roles(...atLeast(UserRole.MANAGER))
   returnSale(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateReturnDto): Promise<SaleDetail> {
     return this.salesService.returnSale(user, id, dto);
   }

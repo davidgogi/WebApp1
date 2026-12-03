@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Coins, History, LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { isAtLeast } from '../../../../core/auth/access';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Modal } from '../../../../shared/modal/modal';
 import { Pager } from '../../../../shared/pager/pager';
@@ -46,10 +47,7 @@ export class CashRegisterHistoryPage implements OnInit {
   private readonly auth = inject(AuthService);
 
   protected readonly coverageLabels = COVERAGE_LABELS;
-  protected readonly canOperate = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'manager' || role === 'cashier';
-  });
+  protected readonly canOperate = computed(() => isAtLeast(this.auth.user(), 'cashier'));
   protected readonly sees = computed(() => {
     switch (this.auth.user()?.role) {
       case 'cashier':
@@ -147,54 +145,6 @@ export class CashRegisterHistoryPage implements OnInit {
         this.registerNo.set(free[0].no);
       }
     });
-  }
-
-  open(): void {
-    const openingCash = Number(this.openingCash());
-    if (!this.storeId() || !this.registerNo()) {
-      this.errorMessage.set('Choose a store and a register.');
-      return;
-    }
-    if (
-      this.openingCash() === null ||
-      `${this.openingCash()}` === '' ||
-      !Number.isFinite(openingCash) ||
-      openingCash < 0
-    ) {
-      this.errorMessage.set('Enter the cash in the register at opening (0 if empty).');
-      return;
-    }
-    if (!/^\d{4}$/.test(this.openPin())) {
-      this.errorMessage.set('Enter your 4-digit PIN.');
-      return;
-    }
-    this.isBusy.set(true);
-    this.errorMessage.set('');
-    this.notice.set('');
-    this.cashRegisterService
-      .open({
-        storeId: this.storeId(),
-        registerNo: this.registerNo(),
-        openingCash,
-        note: this.openNote().trim() || undefined,
-        pin: this.openPin(),
-      })
-      .subscribe({
-        next: (session) => {
-          this.isBusy.set(false);
-          this.current.set(session);
-          this.openPin.set('');
-          this.openNote.set('');
-          this.openingCash.set(null);
-          this.loadHistory();
-        },
-        error: (error) => {
-          this.isBusy.set(false);
-          this.openPin.set('');
-          this.errorMessage.set(errorText(error, 'Could not open the register.'));
-          this.chooseStore(this.storeId());
-        },
-      });
   }
 
   savePin(): void {

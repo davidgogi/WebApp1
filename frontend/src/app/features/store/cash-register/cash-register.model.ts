@@ -57,11 +57,17 @@ export interface RegisterSession {
   coverageStatus: CoverageStatus | null;
   shortageLeft: number;
   metrics: SessionMetrics;
+  forgotten: boolean;
   mine: boolean;
   canClose: boolean;
   canMoveCash: boolean;
   canComment: boolean;
   canCover: boolean;
+}
+
+export interface OpenRegisters {
+  stores: { id: string; name: string; registers: number }[];
+  sessions: RegisterSession[];
 }
 
 export interface ActivityRow {

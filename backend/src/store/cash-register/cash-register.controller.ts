@@ -11,10 +11,11 @@ import {
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import {
   CashRegisterService,
+  OpenRegisters,
   RegisterAvailability,
   SessionDetail,
   SessionView,
@@ -35,13 +36,13 @@ export class CashRegisterController {
   constructor(private readonly cashRegisterService: CashRegisterService) {}
 
   @Get('pin')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   pinStatus(@CurrentUser() user: AuthUser): Promise<{ hasPin: boolean }> {
     return this.cashRegisterService.pinStatus(user);
   }
 
   @Put('pin')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   setPin(
     @CurrentUser() user: AuthUser,
     @Body() dto: PinDto,
@@ -50,7 +51,7 @@ export class CashRegisterController {
   }
 
   @Get('registers')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   registers(
     @CurrentUser() user: AuthUser,
     @Query('storeId', ParseUUIDPipe) storeId: string,
@@ -66,8 +67,14 @@ export class CashRegisterController {
     return this.cashRegisterService.findAll(user, query);
   }
 
+  @Get('sessions/open')
+  @Roles(...atLeast(UserRole.MANAGER))
+  openRegisters(@CurrentUser() user: AuthUser): Promise<OpenRegisters> {
+    return this.cashRegisterService.openRegisters(user);
+  }
+
   @Get('sessions/current')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   current(@CurrentUser() user: AuthUser): Promise<SessionDetail | null> {
     return this.cashRegisterService.current(user);
   }
@@ -81,7 +88,7 @@ export class CashRegisterController {
   }
 
   @Post('sessions')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   open(
     @CurrentUser() user: AuthUser,
     @Body() dto: OpenRegisterDto,
@@ -90,7 +97,7 @@ export class CashRegisterController {
   }
 
   @Post('sessions/:id/close')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   close(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -100,7 +107,7 @@ export class CashRegisterController {
   }
 
   @Post('sessions/:id/cash-moves')
-  @Roles(UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   moveCash(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -110,7 +117,7 @@ export class CashRegisterController {
   }
 
   @Patch('sessions/:id/comment')
-  @Roles(UserRole.MODULE_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(...atLeast(UserRole.CASHIER))
   comment(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -120,7 +127,7 @@ export class CashRegisterController {
   }
 
   @Post('sessions/:id/coverages')
-  @Roles(UserRole.MODULE_ADMIN, UserRole.MANAGER)
+  @Roles(...atLeast(UserRole.MANAGER))
   cover(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

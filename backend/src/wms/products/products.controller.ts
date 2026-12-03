@@ -13,7 +13,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { XLSX_TYPE, XLSX_UPLOAD } from '../../common/xlsx.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { ProductExcelService, ProductImportReport } from './product-excel.service.js';
@@ -39,7 +39,7 @@ export class ProductsController {
   }
 
   @Get('options')
-  @Roles(...ADMIN_ROLES, UserRole.MANAGER)
+  @Roles(...atLeast(UserRole.MANAGER))
   options(@CurrentUser() user: AuthUser): Promise<ProductOption[]> {
     return this.productsService.options(user);
   }
@@ -53,7 +53,7 @@ export class ProductsController {
   }
 
   @Get('import/template')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   async importTemplate(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<StreamableFile> {
     return new StreamableFile(await this.excelService.template(user, language), {
       type: XLSX_TYPE,
@@ -62,7 +62,7 @@ export class ProductsController {
   }
 
   @Post('import/check')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   @UseInterceptors(FileInterceptor('file', XLSX_UPLOAD))
   checkImport(
     @CurrentUser() user: AuthUser,
@@ -72,7 +72,7 @@ export class ProductsController {
   }
 
   @Post('import')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   @UseInterceptors(FileInterceptor('file', XLSX_UPLOAD))
   import(
     @CurrentUser() user: AuthUser,
@@ -87,19 +87,19 @@ export class ProductsController {
   }
 
   @Post()
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateProductDto): Promise<Product> {
     return this.productsService.create(user, dto);
   }
 
   @Patch(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateProductDto): Promise<Product> {
     return this.productsService.update(user, id, dto);
   }
 
   @Delete(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
     return this.productsService.remove(user, id);
   }

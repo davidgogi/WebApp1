@@ -15,7 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { Lang } from '../../common/i18n/translate.js';
 import type { Language } from '../../common/i18n/translate.js';
@@ -48,7 +48,7 @@ export class CounterpartiesController {
 
   @Get('supplier-options')
   @Access(AppModuleName.WMS)
-  @Roles(...ADMIN_ROLES, UserRole.MANAGER)
+  @Roles(...atLeast(UserRole.MANAGER))
   supplierOptions(
     @CurrentUser() user: AuthUser,
   ): Promise<Pick<Counterparty, 'id' | 'name' | 'identificationCode'>[]> {

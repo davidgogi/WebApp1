@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -10,13 +11,19 @@ import {
   Validators,
 } from '@angular/forms';
 import { LucideAngularModule, Package, Plus, Search, Trash2 } from 'lucide-angular';
-import { AppModule, Credentials, MODULE_LABELS } from '../../../../core/auth/auth.model';
+import { AppModule, Credentials, MODULE_LABELS, Role } from '../../../../core/auth/auth.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CredentialsModal } from '../../../../shared/credentials-modal/credentials-modal';
 import { Modal } from '../../../../shared/modal/modal';
 import { StoreService } from '../../../store/stores/store.service';
 import { WarehouseService } from '../../../wms/warehouses/warehouse.service';
-import { EMPLOYEE_ROLE_LABELS, Employee, EmployeeRole, EmployeeStatus, Workplaces } from '../employee.model';
+import {
+  EMPLOYEE_ROLE_LABELS,
+  Employee,
+  EmployeeRole,
+  EmployeeStatus,
+  Workplaces,
+} from '../employee.model';
 import { EmployeeService } from '../employee.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -58,7 +65,11 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 @Component({
   selector: 'app-employees-list',
-  imports: [ColumnHeader, ColumnTable, ColumnTools, TranslatePipe, 
+  imports: [
+    ColumnHeader,
+    ColumnTable,
+    ColumnTools,
+    TranslatePipe,
     CredentialsModal,
     DatePipe,
     FormsModule,
@@ -85,6 +96,7 @@ export class EmployeesList implements OnInit {
   private readonly employeeService = inject(EmployeeService);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly roleLabels = EMPLOYEE_ROLE_LABELS;
   protected readonly moduleLabels = MODULE_LABELS;
@@ -97,21 +109,26 @@ export class EmployeesList implements OnInit {
 
   protected readonly places = signal<{ id: string; name: string }[]>([]);
   protected readonly placeIds = signal<string[]>([]);
+  protected readonly workModule = signal<AppModule | null>(this.auth.user()?.module ?? null);
   protected readonly placeKind = computed(() =>
-    this.auth.user()?.module === 'wms' ? 'warehouse' : 'store',
+    this.workModule() === 'wms' ? 'warehouse' : 'store',
+  );
+  protected readonly showPlaces = computed(
+    () => this.workModule() === 'store' || this.workModule() === 'wms',
   );
   protected readonly ownModule = computed(() => this.auth.user()?.module ?? null);
   protected readonly availableModules = computed<AppModule[]>(
     () => this.auth.user()?.companyModules ?? [],
   );
   protected readonly availableRoles = computed<EmployeeRole[]>(() => {
-    switch (this.auth.user()?.role) {
+    const user = this.auth.user();
+    switch (user?.role) {
       case 'system_admin':
-        return ['admin'];
+        return ['admin', 'manager', 'cashier'];
       case 'module_admin':
-        return ['manager'];
+        return user.module === 'store' ? ['manager', 'cashier'] : ['manager'];
       default:
-        return this.auth.user()?.module === 'store' ? ['cashier'] : [];
+        return user?.module === 'store' ? ['cashier'] : [];
     }
   });
 
@@ -209,18 +226,30 @@ export class EmployeesList implements OnInit {
 
   ngOnInit(): void {
     this.loadEmployees();
-    if (this.isManager()) {
-      if (this.placeKind() === 'warehouse') {
-        this.warehouseService
-          .list()
-          .subscribe((list) =>
-            this.places.set(list.map((w) => ({ id: w.id, name: `${w.code} ${w.name}` }))),
-          );
-      } else {
-        this.storeService
-          .list()
-          .subscribe((list) => this.places.set(list.map((s) => ({ id: s.id, name: s.name }))));
-      }
+    this.loadPlaces(this.workModule());
+    this.form.controls.module.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((module) => {
+        if (module !== this.workModule()) {
+          this.placeIds.set([]);
+          this.loadPlaces(module);
+        }
+      });
+  }
+
+  private loadPlaces(module: AppModule | null): void {
+    this.workModule.set(module);
+    this.places.set([]);
+    if (module === 'wms') {
+      this.warehouseService
+        .list()
+        .subscribe((list) =>
+          this.places.set(list.map((w) => ({ id: w.id, name: `${w.code} ${w.name}` }))),
+        );
+    } else if (module === 'store') {
+      this.storeService
+        .list()
+        .subscribe((list) => this.places.set(list.map((s) => ({ id: s.id, name: s.name }))));
     }
   }
 
@@ -291,12 +320,7 @@ export class EmployeesList implements OnInit {
     if (role === 'cashier') {
       this.form.controls.module.setValue('store');
     }
-    if (this.isSystemAdmin() && role === '') {
-      this.form.controls.module.setValue(null);
-      this.form.controls.module.disable();
-    } else {
-      this.form.controls.module.enable();
-    }
+    this.form.controls.module.enable();
   }
 
   protected hireDateError(): string {
@@ -319,11 +343,7 @@ export class EmployeesList implements OnInit {
   }
 
   protected canManage(employee: Employee): boolean {
-    return (
-      this.auth.user()?.role !== 'module_admin' ||
-      employee.role === 'manager' ||
-      employee.role === null
-    );
+    return employee.role === null || ROLE_RANKS[employee.role] < rankOfUser(this.auth.user()?.role);
   }
 
   addEmployee(): void {
@@ -331,8 +351,16 @@ export class EmployeesList implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    if (this.isManager() && this.placeIds().length === 0) {
-      this.serverError.set(this.i18n.t(this.placeKind() === 'store' ? 'Choose the stores this person works in.' : 'Choose the warehouses this person works in.'));
+    const needsPlaces =
+      this.showPlaces() && (this.isManager() || this.form.controls.role.value === 'cashier');
+    if (needsPlaces && this.placeIds().length === 0) {
+      this.serverError.set(
+        this.i18n.t(
+          this.placeKind() === 'store'
+            ? 'Choose the stores this person works in.'
+            : 'Choose the warehouses this person works in.',
+        ),
+      );
       return;
     }
 
@@ -353,7 +381,7 @@ export class EmployeesList implements OnInit {
         hireDate: value.hireDate,
         endDate: value.endDate || null,
         module: value.module,
-        ...(this.isManager() ? { workplaceIds: this.placeIds() } : {}),
+        ...(this.showPlaces() ? { workplaceIds: this.placeIds() } : {}),
       })
       .subscribe({
         next: (created) => {
@@ -363,7 +391,12 @@ export class EmployeesList implements OnInit {
             { ...created, username: created.username ?? null },
             ...list,
           ]);
-          this.showNotice(this.i18n.t('Added {firstName} {lastName}', { firstName: created.firstName, lastName: created.lastName }));
+          this.showNotice(
+            this.i18n.t('Added {firstName} {lastName}', {
+              firstName: created.firstName,
+              lastName: created.lastName,
+            }),
+          );
           if (created.role && created.status === 'active') {
             this.issueLogin(created);
           }
@@ -390,7 +423,10 @@ export class EmployeesList implements OnInit {
     if (
       employee.username &&
       !this.i18n.confirm(
-        this.i18n.t('Reset the password of {firstName} {lastName}? The old password stops working.', { firstName: employee.firstName, lastName: employee.lastName }),
+        this.i18n.t(
+          'Reset the password of {firstName} {lastName}? The old password stops working.',
+          { firstName: employee.firstName, lastName: employee.lastName },
+        ),
       )
     ) {
       return;
@@ -411,10 +447,13 @@ export class EmployeesList implements OnInit {
   resetPin(employee: Employee): void {
     if (
       !this.i18n.confirm(
-        this.i18n.t('Reset the register PIN of {firstName} {lastName}? They choose a new one the next time they open the Cash register page.', {
-          firstName: employee.firstName,
-          lastName: employee.lastName,
-        }),
+        this.i18n.t(
+          'Reset the register PIN of {firstName} {lastName}? They choose a new one the next time they open the Cash register page.',
+          {
+            firstName: employee.firstName,
+            lastName: employee.lastName,
+          },
+        ),
       )
     ) {
       return;
@@ -443,7 +482,14 @@ export class EmployeesList implements OnInit {
   }
 
   deleteEmployee(employee: Employee): void {
-    if (!this.i18n.confirm(this.i18n.t('Remove {firstName} {lastName}?', { firstName: employee.firstName, lastName: employee.lastName }))) {
+    if (
+      !this.i18n.confirm(
+        this.i18n.t('Remove {firstName} {lastName}?', {
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+        }),
+      )
+    ) {
       return;
     }
     this.employeeService.remove(employee.id).subscribe(() => this.loadEmployees());
@@ -487,6 +533,27 @@ function randomPersonDetails() {
 
 function uniqueSorted(values: (string | null)[]): string[] {
   return [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
+}
+
+const ROLE_RANKS: Record<EmployeeRole, number> = {
+  cashier: 1,
+  manager: 2,
+  admin: 3,
+};
+
+function rankOfUser(role: Role | undefined): number {
+  switch (role) {
+    case 'cashier':
+      return 1;
+    case 'manager':
+      return 2;
+    case 'module_admin':
+      return 3;
+    case 'system_admin':
+      return 4;
+    default:
+      return 0;
+  }
 }
 
 function moduleForRole(group: AbstractControl): ValidationErrors | null {

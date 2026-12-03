@@ -1,16 +1,16 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CreateTransferFromRsDto, ReceiveTransferDto, SaveTransferDto } from './dto/transfer.dto.js';
 import { RsTransferLink, TransfersService, TransferView } from './transfers.service.js';
 
-const WRITERS = [UserRole.MODULE_ADMIN, UserRole.MANAGER];
+const WRITERS = atLeast(UserRole.MANAGER);
 
 @Controller('transfers')
 @Access(AppModuleName.WMS)
-@Roles(...ADMIN_ROLES, UserRole.MANAGER)
+@Roles(...atLeast(UserRole.MANAGER))
 export class TransfersController {
   constructor(private readonly transfersService: TransfersService) {}
 
@@ -26,7 +26,7 @@ export class TransfersController {
   }
 
   @Post('from-rs/:waybillId')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   createFromRs(
     @CurrentUser() user: AuthUser,
     @Param('waybillId', new ParseIntPipe()) waybillId: number,

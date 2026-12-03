@@ -14,6 +14,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-transfers-list',
@@ -44,10 +45,7 @@ export class TransfersList implements OnInit {
   protected readonly ArrowIcon = ArrowRight;
   protected readonly statusLabels = TRANSFER_STATUS_LABELS;
 
-  protected readonly canWrite = computed(() => {
-    const role = this.auth.user()?.role;
-    return role === 'module_admin' || role === 'manager';
-  });
+  protected readonly canWrite = computed(() => isAtLeast(this.auth.user(), 'manager'));
 
   protected readonly transfers = signal<Transfer[]>([]);
   protected readonly isLoading = signal(false);

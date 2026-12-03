@@ -2,7 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
-import { Period, RegisterAvailability, RegisterSession, RegisterSessionDetail, periodParams } from './cash-register.model';
+import {
+  OpenRegisters,
+  Period,
+  RegisterAvailability,
+  RegisterSession,
+  RegisterSessionDetail,
+  periodParams,
+} from './cash-register.model';
 
 const API_URL = `${API_BASE_URL}/store/cash-register`;
 
@@ -11,11 +18,17 @@ export class CashRegisterService {
   private readonly http = inject(HttpClient);
 
   list(period: Period): Observable<RegisterSession[]> {
-    return this.http.get<RegisterSession[]>(`${API_URL}/sessions`, { params: periodParams(period) });
+    return this.http.get<RegisterSession[]>(`${API_URL}/sessions`, {
+      params: periodParams(period),
+    });
   }
 
   detail(id: string): Observable<RegisterSessionDetail> {
     return this.http.get<RegisterSessionDetail>(`${API_URL}/sessions/${id}`);
+  }
+
+  openRegisters(): Observable<OpenRegisters> {
+    return this.http.get<OpenRegisters>(`${API_URL}/sessions/open`);
   }
 
   current(): Observable<RegisterSessionDetail | null> {
@@ -34,15 +47,27 @@ export class CashRegisterService {
     return this.http.put<{ hasPin: boolean }>(`${API_URL}/pin`, { newPin, currentPin });
   }
 
-  open(payload: { storeId: string; registerNo: number; openingCash: number; note?: string; pin: string }): Observable<RegisterSessionDetail> {
+  open(payload: {
+    storeId: string;
+    registerNo: number;
+    openingCash: number;
+    note?: string;
+    pin: string;
+  }): Observable<RegisterSessionDetail> {
     return this.http.post<RegisterSessionDetail>(`${API_URL}/sessions`, payload);
   }
 
-  close(id: string, payload: { countedCash: number; note?: string; pin: string }): Observable<RegisterSessionDetail> {
+  close(
+    id: string,
+    payload: { countedCash: number; note?: string; pin: string },
+  ): Observable<RegisterSessionDetail> {
     return this.http.post<RegisterSessionDetail>(`${API_URL}/sessions/${id}/close`, payload);
   }
 
-  moveCash(id: string, payload: { kind: 'in' | 'out'; amount: number; note: string }): Observable<RegisterSessionDetail> {
+  moveCash(
+    id: string,
+    payload: { kind: 'in' | 'out'; amount: number; note: string },
+  ): Observable<RegisterSessionDetail> {
     return this.http.post<RegisterSessionDetail>(`${API_URL}/sessions/${id}/cash-moves`, payload);
   }
 

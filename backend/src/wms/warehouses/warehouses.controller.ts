@@ -13,7 +13,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { UserRole } from '../../auth/user-role.enum.js';
+import { ADMIN_ROLES } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { ManagerOption, WarehouseOption, WarehousesService } from './warehouses.service.js';
 import { XLSX_TYPE, XLSX_UPLOAD } from '../../common/xlsx.js';
@@ -43,7 +43,7 @@ export class WarehousesController {
   }
 
   @Get('manager-options')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   managerOptions(@CurrentUser() user: AuthUser): Promise<ManagerOption[]> {
     return this.warehousesService.managerOptions(user);
   }
@@ -57,7 +57,7 @@ export class WarehousesController {
   }
 
   @Get('import/template')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   async importTemplate(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<StreamableFile> {
     return new StreamableFile(await this.excelService.template(user, language), {
       type: XLSX_TYPE,
@@ -66,7 +66,7 @@ export class WarehousesController {
   }
 
   @Post('import/check')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   @UseInterceptors(FileInterceptor('file', XLSX_UPLOAD))
   checkImport(
     @CurrentUser() user: AuthUser,
@@ -76,7 +76,7 @@ export class WarehousesController {
   }
 
   @Post('import')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   @UseInterceptors(FileInterceptor('file', XLSX_UPLOAD))
   import(
     @CurrentUser() user: AuthUser,
@@ -94,7 +94,7 @@ export class WarehousesController {
   }
 
   @Post()
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateWarehouseDto,
@@ -103,7 +103,7 @@ export class WarehousesController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -113,7 +113,7 @@ export class WarehousesController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.MODULE_ADMIN)
+  @Roles(...ADMIN_ROLES)
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

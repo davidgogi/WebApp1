@@ -8,27 +8,42 @@
       </p>
       @if (session(); as s) {
         <div class="page-header__title-row">
-          <h1 class="page-title">{{ 'Register {p0} · {p1}' | t: { p0: s.registerNo, p1: s.storeName } }}</h1>
-          <span class="badge" [class.badge--active]="s.status === 'open'" [class.badge--inactive]="s.status === 'closed'">
+          <h1 class="page-title">
+            {{ 'Register {p0} · {p1}' | t: { p0: s.registerNo, p1: s.storeName } }}
+          </h1>
+          <span
+            class="badge"
+            [class.badge--active]="s.status === 'open'"
+            [class.badge--inactive]="s.status === 'closed'"
+          >
             {{ (s.status === 'open' ? 'Open' : 'Closed') | t }}
           </span>
         </div>
         <p class="page-description">
-          {{ s.cashierName }} · {{ s.openedAt | date: 'dd.MM.yyyy HH:mm' }} – {{ s.closedAt ? (s.closedAt | date: 'dd.MM.yyyy HH:mm') : ('now' | t) }}
+          {{ s.cashierName }} · {{ s.openedAt | date: 'dd.MM.yyyy HH:mm' }} –
+          {{ s.closedAt ? (s.closedAt | date: 'dd.MM.yyyy HH:mm') : ('now' | t) }}
         </p>
       }
     </div>
     @if (session(); as s) {
       <div class="button-row page-header__actions">
         @if (s.canMoveCash) {
-          <button type="button" class="button button--outline" (click)="dialog.set('in')">{{ 'Add cash' | t }}</button>
-          <button type="button" class="button button--outline" (click)="dialog.set('out')">{{ 'Take out cash' | t }}</button>
+          <button type="button" class="button button--outline" (click)="dialog.set('in')">
+            {{ 'Add cash' | t }}
+          </button>
+          <button type="button" class="button button--outline" (click)="dialog.set('out')">
+            {{ 'Take out cash' | t }}
+          </button>
         }
         @if (s.canComment) {
-          <button type="button" class="button button--outline" (click)="dialog.set('comment')">{{ 'Comment' | t }}</button>
+          <button type="button" class="button button--outline" (click)="dialog.set('comment')">
+            {{ 'Comment' | t }}
+          </button>
         }
         @if (s.canCover) {
-          <button type="button" class="button button--outline" (click)="dialog.set('cover')">{{ 'Cover the shortage' | t }}</button>
+          <button type="button" class="button button--outline" (click)="dialog.set('cover')">
+            {{ 'Cover the shortage' | t }}
+          </button>
         }
         @if (canExport()) {
           <button type="button" class="button button--outline" (click)="exportMovement()">
@@ -37,7 +52,9 @@
           </button>
         }
         @if (s.canClose) {
-          <button type="button" class="button button--dark" (click)="dialog.set('close')">{{ 'Close the register' | t }}</button>
+          <button type="button" class="button button--dark" (click)="dialog.set('close')">
+            {{ 'Close the register' | t }}
+          </button>
         }
       </div>
     }
@@ -66,11 +83,17 @@
       </div>
       <div class="stat">
         <div class="stat__label">{{ 'Returns: cash / card' | t }}</div>
-        <div class="stat__value">₾{{ s.metrics.cashReturns | number: '1.2-2' }} / ₾{{ s.metrics.cardReturns | number: '1.2-2' }}</div>
+        <div class="stat__value">
+          ₾{{ s.metrics.cashReturns | number: '1.2-2' }} / ₾{{
+            s.metrics.cardReturns | number: '1.2-2'
+          }}
+        </div>
       </div>
       <div class="stat">
         <div class="stat__label">{{ 'Cash added / taken out' | t }}</div>
-        <div class="stat__value">₾{{ s.metrics.cashIn | number: '1.2-2' }} / ₾{{ s.metrics.cashOut | number: '1.2-2' }}</div>
+        <div class="stat__value">
+          ₾{{ s.metrics.cashIn | number: '1.2-2' }} / ₾{{ s.metrics.cashOut | number: '1.2-2' }}
+        </div>
       </div>
       <div class="stat">
         <div class="stat__label">{{ 'Expenses' | t }}</div>
@@ -84,11 +107,17 @@
       </div>
       <div class="stat">
         <div class="stat__label">{{ 'Counted cash' | t }}</div>
-        <div class="stat__value">{{ s.countedCash === null ? '—' : '₾' + (s.countedCash | number: '1.2-2') }}</div>
+        <div class="stat__value">
+          {{ s.countedCash === null ? '—' : '₾' + (s.countedCash | number: '1.2-2') }}
+        </div>
       </div>
       <div class="stat">
         <div class="stat__label">{{ 'Difference' | t }}</div>
-        <div class="stat__value" [class.change-in]="(s.variance ?? 0) > 0" [class.change-out]="(s.variance ?? 0) < 0">
+        <div
+          class="stat__value"
+          [class.change-in]="(s.variance ?? 0) > 0"
+          [class.change-out]="(s.variance ?? 0) < 0"
+        >
           {{ s.variance === null ? '—' : '₾' + (s.variance | number: '1.2-2') }}
         </div>
       </div>
@@ -123,7 +152,13 @@
         </div>
         <div>
           <dt>{{ 'Net sales' | t }}</dt>
-          <dd>₾{{ s.metrics.netSales | number: '1.2-2' }} · {{ '{p0} sales, {p1} returns' | t: { p0: s.metrics.salesCount, p1: s.metrics.returnsCount } }}</dd>
+          <dd>
+            ₾{{ s.metrics.netSales | number: '1.2-2' }} ·
+            {{
+              '{p0} sales, {p1} returns'
+                | t: { p0: s.metrics.salesCount, p1: s.metrics.returnsCount }
+            }}
+          </dd>
         </div>
       </dl>
     </div>
@@ -155,7 +190,9 @@
                   @if (row.saleId) {
                     <a [routerLink]="['/store/sales', row.saleId]">{{ row.code }}</a>
                   } @else if (row.expenseId) {
-                    <a routerLink="/store/transactions" [queryParams]="{ tab: 'transactions' }">{{ row.code }}</a>
+                    <a routerLink="/store/transactions" [queryParams]="{ tab: 'transactions' }">{{
+                      row.code
+                    }}</a>
                   } @else {
                     –
                   }
@@ -163,8 +200,16 @@
                 <td>{{ row.paymentMethod ? (paymentLabels[row.paymentMethod] | t) : '–' }}</td>
                 <td class="cell-figure">₾{{ row.amount | number: '1.2-2' }}</td>
                 <td class="cell-figure">₾{{ row.balanceBefore | number: '1.2-2' }}</td>
-                <td class="cell-figure" [class.change-in]="row.cashEffect > 0" [class.change-out]="row.cashEffect < 0">
-                  {{ row.cashEffect === 0 ? '–' : (row.cashEffect > 0 ? '+' : '') + (row.cashEffect | number: '1.2-2') }}
+                <td
+                  class="cell-figure"
+                  [class.change-in]="row.cashEffect > 0"
+                  [class.change-out]="row.cashEffect < 0"
+                >
+                  {{
+                    row.cashEffect === 0
+                      ? '–'
+                      : (row.cashEffect > 0 ? '+' : '') + (row.cashEffect | number: '1.2-2')
+                  }}
                 </td>
                 <td class="cell-figure">₾{{ row.balanceAfter | number: '1.2-2' }}</td>
                 <td class="cell-nowrap">{{ row.by }}</td>
@@ -215,4 +260,9 @@
   }
 </div>
 
-<app-register-dialog [session]="session()" [mode]="dialog()" (done)="onDialogDone($event)" (closed)="dialog.set(null)" />
+<app-register-dialog
+  [session]="session()"
+  [mode]="dialog()"
+  (done)="onDialogDone($event)"
+  (closed)="dialog.set(null)"
+/>

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Or, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { UserRole } from '../../auth/user-role.enum.js';
@@ -17,6 +17,7 @@ import { Company } from '../../companies/company.entity.js';
 import { CompanyStatus } from '../../companies/company-status.enum.js';
 import { LegalForm } from '../../companies/legal-form.enum.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
+import { EmployeeRole } from '../../hr/employees/employee-role.enum.js';
 import { Billing, billingOf } from './billing.js';
 import { CompanyPayment } from './company-payment.entity.js';
 import { CreateCompanyDto, CreatePaymentDto, UpdateCompanyDto } from './dto/company.dto.js';
@@ -87,12 +88,22 @@ export class CompaniesService {
     this.checkProfile(company);
     const saved = await this.save(company);
 
+    const employee = await this.employeesRepository.save(
+      this.employeesRepository.create({
+        companyId: saved.id,
+        firstName: adminFirstName,
+        lastName: adminLastName,
+        role: EmployeeRole.SYSTEM_ADMIN,
+        module: null,
+      }),
+    );
     const credentials = await this.users.create({
       role: UserRole.SYSTEM_ADMIN,
       module: null,
       companyId: saved.id,
       companyName: saved.name,
       displayName: `${adminFirstName} ${adminLastName}`,
+      employeeId: employee.id,
     });
 
     await this.audit.record(
@@ -299,6 +310,7 @@ export class CompaniesService {
       adminUsername: admin?.username ?? null,
       employeeCount: await this.employeesRepository.countBy({
         companyId: company.id,
+        role: Or(IsNull(), Not(EmployeeRole.SYSTEM_ADMIN)),
       }),
     };
   }
