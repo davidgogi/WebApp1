@@ -20,6 +20,10 @@
   --dark-hover: #1b3552;
   --danger: #dc2626;
   --success: #15803d;
+  --success-soft: #e8f5ec;
+  --success-line: #b7dfc3;
+  --warning: #d97706;
+  --warning-strong: #b45309;
   --radius-sm: 3px;
   --radius: 4px;
   --control-height: 32px;

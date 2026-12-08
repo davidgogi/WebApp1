@@ -52,44 +52,41 @@
         </div>
         <p class="cp-identity__meta">
           {{ counterparty.code }} · {{ organizationTypeLabels[counterparty.organizationType] | t }}
-          @if (counterparty.legalForm) {
-            · {{ legalFormLabels[counterparty.legalForm] | t }}
-          }
           @if (counterparty.identificationCode) {
             · {{ 'ID' | t }} {{ counterparty.identificationCode }}
           }
           · {{ vatLabel(counterparty.vatPayer) | t }}
+          @if (counterparty.address) {
+            · {{ counterparty.address }}
+          }
         </p>
       </div>
     </div>
 
-    <div class="stat-row">
-      <div class="stat">
-        <div class="stat__label">{{ 'Balance' | t }}</div>
-        <div class="stat__value cp-placeholder">—</div>
-        <div class="cp-stat-note">{{ 'Not set up yet' | t }}</div>
+    @if (isClient()) {
+      <div class="cp-stats">
+        <div class="stat">
+          <div class="cp-stat__label">{{ 'Projects' | t }} <span class="cp-pm">PM</span></div>
+          <div class="stat__value cp-placeholder">—</div>
+          <div class="cp-stat-note">{{ 'Active: {p0} · Next deadline: {p1}' | t: { p0: '—', p1: '—' } }}</div>
+        </div>
+        <div class="stat">
+          <div class="cp-stat__label">{{ 'Income ({p0})' | t: { p0: year } }} <span class="cp-pm">PM</span></div>
+          <div class="stat__value cp-placeholder">—</div>
+          <div class="cp-stat-note">{{ 'Invoiced · {p0} invoices' | t: { p0: '—' } }}</div>
+        </div>
+        <div class="stat">
+          <div class="cp-stat__label">{{ 'Receivables (from the client)' | t }} <span class="cp-pm">PM</span></div>
+          <div class="stat__value cp-placeholder">—</div>
+          <div class="cp-stat-note">{{ 'Overdue: {p0}' | t: { p0: '—' } }}</div>
+        </div>
       </div>
-      <div class="stat">
-        <div class="stat__label">{{ 'Sales / receipts' | t }}</div>
-        <div class="stat__value cp-placeholder">—</div>
-        <div class="cp-stat-note">{{ 'Not set up yet' | t }}</div>
-      </div>
-      <div class="stat">
-        <div class="stat__label">{{ 'Last operation' | t }}</div>
-        <div class="stat__value cp-placeholder">—</div>
-        <div class="cp-stat-note">{{ 'Not set up yet' | t }}</div>
-      </div>
-      <div class="stat">
-        <div class="stat__label">{{ 'Average sale' | t }}</div>
-        <div class="stat__value cp-placeholder">—</div>
-        <div class="cp-stat-note">{{ 'Not set up yet' | t }}</div>
-      </div>
-    </div>
+    }
 
     <div class="cp-layout">
       <div class="page-card cp-main">
         <div class="form-tabs cp-tabs" role="tablist">
-          @for (item of tabs; track item.key) {
+          @for (item of tabs(); track item.key) {
             <button
               type="button"
               role="tab"
@@ -99,13 +96,15 @@
               (click)="tab.set(item.key)"
             >
               {{ item.label | t }}
+              @if (item.pm) {
+                <span class="cp-pm">PM</span>
+              }
               @if (item.key === 'contacts' && contactCount()) {
                 <span class="form-tabs__count">{{ contactCount() }}</span>
               }
             </button>
           }
         </div>
-
         @switch (tab()) {
           @case ('main') {
             <section class="cp-section" [class.cp-section--editing]="editing() === 'main'">
@@ -121,6 +120,20 @@
                 <form class="cp-edit" (ngSubmit)="saveSection()">
                   <div class="cp-edit__grid">
                     <div class="field">
+                      <label for="editRole">{{ 'Counterparty type' | t }}</label>
+                      <select
+                        id="editRole"
+                        class="text-select"
+                        name="counterpartyType"
+                        [ngModel]="d.counterpartyType"
+                        (ngModelChange)="setDraft('counterpartyType', $event)"
+                      >
+                        <option value="client">{{ counterpartyTypeLabels.client | t }}</option>
+                        <option value="supplier">{{ counterpartyTypeLabels.supplier | t }}</option>
+                        <option value="both">{{ counterpartyTypeLabels.both | t }}</option>
+                      </select>
+                    </div>
+                    <div class="field">
                       <label for="editOrganizationType">{{ 'Organization type' | t }}</label>
                       <select
                         id="editOrganizationType"
@@ -131,21 +144,6 @@
                       >
                         <option value="company">{{ 'Company' | t }}</option>
                         <option value="individual">{{ 'Individual' | t }}</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="editLegalForm">{{ 'Legal form' | t }}</label>
-                      <select
-                        id="editLegalForm"
-                        class="text-select"
-                        name="legalForm"
-                        [ngModel]="d.legalForm"
-                        (ngModelChange)="setDraft('legalForm', $event)"
-                      >
-                        <option value="">{{ 'Not specified' | t }}</option>
-                        @for (form of draftLegalForms(); track form) {
-                          <option [value]="form">{{ legalFormLabels[form] | t }}</option>
-                        }
                       </select>
                     </div>
                     <div class="field">
@@ -182,10 +180,36 @@
                         (ngModelChange)="setDraft('category', $event)"
                       />
                     </div>
-                    <div class="field">
-                      <label>{{ 'Internal code' | t }}</label>
-                      <p class="cp-readonly">{{ counterparty.code }}</p>
-                    </div>
+                    @if (d.counterpartyType !== 'supplier') {
+                      <div class="field">
+                        <label for="editDeferred">{{ 'Deferred payment' | t }}</label>
+                        <div class="cp-inline">
+                          <label class="cp-check">
+                            <input
+                              id="editDeferred"
+                              type="checkbox"
+                              name="deferredPayment"
+                              [ngModel]="d.deferredPayment"
+                              (ngModelChange)="setDraft('deferredPayment', $event)"
+                            />
+                            {{ 'Yes' | t }}
+                          </label>
+                          @if (d.deferredPayment) {
+                            <input
+                              class="text-input cp-days"
+                              type="number"
+                              min="1"
+                              max="365"
+                              name="deferredPaymentDays"
+                              [attr.aria-label]="'Days' | t"
+                              [ngModel]="d.deferredPaymentDays"
+                              (ngModelChange)="setDraft('deferredPaymentDays', $event)"
+                            />
+                            {{ 'days' | t }}
+                          }
+                        </div>
+                      </div>
+                    }
                     <div class="field cp-edit__wide">
                       <label for="editNote">{{ 'Note' | t }}</label>
                       <textarea
@@ -199,18 +223,21 @@
                       ></textarea>
                     </div>
                   </div>
-                  <ng-container *ngTemplateOutlet="actions" />
+                  <ng-container *ngTemplateOutlet="sectionActions" />
                 </form>
               } @else {
                 <dl class="cp-section__grid">
                   <div>
-                    <dt>{{ 'Organization type' | t }}</dt>
+                    <dt>{{ 'Counterparty type' | t }}</dt>
                     <dd>
-                      {{ organizationTypeLabels[counterparty.organizationType] | t }}
-                      @if (counterparty.legalForm) {
-                        · {{ legalFormLabels[counterparty.legalForm] | t }}
+                      @for (role of roleText(); track role; let last = $last) {
+                        {{ role | t }}{{ last ? '' : ', ' }}
                       }
                     </dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'Organization type' | t }}</dt>
+                    <dd>{{ organizationTypeLabels[counterparty.organizationType] | t }}</dd>
                   </div>
                   <div>
                     <dt>{{ 'Identification code' | t }}</dt>
@@ -224,6 +251,18 @@
                     <dt>{{ 'Category' | t }}</dt>
                     <dd>{{ counterparty.category ?? '—' }}</dd>
                   </div>
+                  @if (counterparty.isClient) {
+                    <div>
+                      <dt>{{ 'Deferred payment' | t }}</dt>
+                      <dd>
+                        {{ counterparty.deferredPaymentDays ? ('{p0} days' | t: { p0: counterparty.deferredPaymentDays }) : ('No' | t) }}
+                      </dd>
+                    </div>
+                  }
+                  <div>
+                    <dt>{{ 'Note' | t }}</dt>
+                    <dd class="cp-note">{{ counterparty.note || '—' }}</dd>
+                  </div>
                   <div>
                     <dt>{{ 'Internal code' | t }}</dt>
                     <dd>{{ counterparty.code }}</dd>
@@ -233,16 +272,10 @@
                     <dd>
                       {{ counterparty.createdAt | date: 'dd.MM.yyyy' }}
                       @if (created()?.source; as source) {
-                        · {{ sourceLabels[source] | t }}
+                        · {{ createdSourceLabels[source] | t }}
                       }
                     </dd>
                   </div>
-                  @if (counterparty.note) {
-                    <div class="cp-section__wide">
-                      <dt>{{ 'Note' | t }}</dt>
-                      <dd class="cp-note">{{ counterparty.note }}</dd>
-                    </div>
-                  }
                 </dl>
               }
             </section>
@@ -292,40 +325,17 @@
                       />
                     </div>
                     <div class="field cp-edit__wide">
-                      <label for="editAddress">{{ 'Legal address' | t }}</label>
-                      <textarea
+                      <label for="editAddress">{{ 'Address' | t }}</label>
+                      <input
                         id="editAddress"
-                        class="text-input text-area"
-                        rows="2"
+                        class="text-input"
                         name="address"
                         [ngModel]="d.address"
                         (ngModelChange)="setDraft('address', $event)"
-                      ></textarea>
-                    </div>
-                    <div class="field cp-edit__wide">
-                      <label for="editActualAddress">{{ 'Actual address' | t }}</label>
-                      <label class="cp-check">
-                        <input
-                          type="checkbox"
-                          name="sameAsAddress"
-                          [ngModel]="d.sameAsAddress"
-                          (ngModelChange)="setDraft('sameAsAddress', $event)"
-                        />
-                        {{ 'Same as the address' | t }}
-                      </label>
-                      @if (!d.sameAsAddress) {
-                        <textarea
-                          id="editActualAddress"
-                          class="text-input text-area"
-                          rows="2"
-                          name="actualAddress"
-                          [ngModel]="d.actualAddress"
-                          (ngModelChange)="setDraft('actualAddress', $event)"
-                        ></textarea>
-                      }
+                      />
                     </div>
                   </div>
-                  <ng-container *ngTemplateOutlet="actions" />
+                  <ng-container *ngTemplateOutlet="sectionActions" />
                 </form>
               } @else {
                 <dl class="cp-section__grid">
@@ -342,425 +352,194 @@
                     <dd>{{ counterparty.email ?? '—' }}</dd>
                   </div>
                   <div>
-                    <dt>{{ 'Legal address' | t }}</dt>
+                    <dt>{{ 'Address' | t }}</dt>
                     <dd>{{ counterparty.address ?? '—' }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'Actual address' | t }}</dt>
-                    <dd>{{ counterparty.actualAddress ?? ('Same as the legal address' | t) }}</dd>
                   </div>
                 </dl>
               }
             </section>
 
-            @if (counterparty.isClient) {
-              <section class="cp-section" [class.cp-section--editing]="editing() === 'client'">
-                <header class="cp-section__header">
-                  <h2 class="cp-section__title">{{ 'Client terms' | t }}</h2>
-                  @if (editing() !== 'client') {
-                    <button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('client')">
-                      {{ 'Change' | t }}
-                    </button>
-                  }
-                </header>
-                @if (editing() === 'client' && draft(); as d) {
-                  <form class="cp-edit" (ngSubmit)="saveSection()">
-                    <div class="cp-edit__grid">
-                      <div class="field">
-                        <label for="editDeferred">{{ 'Payment term' | t }}</label>
-                        <div class="cp-inline">
-                          <label class="cp-check">
-                            <input
-                              id="editDeferred"
-                              type="checkbox"
-                              name="deferredPayment"
-                              [ngModel]="d.deferredPayment"
-                              (ngModelChange)="setDraft('deferredPayment', $event)"
-                            />
-                            {{ 'Deferred payment' | t }}
-                          </label>
-                          @if (d.deferredPayment) {
-                            <input
-                              class="text-input cp-days"
-                              type="number"
-                              min="1"
-                              max="365"
-                              step="1"
-                              name="deferredPaymentDays"
-                              [attr.aria-label]="'Deferred payment term, days' | t"
-                              [ngModel]="d.deferredPaymentDays"
-                              (ngModelChange)="setDraft('deferredPaymentDays', $event)"
-                            />
-                            <span>{{ 'days' | t }}</span>
-                          }
-                        </div>
-                      </div>
-                      <div class="field">
-                        <label>{{ 'Price list' | t }}</label>
-                        <p class="cp-readonly">{{ 'Coming soon' | t }}</p>
-                      </div>
-                      <div class="field">
-                        <label for="editDiscount">{{ 'Discount, %' | t }}</label>
-                        <input
-                          id="editDiscount"
-                          class="text-input"
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.01"
-                          name="discountPercent"
-                          [ngModel]="d.discountPercent"
-                          (ngModelChange)="setDraft('discountPercent', $event)"
-                        />
-                      </div>
-                      <div class="field">
-                        <label for="editCreditLimit">{{ 'Credit limit, ₾' | t }}</label>
-                        <input
-                          id="editCreditLimit"
-                          class="text-input"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          name="creditLimit"
-                          [ngModel]="d.creditLimit"
-                          (ngModelChange)="setDraft('creditLimit', $event)"
-                        />
-                      </div>
-                    </div>
-                    <ng-container *ngTemplateOutlet="actions" />
-                  </form>
-                } @else {
-                  <dl class="cp-section__grid">
-                    <div>
-                      <dt>{{ 'Payment term' | t }}</dt>
-                      <dd>
-                        {{
-                          counterparty.deferredPaymentDays
-                            ? ('{p0} days' | t: { p0: counterparty.deferredPaymentDays })
-                            : ('Pays at once' | t)
-                        }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'Price list' | t }}</dt>
-                      <dd class="cp-placeholder">—</dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'Discount' | t }}</dt>
-                      <dd>
-                        {{ counterparty.discountPercent !== null ? (counterparty.discountPercent | number: '1.0-2') + '%' : '—' }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'Credit limit' | t }}</dt>
-                      <dd>
-                        {{ counterparty.creditLimit !== null ? (counterparty.creditLimit | number: '1.2-2') + ' ₾' : '—' }}
-                      </dd>
-                    </div>
-                  </dl>
-                }
-              </section>
-            }
-
-            @if (counterparty.isSupplier) {
-              <section class="cp-section" [class.cp-section--editing]="editing() === 'supplier'">
-                <header class="cp-section__header">
-                  <h2 class="cp-section__title">{{ 'Supplier terms' | t }}</h2>
-                  @if (editing() !== 'supplier') {
-                    <button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('supplier')">
-                      {{ 'Change' | t }}
-                    </button>
-                  }
-                </header>
-                @if (editing() === 'supplier' && draft(); as d) {
-                  <form class="cp-edit" (ngSubmit)="saveSection()">
-                    <div class="cp-edit__grid">
-                      <div class="field">
-                        <label for="editSupplierPayment">{{ 'Payment term, days' | t }}</label>
-                        <input
-                          id="editSupplierPayment"
-                          class="text-input"
-                          type="number"
-                          min="1"
-                          max="365"
-                          step="1"
-                          name="supplierPaymentDays"
-                          [ngModel]="d.supplierPaymentDays"
-                          (ngModelChange)="setDraft('supplierPaymentDays', $event)"
-                        />
-                      </div>
-                      <div class="field">
-                        <label for="editDelivery">{{ 'Delivery term, working days' | t }}</label>
-                        <input
-                          id="editDelivery"
-                          class="text-input"
-                          type="number"
-                          min="1"
-                          max="365"
-                          step="1"
-                          name="deliveryDays"
-                          [ngModel]="d.deliveryDays"
-                          (ngModelChange)="setDraft('deliveryDays', $event)"
-                        />
-                      </div>
-                      <div class="field">
-                        <label for="editBankAccount">{{ 'Bank account (IBAN)' | t }}</label>
-                        <input
-                          id="editBankAccount"
-                          class="text-input"
-                          autocomplete="off"
-                          name="bankAccount"
-                          [placeholder]="'e.g. GE29NB0000000101904917' | t"
-                          [ngModel]="d.bankAccount"
-                          (ngModelChange)="setDraft('bankAccount', $event)"
-                        />
-                      </div>
-                    </div>
-                    <ng-container *ngTemplateOutlet="actions" />
-                  </form>
-                } @else {
-                  <dl class="cp-section__grid">
-                    <div>
-                      <dt>{{ 'Payment term' | t }}</dt>
-                      <dd>
-                        {{
-                          counterparty.supplierPaymentDays
-                            ? ('{p0} days' | t: { p0: counterparty.supplierPaymentDays })
-                            : '—'
-                        }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'Delivery term' | t }}</dt>
-                      <dd>
-                        {{
-                          counterparty.deliveryDays
-                            ? ('{p0} working days' | t: { p0: counterparty.deliveryDays })
-                            : '—'
-                        }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'Bank account' | t }}</dt>
-                      <dd>{{ counterparty.bankAccount ?? '—' }}</dd>
-                    </div>
-                  </dl>
-                }
-              </section>
-            }
-          }
-          @case ('contacts') {
             <section class="cp-section">
               <header class="cp-section__header">
-                <h2 class="cp-section__title">{{ 'Contact persons' | t }}</h2>
-                <button type="button" class="link-button" (click)="openForm('contacts')">
-                  {{ 'Change' | t }}
+                <h2 class="cp-section__title">{{ 'Bank accounts' | t }}</h2>
+                <button type="button" class="link-button" [disabled]="!!accountDraft()" (click)="startAccount()">
+                  + {{ 'Account' | t }}
                 </button>
               </header>
+              @if (accountsError()) {
+                <p class="field-error cp-accounts__error">{{ accountsError() | t }}</p>
+              }
               <div class="table-scroll">
-                <table class="data-table data-table--compact">
+                <table class="data-table data-table--compact cp-accounts">
                   <thead>
                     <tr>
-                      <th>{{ 'Name' | t }}</th>
-                      <th>{{ 'Position' | t }}</th>
-                      <th>{{ 'Phone' | t }}</th>
-                      <th>{{ 'Email' | t }}</th>
+                      <th>{{ 'Bank' | t }}</th>
+                      <th>{{ 'Account number (IBAN)' | t }}</th>
+                      <th class="cp-accounts__currency">{{ 'Currency' | t }}</th>
+                      <th>{{ 'Note' | t }}</th>
+                      <th class="cp-accounts__main"></th>
+                      <th class="cp-accounts__actions"></th>
                     </tr>
                   </thead>
                   <tbody>
-                    @if (counterparty.contactPerson) {
-                      <tr>
-                        <td>
-                          <strong>{{ counterparty.contactPerson }}</strong>
-                        </td>
-                        <td class="cp-placeholder">{{ 'Main contact' | t }}</td>
-                        <td>{{ counterparty.phone ?? '—' }}</td>
-                        <td>{{ counterparty.email ?? '—' }}</td>
-                      </tr>
+                    @for (account of accounts(); track account.id) {
+                      @if (accountDraft()?.id === account.id) {
+                        <ng-container *ngTemplateOutlet="accountEditor" />
+                      } @else {
+                        <tr>
+                          <td>
+                            <strong>{{ account.bankName ?? '—' }}</strong>
+                          </td>
+                          <td class="cell-nowrap">{{ account.iban }}</td>
+                          <td>{{ account.currency }}</td>
+                          <td>{{ account.note ?? '' }}</td>
+                          <td>
+                            @if (account.isMain) {
+                              <span class="chip">{{ 'Main' | t }}</span>
+                            }
+                          </td>
+                          <td>
+                            <div class="icon-actions">
+                              <button
+                                type="button"
+                                class="icon-action"
+                                [disabled]="!!accountDraft()"
+                                [title]="'Edit' | t"
+                                [attr.aria-label]="'Edit' | t"
+                                (click)="startAccount(account)"
+                              >
+                                <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                              </button>
+                              <button
+                                type="button"
+                                class="icon-action icon-action--danger"
+                                [disabled]="!!accountDraft()"
+                                [title]="'Delete' | t"
+                                [attr.aria-label]="'Delete' | t"
+                                (click)="removeAccount(account)"
+                              >
+                                <lucide-icon [img]="RemoveIcon" [size]="14"></lucide-icon>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    } @empty {
+                      @if (!accountDraft()) {
+                        <tr>
+                          <td colspan="6" class="cp-empty">{{ 'No bank accounts yet.' | t }}</td>
+                        </tr>
+                      }
                     }
-                    @for (contact of counterparty.contacts ?? []; track $index) {
-                      <tr>
-                        <td>{{ contact.firstName }} {{ contact.lastName }}</td>
-                        <td>{{ contact.position }}</td>
-                        <td>{{ contact.phone }}</td>
-                        <td>{{ contact.email }}</td>
-                      </tr>
-                    }
-                    @if (!counterparty.contactPerson && !counterparty.contacts?.length) {
-                      <tr>
-                        <td colspan="4" class="cp-empty">{{ 'No contacts yet.' | t }}</td>
-                      </tr>
+                    @if (accountDraft() && !accountDraft()!.id) {
+                      <ng-container *ngTemplateOutlet="accountEditor" />
                     }
                   </tbody>
                 </table>
               </div>
+              @if (accountError()) {
+                <p class="field-error cp-accounts__error">{{ accountError() | t }}</p>
+              }
             </section>
           }
-          @case ('documents') {
-            <div class="cp-docs__head">
+          @case ('projects') {
+            <div class="cp-tab-head">
               <div>
-                <h2 class="cp-section__title">{{ 'Documents' | t }}</h2>
-                <p class="cp-docs__summary">
-                  {{ '{p0} files' | t: { p0: documents().length } }}
-                  @if (expiredCount()) {
-                    · {{ '{p0} expired' | t: { p0: expiredCount() } }}
-                  }
-                </p>
+                <h2 class="cp-tab-head__title">{{ 'Projects' | t }}</h2>
+                <p class="cp-tab-head__summary">{{ 'As a client: {p0}' | t: { p0: 0 } }}</p>
               </div>
-              <button type="button" class="button button--outline" (click)="openUpload()">
-                <lucide-icon [img]="UploadIcon" [size]="16"></lucide-icon>
-                {{ 'Upload' | t }}
+              <button type="button" class="button button--outline" disabled [title]="'Coming soon' | t">
+                + {{ 'Project' | t }}
               </button>
             </div>
-            @if (documentsError()) {
-              <p class="field-error">{{ documentsError() | t }}</p>
-            }
             <div class="table-scroll">
               <table class="data-table data-table--compact">
                 <thead>
                   <tr>
-                    <th>{{ 'Name' | t }}</th>
+                    <th>{{ 'Code' | t }}</th>
+                    <th>{{ 'Project name' | t }}</th>
+                    @if (counterparty.isSupplier) {
+                      <th>{{ 'Role in the project' | t }}</th>
+                    }
                     <th>{{ 'Type' | t }}</th>
-                    <th>{{ 'Valid until' | t }}</th>
-                    <th>{{ 'Uploaded by' | t }}</th>
-                    <th>{{ 'Date' | t }}</th>
-                    <th>{{ 'Size' | t }}</th>
-                    <th class="cp-docs__actions-head"></th>
+                    <th>{{ 'Event date' | t }}</th>
+                    <th>{{ 'Project manager' | t }}</th>
+                    <th>{{ 'Status' | t }}</th>
+                    <th>{{ 'Amount' | t }}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (document of documents(); track document.id) {
-                    <tr>
-                      <td>
-                        <strong class="cp-docs__name">{{ document.name }}</strong>
-                      </td>
-                      <td>
-                        <span class="chip">{{ documentTypeLabels[document.type] | t }}</span>
-                      </td>
-                      <td class="cell-nowrap">
-                        @if (!document.validUntil) {
-                          <span class="cp-placeholder">—</span>
-                        } @else if (isExpired(document)) {
-                          <span class="badge badge--cancelled">
-                            {{ 'Expired' | t }} · {{ document.validUntil | date: 'dd.MM.yyyy' }}
-                          </span>
-                        } @else {
-                          {{ document.validUntil | date: 'dd.MM.yyyy' }}
-                        }
-                      </td>
-                      <td>{{ document.uploadedByName }}</td>
-                      <td class="cell-nowrap">{{ document.createdAt | date: 'dd.MM.yyyy' }}</td>
-                      <td class="cell-nowrap">{{ fileSize(document.size) }}</td>
-                      <td>
-                        <div class="icon-actions">
-                          <button
-                            type="button"
-                            class="icon-action"
-                            [title]="'Download' | t"
-                            [attr.aria-label]="'Download {name}' | t: { name: document.name }"
-                            (click)="download(document)"
-                          >
-                            <lucide-icon [img]="DownloadIcon" [size]="16"></lucide-icon>
-                          </button>
-                          <button
-                            type="button"
-                            class="icon-action icon-action--danger"
-                            [title]="'Delete' | t"
-                            [attr.aria-label]="'Delete {name}' | t: { name: document.name }"
-                            (click)="removeDocument(document)"
-                          >
-                            <lucide-icon [img]="RemoveIcon" [size]="16"></lucide-icon>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="7" class="cp-empty">{{ 'No documents yet.' | t }}</td>
-                    </tr>
-                  }
+                  <tr>
+                    <td [attr.colspan]="counterparty.isSupplier ? 8 : 7" class="cp-empty">
+                      {{ 'No projects for this counterparty yet.' | t }}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
           }
-          @case ('receipts') {
-            @if (!canSeeReceipts()) {
-              <p class="cp-empty">{{ 'Receipts are part of the WMS module, which you don’t have access to.' | t }}</p>
-            } @else {
-              <div class="cp-docs__head">
-                <div>
-                  <h2 class="cp-section__title">{{ 'Receipts and sales' | t }}</h2>
-                  <p class="cp-docs__summary">
-                    {{ '{p0} documents' | t: { p0: receipts().length } }} ·
-                    {{ 'received {p0} ₾' | t: { p0: (receivedTotal() | number: '1.2-2') } }} ·
-                    {{ 'sales: coming soon' | t }}
-                  </p>
-                </div>
-                <div class="cp-actions">
-                  <select class="text-select cp-kind" [attr.aria-label]="'Type' | t" [(ngModel)]="documentKind">
-                    <option value="all">{{ 'Type: all' | t }}</option>
-                    <option value="receipt">{{ 'Receipts' | t }}</option>
-                    <option value="sale">{{ 'Sales (coming soon)' | t }}</option>
-                  </select>
-                  @if (canAddReceipt()) {
-                    <a class="button button--outline" routerLink="/wms/receipts/new" [queryParams]="{ supplier: counterparty.id }">
-                      + {{ 'Add receipt' | t }}
-                    </a>
-                  }
-                </div>
+          @case ('invoices') {
+            <div class="cp-tab-head">
+              <div>
+                <h2 class="cp-tab-head__title">{{ 'Invoices' | t }}</h2>
+                <p class="cp-tab-head__summary">
+                  {{ 'In the client role · Invoiced {p0}: {p1} · Remaining: {p2}' | t: { p0: year, p1: '—', p2: '—' } }}
+                </p>
               </div>
-              @if (receiptsError()) {
-                <p class="field-error">{{ receiptsError() | t }}</p>
-              }
-              <div class="table-scroll">
-                <table class="data-table data-table--compact cp-receipts">
-                  <thead>
-                    <tr>
-                      <th>{{ 'Document' | t }}</th>
-                      <th>{{ 'Type' | t }}</th>
-                      <th>{{ 'Date' | t }}</th>
-                      <th>{{ 'Basis' | t }}</th>
-                      <th>{{ 'Warehouse' | t }}</th>
-                      <th>{{ 'Lines' | t }}</th>
-                      <th>{{ 'Amount' | t }}</th>
-                      <th>{{ 'RS waybill' | t }}</th>
-                      <th>{{ 'Status' | t }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (receipt of shownReceipts(); track receipt.id) {
-                      <tr>
-                        <td class="cell-nowrap">
-                          <a class="cp-doc-link" [routerLink]="['/wms/receipts', receipt.id]">{{ receipt.code }}</a>
-                        </td>
-                        <td><span class="chip cp-kind-chip">{{ 'Receipt' | t }}</span></td>
-                        <td class="cell-nowrap">{{ receipt.date | date: 'dd.MM.yyyy' }}</td>
-                        <td class="cp-placeholder">—</td>
-                        <td>{{ receipt.warehouse.name }}</td>
-                        <td class="cell-figure">{{ receipt.lineCount }}</td>
-                        <td class="cell-figure cell-nowrap">{{ receipt.total | number: '1.2-2' }} ₾</td>
-                        <td class="cell-nowrap">{{ receipt.waybillNumber ?? '—' }}</td>
-                        <td class="cell-nowrap">
-                          <span [class]="'cp-dot cp-dot--' + receipt.status">
-                            {{ receiptStatusLabels[receipt.status] | t }}
-                          </span>
-                        </td>
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="9" class="cp-empty">
-                          {{
-                            documentKind() === 'sale'
-                              ? ('Sales to clients are not built yet.' | t)
-                              : ('No receipts from this counterparty yet.' | t)
-                          }}
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>{{ 'Invoice' | t }}</th>
+                    <th>{{ 'Project' | t }}</th>
+                    <th>{{ 'Type' | t }}</th>
+                    <th>{{ 'Date' | t }}</th>
+                    <th>{{ 'Amount' | t }}</th>
+                    <th>{{ 'Paid' | t }}</th>
+                    <th>{{ 'Remaining' | t }}</th>
+                    <th>{{ 'Payment due' | t }}</th>
+                    <th>{{ 'Status' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colspan="9" class="cp-empty">{{ 'No invoices yet.' | t }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          }
+          @case ('transactions') {
+            <div class="cp-tab-head">
+              <div>
+                <h2 class="cp-tab-head__title">{{ 'Transactions' | t }}</h2>
+                <p class="cp-tab-head__summary">{{ 'Balance movement · {p0}' | t: { p0: year } }}</p>
               </div>
-            }
+              <button type="button" class="button button--outline" disabled [title]="'Coming soon' | t">
+                {{ 'Export' | t }}
+              </button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>{{ 'Date' | t }}</th>
+                    <th>{{ 'Document' | t }}</th>
+                    <th>{{ 'Source' | t }}</th>
+                    <th>{{ 'Description' | t }}</th>
+                    <th>{{ 'Debit' | t }}</th>
+                    <th>{{ 'Credit' | t }}</th>
+                    <th>{{ 'Balance' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colspan="7" class="cp-empty">{{ 'No transactions yet.' | t }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           }
           @default {
             <p class="cp-empty">{{ 'Coming soon' | t }}</p>
@@ -769,24 +548,79 @@
       </div>
 
       <aside class="cp-side">
+        @if (isClient()) {
+          <section class="cp-side-card cp-side-card--pm">
+            <h2 class="cp-side-card__title">
+              {{ 'Projects summary' | t }}
+              <span class="cp-pm">PM</span>
+            </h2>
+            <dl class="cp-side-card__rows">
+              <div>
+                <dt>{{ 'Active projects' | t }}</dt>
+                <dd class="cp-placeholder">—</dd>
+              </div>
+              <div>
+                <dt>{{ 'Completed ({p0})' | t: { p0: year } }}</dt>
+                <dd class="cp-placeholder">—</dd>
+              </div>
+              <div>
+                <dt>{{ 'Next deadline' | t }}</dt>
+                <dd class="cp-placeholder">—</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="cp-side-card">
+            <h2 class="cp-side-card__title">{{ 'Settlement' | t }}</h2>
+            <dl class="cp-side-card__rows">
+              <div>
+                <dt>{{ 'Receivables' | t }}</dt>
+                <dd class="cp-placeholder">—</dd>
+              </div>
+              <div>
+                <dt>{{ 'Of which overdue' | t }}</dt>
+                <dd class="cp-placeholder">—</dd>
+              </div>
+            </dl>
+          </section>
+        }
         <section class="cp-side-card">
-          <h2 class="cp-side-card__title">{{ 'Balance' | t }}</h2>
-          <dl class="cp-side-card__rows">
-            <div>
-              <dt>{{ 'Balance' | t }}</dt>
-              <dd class="cp-placeholder">—</dd>
-            </div>
-            <div>
-              <dt>{{ 'Overdue' | t }}</dt>
-              <dd class="cp-placeholder">—</dd>
-            </div>
-            <div>
-              <dt>{{ 'Credit limit' | t }}</dt>
-              <dd [class.cp-placeholder]="counterparty.creditLimit === null">
-                {{ counterparty.creditLimit !== null ? (counterparty.creditLimit | number: '1.2-2') + ' ₾' : '—' }}
-              </dd>
-            </div>
-          </dl>
+          <h2 class="cp-side-card__title">
+            {{ 'Files' | t }}
+            <button type="button" class="link-button cp-side-card__action" (click)="openUpload()">+ {{ 'Attach' | t }}</button>
+          </h2>
+          @if (documentsError()) {
+            <p class="field-error cp-files__error">{{ documentsError() | t }}</p>
+          }
+          <ul class="cp-files">
+            @for (document of documents(); track document.id) {
+              <li class="cp-files__row">
+                <button
+                  type="button"
+                  class="cp-files__name"
+                  [title]="'Download {name}' | t: { name: document.name }"
+                  (click)="download(document)"
+                >
+                  {{ document.name }}
+                </button>
+                @if (isExpired(document)) {
+                  <span class="cp-files__expired">{{ 'Expired' | t }}</span>
+                } @else {
+                  <span class="cp-files__size">{{ fileSize(document.size) }}</span>
+                }
+                <button
+                  type="button"
+                  class="cp-files__remove"
+                  [title]="'Delete' | t"
+                  [attr.aria-label]="'Delete {name}' | t: { name: document.name }"
+                  (click)="removeDocument(document)"
+                >
+                  <lucide-icon [img]="RemoveIcon" [size]="14"></lucide-icon>
+                </button>
+              </li>
+            } @empty {
+              <li class="cp-empty">{{ 'No documents yet.' | t }}</li>
+            }
+          </ul>
         </section>
         <section class="cp-side-card">
           <h2 class="cp-side-card__title">{{ 'Activity' | t }}</h2>
@@ -797,7 +631,7 @@
   }
 </div>
 
-<ng-template #actions>
+<ng-template #sectionActions>
   @if (sectionError()) {
     <p class="field-error cp-edit__error">{{ sectionError() | t }}</p>
   }
@@ -809,6 +643,94 @@
       {{ isSaving() ? ('Saving…' | t) : ('Save' | t) }}
     </button>
   </div>
+</ng-template>
+
+<ng-template #accountEditor>
+  @if (accountDraft(); as a) {
+    <tr class="cp-accounts__editor">
+      <td>
+        <input
+          class="text-input"
+          [placeholder]="'Bank' | t"
+          [attr.aria-label]="'Bank' | t"
+          [ngModel]="a.bankName"
+          (ngModelChange)="setAccount('bankName', $event)"
+          (keydown.enter)="saveAccount()"
+        />
+      </td>
+      <td>
+        <input
+          class="text-input"
+          [class.cp-input--error]="accountTouched() && accountIbanProblem()"
+          [class.cp-input--warning]="!accountIbanProblem() && accountUsedBy().length"
+          placeholder="GE00XX0000000000000000"
+          [attr.aria-label]="'Account number (IBAN)' | t"
+          [ngModel]="a.iban"
+          (ngModelChange)="setAccount('iban', $event)"
+          (blur)="accountTouched.set(true)"
+          (keydown.enter)="saveAccount()"
+        />
+        @if (accountTouched() && accountIbanProblem()) {
+          <p class="cp-accounts__hint cp-accounts__hint--error">{{ accountIbanProblem() | t }}</p>
+        } @else if (!accountIbanProblem() && accountUsedBy().length) {
+          <p class="cp-accounts__hint cp-accounts__hint--warning">
+            {{ 'This account number is already registered on counterparty "{name}". Check it.' | t: { name: accountUsedBy().join(', ') } }}
+          </p>
+        }
+      </td>
+      <td>
+        <select
+          class="text-select"
+          [attr.aria-label]="'Currency' | t"
+          [ngModel]="a.currency"
+          (ngModelChange)="setAccount('currency', $event)"
+        >
+          @for (currency of currencies; track currency) {
+            <option [value]="currency">{{ currency }}</option>
+          }
+        </select>
+      </td>
+      <td>
+        <input
+          class="text-input"
+          [placeholder]="'Note' | t"
+          [attr.aria-label]="'Note' | t"
+          [ngModel]="a.note"
+          (ngModelChange)="setAccount('note', $event)"
+          (keydown.enter)="saveAccount()"
+        />
+      </td>
+      <td>
+        <label class="cp-check">
+          <input type="checkbox" [ngModel]="a.isMain" (ngModelChange)="setAccount('isMain', $event)" />
+          {{ 'Main' | t }}
+        </label>
+      </td>
+      <td>
+        <div class="icon-actions">
+          <button
+            type="button"
+            class="icon-action cp-accounts__save"
+            [disabled]="isSavingAccount()"
+            [title]="'Save' | t"
+            [attr.aria-label]="'Save' | t"
+            (click)="saveAccount()"
+          >
+            <lucide-icon [img]="SaveIcon" [size]="14"></lucide-icon>
+          </button>
+          <button
+            type="button"
+            class="icon-action"
+            [title]="'Cancel' | t"
+            [attr.aria-label]="'Cancel' | t"
+            (click)="cancelAccount()"
+          >
+            <lucide-icon [img]="RemoveIcon" [size]="14"></lucide-icon>
+          </button>
+        </div>
+      </td>
+    </tr>
+  }
 </ng-template>
 
 <app-modal [open]="isUploadOpen()" [title]="'Upload a document' | t" (closed)="isUploadOpen.set(false)">
@@ -877,13 +799,8 @@
   }
 </app-modal>
 
-<app-modal [open]="formTab() !== null" [title]="'Edit counterparty' | t" (closed)="formTab.set(null)">
-  @if (formTab(); as startTab) {
-    <app-counterparty-form
-      [counterparty]="counterparty()"
-      [startTab]="startTab"
-      (saved)="onSaved()"
-      (cancelled)="formTab.set(null)"
-    />
+<app-modal [open]="isFormOpen()" [title]="'Edit counterparty' | t" (closed)="isFormOpen.set(false)">
+  @if (isFormOpen()) {
+    <app-counterparty-form [counterparty]="counterparty()" (saved)="onSaved()" (cancelled)="isFormOpen.set(false)" />
   }
 </app-modal>

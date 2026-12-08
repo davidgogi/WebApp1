@@ -619,4 +619,12 @@ export const RU: Record<string, string> = {
   "Shortage of register {no} ({name})": "Недостача кассы {no} ({name})",
   "Cash register": "Касса",
   "Write where the missing money went": "Укажите, куда делись недостающие деньги",
+  "A Georgian account number has 22 characters": "Грузинский номер счёта состоит из 22 символов",
+  "The account number is not a valid IBAN, e.g. GE29NB0000000101904917": "Номер счёта не является корректным IBAN, напр. GE29NB0000000101904917",
+  "This counterparty already has the account {iban}": "У этого контрагента уже есть счёт {iban}",
+  "Enter the account number": "Введите номер счёта",
+  "iban": "номер счёта",
+  "currency": "валюта",
+  "bankName": "банк",
+  "isMain": "основной",
 };

@@ -321,7 +321,48 @@ submodules are planned, so keep to the structure below.
   whole list** (`saveContacts`, same transaction); a PATCH without `contacts` leaves them alone. The
   list returns each counterparty's `contacts`. Each row has **View**, Edit and Delete. Contacts are not in the
   Excel import / export.
-  **View page** (2026-11-18, `/parameters/counterparties/:id`, `counterparty-view/`, `GET
+  **Projects variant, current View page** (2026-12-08). A new module **Projects** is coming, sold in
+  two variants: **Projects** and **Projects + WMS** (two separate modules; a company buys one; the
+  counterparty page depends on which). WMS and Store are frozen meanwhile (kept, not developed).
+  `counterparty-view/` is now the **Projects** page, shown to every company for now (the modules
+  don't exist yet); the old page below moved to `counterparty-view-wms/` (`CounterpartyViewWms`,
+  no route) for Projects + WMS later. From the user's two mockups: a client or "both" gets the
+  identity card (code · organization type · ID · VAT · address), three stat cards (Projects,
+  Income (year), Receivables, each with a green PM tag), tabs Main information / Contacts /
+  Projects PM / Invoices PM / Transactions, and side cards Projects summary (PM, green), Settlement,
+  Files, Activity; a supplier only gets tabs Main information / Contacts and Files + Activity.
+  The client tabs **Projects** (Code, Project name, Role in the project [only when the counterparty
+  is also a supplier, per the designer's note], Type, Event date, Project manager, Status, Amount;
+  "+ Project" disabled), **Invoices** (Invoice, Project, Type, Date, Amount, Paid, Remaining,
+  Payment due, Status) and **Transactions** (balance movement: Date, Document, Source, Description,
+  Debit, Credit, Balance; debit = invoices and payments to suppliers, credit = client payments and
+  purchase documents, balance = debit − credit; Export disabled) have their header and columns with
+  an empty table (no projects / invoices / payments exist yet). The mockups' grey boxes are designer
+  notes, not UI. Main information and Contacts are still blank.
+  **Every figure is "—" on purpose** (to be filled step by step); Files is real
+  (the counterparty documents: attach, download by clicking the name, delete). Edit and History
+  open the same pop-ups as before; the Add form is unchanged.
+  **Main information tab** (2026-12-08, from the mockups): *Main details* (Counterparty type shown as
+  "Client, Supplier", Organization type, Identification code, VAT status, Category, Deferred
+  payment [clients only: "N days" / "No"], Note, Internal code, Created = date · Manually / Import /
+  RS from the history) and *Contact and address* (contact person, phone, email, address), each with
+  "Change" = inline editing of that section (one at a time; PATCH with only its fields; the type can
+  be changed there and the tabs follow). *Bank accounts*: `counterparty_bank_accounts`
+  (`counterparty-bank-account.entity.ts`, `CounterpartyBankAccountsService`, migration
+  `CounterpartyBankAccounts`; RLS + composite key to the counterparty, deleted with it): optional bank
+  name, IBAN (required, spaces removed, upper-cased; a `GE…` number must be 22 characters, then the
+  mod-97 check of `common/iban.ts`; the frontend mirrors it in `ibanProblem`), currency GEL / USD /
+  EUR / GBP, optional note, **Main** (at most one per counterparty: a partial unique index; making one
+  main clears the other). As many as you like; the same IBAN twice on one counterparty is refused,
+  on **another** counterparty it's only an orange warning (`GET :id/bank-accounts/used-elsewhere?iban=`).
+  Inline add / edit row (✓ / ✕), delete with a confirmation. Endpoints `GET|POST
+  /parameters/counterparties/:id/bank-accounts`, `PUT|DELETE .../:accountId`; audited as
+  `counterparty.bank_account_add|update|delete` (History). The mockup's note about separate "view /
+  edit bank details" permissions is **not** built (there are no per-field permissions; everyone who
+  sees the page may edit). The older single `counterparties.bank_account` column (supplier terms,
+  Excel column "Bank account", old WMS page) is left as it was: it was empty everywhere on
+  2026-12-08; remove or merge it when Projects + WMS is done. Not in the cross-company test yet.
+  **Old (WMS) view page** (2026-11-18, `/parameters/counterparties/:id`, now `counterparty-view-wms/`, `GET
   /parameters/counterparties/:id`; was a pop-up), from the reviewer's mockup: back arrow + name,
   History button (pop-up) and Edit; an identity card (initial, Client / Supplier chips, status,
   code · organization type · legal form · ID · VAT); four stat cards (Balance, Sales / receipts, Last operation, Average

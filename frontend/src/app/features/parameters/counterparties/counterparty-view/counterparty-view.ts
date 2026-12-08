@@ -1,25 +1,30 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ChevronLeft, Download, History, LucideAngularModule, PenLine, Upload, X } from 'lucide-angular';
+import { Check, ChevronLeft, History, LucideAngularModule, PenLine, X } from 'lucide-angular';
+import { Subscription } from 'rxjs';
 import {
+  ACCOUNT_CURRENCIES,
+  AccountCurrency,
+  BankAccountPayload,
   COUNTERPARTY_HISTORY_ACTIONS,
+  COUNTERPARTY_TYPE_LABELS,
+  CounterpartyBankAccount,
+  CounterpartyPayload,
+  CounterpartyType,
+  counterpartyTypeOf,
+  ibanProblem,
+  normalizeIban,
+  OrganizationType,
   COUNTERPARTY_SOURCE_LABELS,
   Counterparty,
   CounterpartyDocument,
   CounterpartyDocumentType,
   CounterpartyHistoryEntry,
-  CounterpartyReceipt,
-  COUNTERPARTY_RECEIPT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
-  CounterpartyPayload,
-  LEGAL_FORMS_BY_TYPE,
-  LEGAL_FORM_LABELS,
-  LegalForm,
   ORGANIZATION_TYPE_LABELS,
-  OrganizationType,
   vatLabel,
 } from '../../../../shared/counterparties/counterparty.model';
 import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
@@ -27,8 +32,6 @@ import { CounterpartyForm } from '../../../../shared/counterparties/counterparty
 import { Modal } from '../../../../shared/modal/modal';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
 import { saveFile } from '../../../../shared/xlsx-import/xlsx-import.model';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -39,140 +42,158 @@ const todayIso = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-type Tab = 'main' | 'contacts' | 'documents' | 'sales' | 'receipts' | 'transactions';
-type Section = 'main' | 'contact' | 'client' | 'supplier';
+type Section = 'main' | 'contact';
 
 interface Draft {
+  counterpartyType: CounterpartyType;
   organizationType: OrganizationType;
-  legalForm: LegalForm | '';
   identificationCode: string;
   vatPayer: boolean;
   category: string;
+  deferredPayment: boolean;
+  deferredPaymentDays: number | null;
   note: string;
   contactPerson: string;
   phone: string;
   email: string;
   address: string;
-  sameAsAddress: boolean;
-  actualAddress: string;
-  deferredPayment: boolean;
-  deferredPaymentDays: number | null;
-  discountPercent: number | null;
-  creditLimit: number | null;
-  supplierPaymentDays: number | null;
-  deliveryDays: number | null;
-  bankAccount: string;
 }
 
-const isDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 1 && value <= 365);
-const isMoney = (value: number | null, max: number) =>
-  value === null || (value >= 0 && value <= max && Math.round(value * 100) === value * 100);
+interface AccountDraft {
+  id: string | null;
+  bankName: string;
+  iban: string;
+  currency: AccountCurrency;
+  note: string;
+  isMain: boolean;
+}
+
+const CREATED_SOURCE_LABELS: Record<string, string> = { form: 'Manually', import: 'Import', rs: 'RS' };
+
+const errorText = (error: HttpErrorResponse, fallback: string) => {
+  const message = error.error?.message;
+  return Array.isArray(message) ? message.join(', ') : typeof message === 'string' ? message : fallback;
+};
+
+type Tab = 'main' | 'contacts' | 'projects' | 'invoices' | 'transactions';
+
+interface TabItem {
+  key: Tab;
+  label: string;
+  pm?: boolean;
+}
+
+const CLIENT_TABS: TabItem[] = [
+  { key: 'main', label: 'Main information' },
+  { key: 'contacts', label: 'Contacts' },
+  { key: 'projects', label: 'Projects', pm: true },
+  { key: 'invoices', label: 'Invoices', pm: true },
+  { key: 'transactions', label: 'Transactions' },
+];
+
+const SUPPLIER_TABS: TabItem[] = [
+  { key: 'main', label: 'Main information' },
+  { key: 'contacts', label: 'Contacts' },
+];
 
 @Component({
   selector: 'app-counterparty-view',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [TranslatePipe, DatePipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
   templateUrl: './counterparty-view.html',
   styleUrl: './counterparty-view.css',
 })
 export class CounterpartyView implements OnInit {
   private readonly counterpartyService = inject(CounterpartyService);
+  private readonly i18n = inject(I18nService);
 
   readonly id = input.required<string>();
 
   protected readonly BackIcon = ChevronLeft;
   protected readonly HistoryIcon = History;
   protected readonly EditIcon = PenLine;
+  protected readonly RemoveIcon = X;
+  protected readonly SaveIcon = Check;
+  protected readonly currencies = ACCOUNT_CURRENCIES;
+  protected readonly counterpartyTypeLabels = COUNTERPARTY_TYPE_LABELS;
+  protected readonly createdSourceLabels = CREATED_SOURCE_LABELS;
 
   protected readonly organizationTypeLabels = ORGANIZATION_TYPE_LABELS;
-  protected readonly legalFormLabels = LEGAL_FORM_LABELS;
   protected readonly historyActions = COUNTERPARTY_HISTORY_ACTIONS;
   protected readonly sourceLabels = COUNTERPARTY_SOURCE_LABELS;
-  protected readonly vatLabel = vatLabel;
-
-  protected readonly tabs: { key: Tab; label: string }[] = [
-    { key: 'main', label: 'Main information' },
-    { key: 'contacts', label: 'Contacts' },
-    { key: 'documents', label: 'Documents' },
-    { key: 'sales', label: 'Sales receipts' },
-    { key: 'receipts', label: 'Receipts and sales' },
-    { key: 'transactions', label: 'Transactions' },
-  ];
-
-  protected readonly counterparty = signal<Counterparty | null>(null);
-  protected readonly history = signal<CounterpartyHistoryEntry[]>([]);
-  protected readonly errorMessage = signal('');
-  protected readonly tab = signal<Tab>('main');
-  protected readonly isHistoryOpen = signal(false);
-  protected readonly formTab = signal<'main' | 'contacts' | null>(null);
-
-  protected readonly editing = signal<Section | null>(null);
-  protected readonly draft = signal<Draft | null>(null);
-  protected readonly sectionError = signal('');
-  protected readonly isSaving = signal(false);
-  protected readonly draftLegalForms = computed(() => {
-    const draft = this.draft();
-    return draft ? LEGAL_FORMS_BY_TYPE[draft.organizationType] : [];
-  });
-
-  protected readonly initial = computed(() => (this.counterparty()?.name.trim().charAt(0) ?? '').toUpperCase());
-  protected readonly contactCount = computed(() => {
-    const counterparty = this.counterparty();
-    return counterparty ? (counterparty.contactPerson ? 1 : 0) + (counterparty.contacts?.length ?? 0) : 0;
-  });
-  protected readonly UploadIcon = Upload;
-  protected readonly DownloadIcon = Download;
-  protected readonly RemoveIcon = X;
   protected readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
   protected readonly documentTypes = Object.keys(DOCUMENT_TYPE_LABELS) as CounterpartyDocumentType[];
   protected readonly documentAccept = DOCUMENT_ACCEPT;
+  protected readonly vatLabel = vatLabel;
+  protected readonly year = new Date().getFullYear();
+
+  protected readonly counterparty = signal<Counterparty | null>(null);
+  protected readonly history = signal<CounterpartyHistoryEntry[]>([]);
   protected readonly documents = signal<CounterpartyDocument[]>([]);
+  protected readonly errorMessage = signal('');
   protected readonly documentsError = signal('');
-  protected readonly expiredCount = computed(() => this.documents().filter((document) => this.isExpired(document)).length);
+  protected readonly tab = signal<Tab>('main');
+  protected readonly isHistoryOpen = signal(false);
+  protected readonly isFormOpen = signal(false);
+
   protected readonly isUploadOpen = signal(false);
   protected readonly uploadFile = signal<File | null>(null);
   protected readonly uploadType = signal<CounterpartyDocumentType>('contract');
   protected readonly uploadValidUntil = signal('');
   protected readonly uploadError = signal('');
   protected readonly isUploading = signal(false);
-  private readonly i18n = inject(I18nService);
-  private readonly auth = inject(AuthService);
 
-  protected readonly receiptStatusLabels = COUNTERPARTY_RECEIPT_STATUS_LABELS;
-  protected readonly receipts = signal<CounterpartyReceipt[]>([]);
-  protected readonly receiptsError = signal('');
-  protected readonly documentKind = signal<'all' | 'receipt' | 'sale'>('all');
-  protected readonly canSeeReceipts = computed(() => canAccessModule(this.auth.user(), 'wms'));
-  protected readonly canAddReceipt = computed(() => {
-    const counterparty = this.counterparty();
-    return (
-      this.canSeeReceipts() &&
-      isAtLeast(this.auth.user(), 'module_admin') &&
-      !!counterparty?.isSupplier &&
-      counterparty.status === 'active'
-    );
+  protected readonly editing = signal<Section | null>(null);
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly sectionError = signal('');
+  protected readonly isSaving = signal(false);
+
+  protected readonly accounts = signal<CounterpartyBankAccount[]>([]);
+  protected readonly accountsError = signal('');
+  protected readonly accountDraft = signal<AccountDraft | null>(null);
+  protected readonly accountTouched = signal(false);
+  protected readonly accountError = signal('');
+  protected readonly accountUsedBy = signal<string[]>([]);
+  protected readonly isSavingAccount = signal(false);
+  protected readonly accountIbanProblem = computed(() => {
+    const draft = this.accountDraft();
+    if (!draft) {
+      return '';
+    }
+    const iban = normalizeIban(draft.iban);
+    return iban ? ibanProblem(iban) : 'Enter the account number';
   });
-  protected readonly shownReceipts = computed(() => (this.documentKind() === 'sale' ? [] : this.receipts()));
-  protected readonly receivedTotal = computed(() =>
-    this.receipts()
-      .filter((receipt) => receipt.status === 'posted')
-      .reduce((sum, receipt) => sum + receipt.total, 0),
-  );
+  private usedElsewhereRequest?: Subscription;
 
   protected readonly created = computed(() =>
     [...this.history()].reverse().find((entry) => entry.action === 'counterparty.create' || entry.action === 'counterparty.import'),
   );
+  protected readonly roleText = computed(() => {
+    const counterparty = this.counterparty();
+    if (!counterparty) {
+      return [];
+    }
+    return [counterparty.isClient ? 'Client' : '', counterparty.isSupplier ? 'Supplier' : ''].filter(Boolean);
+  });
+
+  protected readonly isClient = computed(() => !!this.counterparty()?.isClient);
+  protected readonly tabs = computed(() => (this.isClient() ? CLIENT_TABS : SUPPLIER_TABS));
+  protected readonly initial = computed(() => (this.counterparty()?.name.trim().charAt(0) ?? '').toUpperCase());
+  protected readonly contactCount = computed(() => {
+    const counterparty = this.counterparty();
+    return counterparty ? (counterparty.contactPerson ? 1 : 0) + (counterparty.contacts?.length ?? 0) : 0;
+  });
 
   ngOnInit(): void {
     this.load();
   }
 
-  openForm(tab: 'main' | 'contacts' = 'main'): void {
+  openForm(): void {
     this.cancelEdit();
-    this.formTab.set(tab);
+    this.isFormOpen.set(true);
   }
 
   onSaved(): void {
-    this.formTab.set(null);
+    this.isFormOpen.set(false);
     this.load();
   }
 
@@ -182,25 +203,18 @@ export class CounterpartyView implements OnInit {
       return;
     }
     this.draft.set({
+      counterpartyType: counterpartyTypeOf(c),
       organizationType: c.organizationType,
-      legalForm: c.legalForm ?? '',
       identificationCode: c.identificationCode ?? '',
       vatPayer: c.vatPayer,
       category: c.category ?? '',
+      deferredPayment: !!c.deferredPaymentDays,
+      deferredPaymentDays: c.deferredPaymentDays,
       note: c.note ?? '',
       contactPerson: c.contactPerson ?? '',
       phone: c.phone ?? '',
       email: c.email ?? '',
       address: c.address ?? '',
-      sameAsAddress: !c.actualAddress,
-      actualAddress: c.actualAddress ?? '',
-      deferredPayment: !!c.deferredPaymentDays,
-      deferredPaymentDays: c.deferredPaymentDays,
-      discountPercent: c.discountPercent,
-      creditLimit: c.creditLimit,
-      supplierPaymentDays: c.supplierPaymentDays,
-      deliveryDays: c.deliveryDays,
-      bankAccount: c.bankAccount ?? '',
     });
     this.sectionError.set('');
     this.editing.set(section);
@@ -213,16 +227,7 @@ export class CounterpartyView implements OnInit {
   }
 
   setDraft<K extends keyof Draft>(key: K, value: Draft[K]): void {
-    this.draft.update((draft) => {
-      if (!draft) {
-        return draft;
-      }
-      const next = { ...draft, [key]: value };
-      if (next.legalForm && !LEGAL_FORMS_BY_TYPE[next.organizationType].includes(next.legalForm)) {
-        next.legalForm = '';
-      }
-      return next;
-    });
+    this.draft.update((draft) => (draft ? { ...draft, [key]: value } : draft));
   }
 
   saveSection(): void {
@@ -232,99 +237,162 @@ export class CounterpartyView implements OnInit {
     if (!id || !section || !draft) {
       return;
     }
-    const problem = this.problem(section, draft);
+    const problem = section === 'main' ? this.mainProblem(draft) : '';
     if (problem) {
       this.sectionError.set(problem);
       return;
     }
     this.isSaving.set(true);
     this.sectionError.set('');
-    this.counterpartyService.update(id, this.payload(section, draft)).subscribe({
+    this.counterpartyService.update(id, this.sectionPayload(section, draft)).subscribe({
       next: (counterparty) => {
         this.isSaving.set(false);
         this.counterparty.set(counterparty);
         this.cancelEdit();
+        if (!this.tabs().some((item) => item.key === this.tab())) {
+          this.tab.set('main');
+        }
         this.loadHistory();
       },
       error: (error: HttpErrorResponse) => {
         this.isSaving.set(false);
-        const message = error.error?.message;
-        this.sectionError.set(
-          Array.isArray(message)
-            ? message.join(', ')
-            : typeof message === 'string'
-              ? message
-              : 'Could not save the counterparty.',
-        );
+        this.sectionError.set(errorText(error, 'Could not save the counterparty.'));
       },
     });
   }
 
-  private problem(section: Section, d: Draft): string {
-    switch (section) {
-      case 'main': {
-        const code = d.identificationCode.trim();
-        if (!code) {
-          return 'The identification code is required.';
-        }
-        const length = d.organizationType === 'company' ? 9 : 11;
-        if (!new RegExp(`^\\d{${length}}$`).test(code)) {
-          return d.organizationType === 'company'
-            ? "A company's identification code has 9 digits."
-            : "An individual's identification code is the 11-digit personal ID.";
-        }
-        return '';
-      }
-      case 'contact':
-        return '';
-      case 'client':
-        if (d.deferredPayment && (d.deferredPaymentDays === null || !isDays(d.deferredPaymentDays))) {
-          return 'Enter the deferred payment term: 1–365 days.';
-        }
-        if (!isMoney(d.discountPercent, 100)) {
-          return 'The discount is 0–100% with at most 2 decimals';
-        }
-        return isMoney(d.creditLimit, 9999999999.99) ? '' : 'The credit limit is 0 or more with at most 2 decimals';
-      case 'supplier':
-        if (!isDays(d.supplierPaymentDays)) {
-          return "The supplier's payment term is 1–365 days";
-        }
-        return isDays(d.deliveryDays) ? '' : 'The delivery term is 1–365 working days';
+  private mainProblem(d: Draft): string {
+    const code = d.identificationCode.trim();
+    if (!code) {
+      return 'The identification code is required.';
+    }
+    const length = d.organizationType === 'company' ? 9 : 11;
+    if (!new RegExp(`^\\d{${length}}$`).test(code)) {
+      return d.organizationType === 'company'
+        ? "A company's identification code has 9 digits."
+        : "An individual's identification code is the 11-digit personal ID.";
+    }
+    const days = d.deferredPaymentDays;
+    if (d.counterpartyType !== 'supplier' && d.deferredPayment && (days === null || !Number.isInteger(days) || days < 1 || days > 365)) {
+      return 'Enter the deferred payment term: 1–365 days.';
+    }
+    return '';
+  }
+
+  private sectionPayload(section: Section, d: Draft): Partial<CounterpartyPayload> {
+    if (section === 'contact') {
+      return {
+        contactPerson: d.contactPerson.trim(),
+        phone: d.phone.trim(),
+        email: d.email.trim(),
+        address: d.address.trim(),
+      };
+    }
+    const isClient = d.counterpartyType !== 'supplier';
+    return {
+      isClient,
+      isSupplier: d.counterpartyType !== 'client',
+      organizationType: d.organizationType,
+      identificationCode: d.identificationCode.trim(),
+      vatPayer: d.vatPayer,
+      category: d.category.trim(),
+      deferredPaymentDays: isClient && d.deferredPayment ? d.deferredPaymentDays : null,
+      note: d.note.trim(),
+    };
+  }
+
+  startAccount(account?: CounterpartyBankAccount): void {
+    this.accountDraft.set(
+      account
+        ? { id: account.id, bankName: account.bankName ?? '', iban: account.iban, currency: account.currency, note: account.note ?? '', isMain: account.isMain }
+        : { id: null, bankName: '', iban: '', currency: 'GEL', note: '', isMain: this.accounts().length === 0 },
+    );
+    this.accountTouched.set(false);
+    this.accountError.set('');
+    this.accountUsedBy.set([]);
+  }
+
+  cancelAccount(): void {
+    this.usedElsewhereRequest?.unsubscribe();
+    this.accountDraft.set(null);
+    this.accountError.set('');
+    this.accountUsedBy.set([]);
+  }
+
+  setAccount<K extends keyof AccountDraft>(key: K, value: AccountDraft[K]): void {
+    this.accountDraft.update((draft) => (draft ? { ...draft, [key]: value } : draft));
+    if (key === 'iban') {
+      this.checkUsedElsewhere();
     }
   }
 
-  private payload(section: Section, d: Draft): Partial<CounterpartyPayload> {
-    switch (section) {
-      case 'main':
-        return {
-          organizationType: d.organizationType,
-          legalForm: d.legalForm || null,
-          identificationCode: d.identificationCode.trim(),
-          vatPayer: d.vatPayer,
-          category: d.category.trim(),
-          note: d.note.trim(),
-        };
-      case 'contact':
-        return {
-          contactPerson: d.contactPerson.trim(),
-          phone: d.phone.trim(),
-          email: d.email.trim(),
-          address: d.address.trim(),
-          actualAddress: d.sameAsAddress ? null : d.actualAddress.trim() || null,
-        };
-      case 'client':
-        return {
-          deferredPaymentDays: d.deferredPayment ? d.deferredPaymentDays : null,
-          discountPercent: d.discountPercent,
-          creditLimit: d.creditLimit,
-        };
-      case 'supplier':
-        return {
-          supplierPaymentDays: d.supplierPaymentDays,
-          deliveryDays: d.deliveryDays,
-          bankAccount: d.bankAccount.trim() || null,
-        };
+  saveAccount(): void {
+    const draft = this.accountDraft();
+    this.accountTouched.set(true);
+    if (!draft || this.accountIbanProblem()) {
+      return;
     }
+    const payload: BankAccountPayload = {
+      bankName: draft.bankName.trim() || null,
+      iban: normalizeIban(draft.iban),
+      currency: draft.currency,
+      note: draft.note.trim() || null,
+      isMain: draft.isMain,
+    };
+    const request = draft.id
+      ? this.counterpartyService.updateBankAccount(this.id(), draft.id, payload)
+      : this.counterpartyService.addBankAccount(this.id(), payload);
+    this.isSavingAccount.set(true);
+    this.accountError.set('');
+    request.subscribe({
+      next: () => {
+        this.isSavingAccount.set(false);
+        this.cancelAccount();
+        this.loadAccounts();
+        this.loadHistory();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.isSavingAccount.set(false);
+        this.accountError.set(errorText(error, 'Could not save the bank account.'));
+      },
+    });
+  }
+
+  removeAccount(account: CounterpartyBankAccount): void {
+    if (!this.i18n.confirm('Delete the account {name}?', { name: account.iban })) {
+      return;
+    }
+    this.counterpartyService.removeBankAccount(this.id(), account.id).subscribe({
+      next: () => {
+        this.loadAccounts();
+        this.loadHistory();
+      },
+      error: (error: HttpErrorResponse) => this.accountsError.set(errorText(error, 'Could not delete the bank account.')),
+    });
+  }
+
+  private checkUsedElsewhere(): void {
+    this.usedElsewhereRequest?.unsubscribe();
+    this.accountUsedBy.set([]);
+    const draft = this.accountDraft();
+    const iban = draft ? normalizeIban(draft.iban) : '';
+    if (!iban || this.accountIbanProblem()) {
+      return;
+    }
+    this.usedElsewhereRequest = this.counterpartyService.bankAccountUsedElsewhere(this.id(), iban).subscribe({
+      next: (result) => this.accountUsedBy.set(result.counterparties),
+      error: () => this.accountUsedBy.set([]),
+    });
+  }
+
+  private loadAccounts(): void {
+    this.counterpartyService.bankAccounts(this.id()).subscribe({
+      next: (accounts) => {
+        this.accounts.set(accounts);
+        this.accountsError.set('');
+      },
+      error: () => this.accountsError.set('Could not load the bank accounts.'),
+    });
   }
 
   isExpired(document: CounterpartyDocument): boolean {
@@ -402,6 +470,21 @@ export class CounterpartyView implements OnInit {
     });
   }
 
+  private load(): void {
+    this.counterpartyService.get(this.id()).subscribe({
+      next: (counterparty) => {
+        this.counterparty.set(counterparty);
+        if (!this.tabs().some((item) => item.key === this.tab())) {
+          this.tab.set('main');
+        }
+      },
+      error: () => this.errorMessage.set('Could not load the counterparty.'),
+    });
+    this.loadDocuments();
+    this.loadAccounts();
+    this.loadHistory();
+  }
+
   private loadDocuments(): void {
     this.counterpartyService.documents(this.id()).subscribe({
       next: (documents) => {
@@ -410,29 +493,6 @@ export class CounterpartyView implements OnInit {
       },
       error: () => this.documentsError.set('Could not load the documents.'),
     });
-  }
-
-  private loadReceipts(): void {
-    if (!this.canSeeReceipts()) {
-      return;
-    }
-    this.counterpartyService.receipts(this.id()).subscribe({
-      next: (receipts) => {
-        this.receipts.set(receipts);
-        this.receiptsError.set('');
-      },
-      error: () => this.receiptsError.set('Could not load the receipts.'),
-    });
-  }
-
-  private load(): void {
-    this.loadDocuments();
-    this.loadReceipts();
-    this.counterpartyService.get(this.id()).subscribe({
-      next: (counterparty) => this.counterparty.set(counterparty),
-      error: () => this.errorMessage.set('Could not load the counterparty.'),
-    });
-    this.loadHistory();
   }
 
   private loadHistory(): void {

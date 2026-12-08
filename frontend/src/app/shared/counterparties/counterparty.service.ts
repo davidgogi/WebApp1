@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ImportReport, ImportSource } from '../xlsx-import/xlsx-import.model';
-import { Counterparty, CounterpartyDocument, CounterpartyReceipt, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
+import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
 
 const API_URL = `${API_BASE_URL}/parameters/counterparties`;
 
@@ -40,6 +40,26 @@ export class CounterpartyService {
 
   removeDocument(id: string, documentId: string): Observable<void> {
     return this.http.delete<void>(`${API_URL}/${id}/documents/${documentId}`);
+  }
+
+  bankAccounts(id: string): Observable<CounterpartyBankAccount[]> {
+    return this.http.get<CounterpartyBankAccount[]>(`${API_URL}/${id}/bank-accounts`);
+  }
+
+  bankAccountUsedElsewhere(id: string, iban: string): Observable<{ counterparties: string[] }> {
+    return this.http.get<{ counterparties: string[] }>(`${API_URL}/${id}/bank-accounts/used-elsewhere`, { params: { iban } });
+  }
+
+  addBankAccount(id: string, payload: BankAccountPayload): Observable<CounterpartyBankAccount> {
+    return this.http.post<CounterpartyBankAccount>(`${API_URL}/${id}/bank-accounts`, payload);
+  }
+
+  updateBankAccount(id: string, accountId: string, payload: BankAccountPayload): Observable<CounterpartyBankAccount> {
+    return this.http.put<CounterpartyBankAccount>(`${API_URL}/${id}/bank-accounts/${accountId}`, payload);
+  }
+
+  removeBankAccount(id: string, accountId: string): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/${id}/bank-accounts/${accountId}`);
   }
 
   receipts(id: string): Observable<CounterpartyReceipt[]> {

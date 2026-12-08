@@ -44,6 +44,9 @@ export const COUNTERPARTY_HISTORY_ACTIONS: Partial<Record<string, string>> = {
   'counterparty.delete': 'Deleted',
   'counterparty.document_add': 'Document added',
   'counterparty.document_delete': 'Document deleted',
+  'counterparty.bank_account_add': 'Bank account added',
+  'counterparty.bank_account_update': 'Bank account changed',
+  'counterparty.bank_account_delete': 'Bank account deleted',
 };
 
 export const COUNTERPARTY_SOURCE_LABELS: Record<CounterpartySource, string> = {
@@ -166,3 +169,34 @@ type CounterpartyTerms = 'discountPercent' | 'creditLimit' | 'supplierPaymentDay
 export type CounterpartyPayload = Partial<Pick<Counterparty, CounterpartyTerms>> & Omit<Counterparty, CounterpartyTerms | 'id' | 'code' | 'productCount' | 'receiptCount' | 'createdAt' | 'updatedAt'> & {
   source?: 'form' | 'rs';
 };
+
+export const ACCOUNT_CURRENCIES = ['GEL', 'USD', 'EUR', 'GBP'] as const;
+export type AccountCurrency = (typeof ACCOUNT_CURRENCIES)[number];
+
+export interface CounterpartyBankAccount {
+  id: string;
+  bankName: string | null;
+  iban: string;
+  currency: AccountCurrency;
+  note: string | null;
+  isMain: boolean;
+}
+
+export type BankAccountPayload = Omit<CounterpartyBankAccount, 'id'>;
+
+export const normalizeIban = (value: string) => value.replace(/\s+/g, '').toUpperCase();
+
+export function ibanProblem(iban: string): string {
+  if (iban.startsWith('GE') && iban.length !== 22) {
+    return 'A Georgian account number has 22 characters';
+  }
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) {
+    return 'The account number is not a valid IBAN, e.g. GE29NB0000000101904917';
+  }
+  const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const digit of digits) {
+    remainder = (remainder * 10 + Number(digit)) % 97;
+  }
+  return remainder === 1 ? '' : 'The account number is not a valid IBAN, e.g. GE29NB0000000101904917';
+}

@@ -619,4 +619,12 @@ export const KA: Record<string, string> = {
   "Shortage of register {no} ({name})": "სალარო {no}-ის დანაკლისი ({name})",
   "Cash register": "სალარო",
   "Write where the missing money went": "მიუთითეთ, სად წავიდა დანაკლისი თანხა",
+  "A Georgian account number has 22 characters": "ქართული ანგარიშის ნომერი 22 სიმბოლოა",
+  "The account number is not a valid IBAN, e.g. GE29NB0000000101904917": "ანგარიშის ნომერი არ არის სწორი IBAN, მაგ. GE29NB0000000101904917",
+  "This counterparty already has the account {iban}": "ამ კონტრაგენტს ანგარიში {iban} უკვე აქვს",
+  "Enter the account number": "შეიყვანეთ ანგარიშის ნომერი",
+  "iban": "ანგარიშის ნომერი",
+  "currency": "ვალუტა",
+  "bankName": "ბანკი",
+  "isMain": "ძირითადი",
 };

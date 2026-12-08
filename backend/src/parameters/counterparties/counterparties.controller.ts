@@ -8,6 +8,8 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
+  Query,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -24,6 +26,9 @@ import { CounterpartyExcelService, CounterpartyImportReport } from './counterpar
 import { CounterpartyHistoryEntry, CounterpartiesService } from './counterparties.service.js';
 import { Counterparty } from './counterparty.entity.js';
 import { CreateCounterpartyDto, UpdateCounterpartyDto } from './dto/counterparty.dto.js';
+import { BankAccountDto } from './dto/bank-account.dto.js';
+import { CounterpartyBankAccount } from './counterparty-bank-account.entity.js';
+import { CounterpartyBankAccountsService } from './counterparty-bank-accounts.service.js';
 import { UploadDocumentDto } from './dto/upload-document.dto.js';
 import { CounterpartyDocument } from './counterparty-document.entity.js';
 import {
@@ -39,6 +44,7 @@ export class CounterpartiesController {
     private readonly counterpartiesService: CounterpartiesService,
     private readonly excelService: CounterpartyExcelService,
     private readonly documentsService: CounterpartyDocumentsService,
+    private readonly bankAccountsService: CounterpartyBankAccountsService,
   ) {}
 
   @Get()
@@ -111,6 +117,51 @@ export class CounterpartiesController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<CounterpartyHistoryEntry[]> {
     return this.counterpartiesService.history(user, id);
+  }
+
+  @Get(':id/bank-accounts')
+  bankAccounts(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<CounterpartyBankAccount[]> {
+    return this.bankAccountsService.list(user, id);
+  }
+
+  @Get(':id/bank-accounts/used-elsewhere')
+  bankAccountUsedElsewhere(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('iban') iban = '',
+  ): Promise<{ counterparties: string[] }> {
+    return this.bankAccountsService.usedElsewhere(user, id, iban);
+  }
+
+  @Post(':id/bank-accounts')
+  addBankAccount(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: BankAccountDto,
+  ): Promise<CounterpartyBankAccount> {
+    return this.bankAccountsService.create(user, id, dto);
+  }
+
+  @Put(':id/bank-accounts/:accountId')
+  updateBankAccount(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Body() dto: BankAccountDto,
+  ): Promise<CounterpartyBankAccount> {
+    return this.bankAccountsService.update(user, id, accountId, dto);
+  }
+
+  @Delete(':id/bank-accounts/:accountId')
+  removeBankAccount(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+  ): Promise<void> {
+    return this.bankAccountsService.remove(user, id, accountId);
   }
 
   @Get(':id/documents')
