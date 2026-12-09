@@ -126,7 +126,7 @@ export class CompaniesService {
       company,
       Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined)),
     );
-    this.checkProfile(company);
+    this.checkProfile(company, dto.modules !== undefined || dto.modulePrices !== undefined);
     await this.save(company);
 
     if (company.status !== previousStatus) {
@@ -212,7 +212,7 @@ export class CompaniesService {
     );
   }
 
-  private checkProfile(company: Company): void {
+  private checkProfile(company: Company, checkPrices = true): void {
     if (company.identificationCode && company.legalForm) {
       const length = company.legalForm === LegalForm.INDIVIDUAL_ENTREPRENEUR ? 11 : 9;
       if (company.identificationCode.length !== length) {
@@ -231,6 +231,9 @@ export class CompaniesService {
       throw new BadRequestException('Store needs WMS too: the POS sells WMS products from a sales warehouse');
     }
 
+    if (!checkPrices) {
+      return;
+    }
     const prices: Partial<Record<AppModuleName, number>> = {};
     for (const module of company.modules) {
       const price = company.modulePrices?.[module];
