@@ -63,6 +63,7 @@ export class UsersService {
       [UserRole.MODULE_ADMIN]: `${params.module}-admin`,
       [UserRole.MANAGER]: `${params.module}-manager`,
       [UserRole.CASHIER]: 'cashier',
+      [UserRole.VIEWER]: `${params.module}-viewer`,
       [UserRole.SUPERUSER]: 'superuser',
     }[params.role];
     const base = `${kind}.${company}`;

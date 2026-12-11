@@ -64,6 +64,11 @@ export const routes: Routes = [
         canActivate: [accessGuard('restaurant')],
         loadChildren: () => import('./features/restaurant/restaurant.routes'),
       },
+      {
+        path: 'projects',
+        canActivate: [accessGuard('projects')],
+        loadChildren: () => import('./features/projects/projects.routes'),
+      },
       { path: '**', component: NotFoundPage },
     ],
   },

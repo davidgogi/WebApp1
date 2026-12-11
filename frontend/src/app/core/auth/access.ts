@@ -1,6 +1,6 @@
 import { AccessModule, Role, SessionUser } from './auth.model';
 
-const COMPANY_ROLES: Role[] = ['cashier', 'manager', 'module_admin', 'system_admin'];
+const COMPANY_ROLES: Role[] = ['viewer', 'cashier', 'manager', 'module_admin', 'system_admin'];
 
 export function atLeast(role: Role): Role[] {
   return COMPANY_ROLES.slice(COMPANY_ROLES.indexOf(role));
@@ -52,6 +52,8 @@ export function landingUrl(user: SessionUser): string {
       return user.role === 'manager' ? '/store/stores' : '/store/cash-register';
     case 'restaurant':
       return '/restaurant/table-service';
+    case 'projects':
+      return '/projects/projects';
     default:
       return '/login';
   }

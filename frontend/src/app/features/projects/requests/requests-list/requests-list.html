@@ -1,0 +1,462 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ 'Requests' | t }}</h1>
+      <p class="page-description">
+        {{ '{p0} draft · {p1} under review · {p2} to clarify · {p3} approved · {p4} rejected · {p5} lost' | t: {
+          p0: counts().draft, p1: counts().under_review, p2: counts().clarifying,
+          p3: counts().approved, p4: counts().rejected, p5: counts().lost
+        } }}
+      </p>
+    </div>
+    <div class="button-row">
+      <button type="button" class="button button--secondary" disabled [title]="'Coming soon' | t">
+        {{ 'Export' | t }}
+      </button>
+      @if (canEdit()) {
+        <button type="button" class="button button--primary" (click)="openAdd()">
+          <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+          {{ 'Add' | t }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="pj-toolbar">
+    <label class="search-input pj-toolbar__search">
+      <lucide-icon [img]="SearchIcon" [size]="15" class="search-input__icon"></lucide-icon>
+      <input
+        class="text-input"
+        type="search"
+        [placeholder]="'Search requests…' | t"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </label>
+    <button
+      type="button"
+      class="button button--secondary"
+      [class.button--active]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+    >
+      {{ 'Filters' | t }}{{ chips().length ? ' · ' + chips().length : '' }}
+    </button>
+    @for (chip of chips(); track chip.key) {
+      <span class="pj-chip">
+        {{ chip.label | t }}: {{ chip.value | t }}
+        <button type="button" [attr.aria-label]="'Remove filter' | t" (click)="clearChip(chip.key)">
+          <lucide-icon [img]="XIcon" [size]="12"></lucide-icon>
+        </button>
+      </span>
+    }
+    @if (chips().length || search()) {
+      <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
+    }
+    <label class="pj-toolbar__group">
+      <span>{{ 'Group by' | t }}:</span>
+      <select class="text-select" [ngModel]="grouping()" (ngModelChange)="setGrouping($event)">
+        @for (option of groupings; track option.value) {
+          <option [value]="option.value">{{ option.label | t }}</option>
+        }
+      </select>
+    </label>
+    <app-columns-menu [columns]="columns" />
+  </div>
+
+  @if (filtersOpen()) {
+    <div class="filter-panel">
+      <div class="field">
+        <label for="rqType">{{ 'Type' | t }}</label>
+        <select id="rqType" class="text-select" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (type of typeChoices(); track type) {
+            <option [value]="type">{{ type | t }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rqResponsible">{{ 'Responsible' | t }}</label>
+        <select
+          id="rqResponsible"
+          class="text-select"
+          [ngModel]="responsibleFilter()"
+          (ngModelChange)="responsibleFilter.set($event)"
+        >
+          <option value="">{{ 'All' | t }}</option>
+          @for (person of responsibleChoices(); track person.id) {
+            <option [value]="person.id">{{ person.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rqClient">{{ 'Client' | t }}</label>
+        <select id="rqClient" class="text-select" [ngModel]="clientFilter()" (ngModelChange)="clientFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (client of clientChoices(); track client.id) {
+            <option [value]="client.id">{{ client.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else if (filtering() && !filtered().length) {
+    <div class="pj-no-results">
+      <p>{{ 'No search results' | t }}</p>
+      <button type="button" class="button button--secondary" (click)="clearFilters()">{{ 'Clear' | t }}</button>
+    </div>
+  } @else {
+    @for (group of groups(); track group.key) {
+      <section
+        class="pj-group rq-group--{{ group.status ?? 'neutral' }}"
+        [class.pj-group--drop]="group.status && dropTarget() === group.status"
+        (dragover)="onGroupDragOver($event, group.status)"
+        (dragleave)="onGroupDragLeave($event, group.status)"
+        (drop)="onGroupDrop($event, group.status)"
+      >
+        <header class="pj-group__head">
+          <button type="button" class="pj-group__toggle" (click)="toggleGroup(group.key)">
+            <lucide-icon [img]="isCollapsed(group.key) ? ChevronRightIcon : ChevronDownIcon" [size]="15"></lucide-icon>
+            <span class="pj-group__title">{{ group.label | t }}</span>
+            <span class="pj-group__count">{{ group.rows.length }}</span>
+          </button>
+          <span class="pj-group__info">
+            @switch (group.status) {
+              @case ('approved') {
+                @if (group.lastChange) {
+                  {{ 'Last approved: {p0}' | t: { p0: (group.lastChange | date: 'dd.MM.yyyy') } }}
+                }
+              }
+              @case ('rejected') {
+                @if (group.lastChange) {
+                  {{ 'Last: {p0}' | t: { p0: (group.lastChange | date: 'dd.MM.yyyy') } }}
+                }
+              }
+              @case ('lost') {
+                @if (group.lastChange) {
+                  {{ 'Last: {p0}' | t: { p0: (group.lastChange | date: 'dd.MM.yyyy') } }}
+                }
+              }
+              @default {
+                @if (group.first) {
+                  @if (group.first === group.last) {
+                    {{ 'Event: {p0}' | t: { p0: (group.first | date: 'dd.MM.yyyy') } }}
+                  } @else {
+                    {{ 'Events: {p0} – {p1}' | t: { p0: (group.first | date: 'dd.MM.yyyy'), p1: (group.last | date: 'dd.MM.yyyy') } }}
+                  }
+                }
+              }
+            }
+          </span>
+        </header>
+
+        @if (!isCollapsed(group.key) && (group.rows.length || (group.status === 'draft' && !filtering()))) {
+          <div class="table-scroll">
+            <table class="data-table data-table--compact pj-table rq-table">
+              <thead>
+                <tr>
+                  @for (column of columns.visible(); track column.key) {
+                    <th
+                      [class]="'rq-col-' + column.key"
+                      class="col-draggable"
+                      draggable="true"
+                      [class.col-drop-before]="headers.markBefore(column.key)"
+                      [class.col-drop-after]="headers.markAfter(column.key)"
+                      [class.col-dragging]="headers.dragging() === column.key"
+                      (dragstart)="headers.start($event, column.key)"
+                      (dragover)="headers.over($event, column.key)"
+                      (drop)="headers.drop($event, column.key)"
+                      (dragend)="headers.end()"
+                    >{{ column.label | t }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (request of group.shown; track request.id) {
+                  <tr
+                    class="pj-row rq-row"
+                    [id]="'rq-row-' + request.id"
+                    [class.rq-row--selected]="selectedId() === request.id"
+                    [attr.draggable]="rowDraggable(request)"
+                    [class.pj-row--dragging]="draggingRow()?.id === request.id"
+                    (dragstart)="onRowDragStart($event, request)"
+                    (dragend)="onRowDragEnd()"
+                    (click)="openRow($event, request)"
+                  >
+                    @for (column of columns.visible(); track column.key) {
+                      @switch (column.key) {
+                        @case ('code') {
+                          <td class="pj-code">{{ request.code }}</td>
+                        }
+                        @case ('request') {
+                          <td>
+                            <a
+                              class="link-button link-button--cell"
+                              [href]="'/projects/requests/' + request.id"
+                              (click)="openLink($event, request)"
+                            >{{ request.name }}</a>
+                          </td>
+                        }
+                        @case ('client') {
+                          <td>
+                            @if (request.client) {
+                              <span class="pj-client">
+                                <lucide-icon
+                                  [img]="request.client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
+                                  [size]="13"
+                                ></lucide-icon>
+                                {{ request.client.name }}
+                              </span>
+                            } @else if (request.isInternal) {
+                              <span class="pj-client pj-client--internal">
+                                <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
+                                <span class="pj-internal">{{ 'Internal' | t }}</span>
+                                @if (request.initiator) {
+                                  <span class="pj-initiator">· {{ request.initiator.name }}</span>
+                                }
+                              </span>
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('type') {
+                          <td>
+                            @if (request.type) {
+                              {{ request.type | t }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('deadline') {
+                          <td class="cell-nowrap" [class.rq-overdue]="overdue(request)">
+                            @if (request.deadline) {
+                              {{ request.deadline | date: 'dd.MM.yyyy' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('eventDate') {
+                          <td class="cell-nowrap">
+                            @if (request.eventDate) {
+                              {{ request.eventDate | date: 'dd.MM.yyyy' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('status') {
+                          <td class="pj-status-cell">
+                            @if (canEdit() && !request.project && OPEN.includes(request.status)) {
+                              <button
+                                type="button"
+                                class="pj-badge rq-badge--{{ request.status }}"
+                                [title]="'Change status' | t"
+                                (click)="toggleMenu($event, request)"
+                              >
+                                <span class="pj-dot"></span>{{ statusLabels[request.status] | t }}
+                              </button>
+                              @if (menuFor() === request.id) {
+                                <div
+                                  class="pj-menu"
+                                  [style.top.px]="menuAt().top"
+                                  [style.left.px]="menuAt().left"
+                                  (click)="$event.stopPropagation()"
+                                >
+                                  <p class="pj-menu__title">{{ 'Change status' | t }}</p>
+                                  @for (status of statuses; track status) {
+                                    @if (allowed(request, status)) {
+                                    <button type="button" class="pj-menu__item" (click)="changeStatus(request, status)">
+                                      <span class="pj-badge rq-badge--{{ status }}">
+                                        <span class="pj-dot"></span>{{ statusLabels[status] | t }}
+                                      </span>
+                                      @if (status === request.status) {
+                                        <lucide-icon [img]="CheckIcon" [size]="14" class="pj-menu__check"></lucide-icon>
+                                      } @else if (status === 'approved') {
+                                        <span class="pj-menu__note">{{ 'creates a project' | t }}</span>
+                                      } @else if (status === 'clarifying') {
+                                        <span class="pj-menu__note">{{ 'with a note' | t }}</span>
+                                      }
+                                    </button>
+                                    }
+                                  }
+                                </div>
+                              }
+                            } @else {
+                              <span class="pj-badge rq-badge--{{ request.status }}">
+                                <span class="pj-dot"></span>{{ statusLabels[request.status] | t }}
+                              </span>
+                            }
+                          </td>
+                        }
+                        @case ('responsible') {
+                          <td>{{ request.responsible.name }}</td>
+                        }
+                        @case ('registrar') {
+                          <td>{{ request.registrarName }}</td>
+                        }
+                        @case ('createdAt') {
+                          <td class="cell-nowrap">{{ request.createdAt | date: 'dd.MM.yyyy' }}</td>
+                        }
+                        @case ('project') {
+                          <td class="cell-nowrap">
+                            @if (request.project) {
+                              <a class="link-button" [routerLink]="['/projects/projects', request.project.id]">{{ request.project.code }}</a>
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('guests') {
+                          <td class="cell-figure">
+                            @if (request.guests !== null) {
+                              {{ request.guests }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('location') {
+                          <td>
+                            @if (request.location) {
+                              {{ request.location }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('estimatedBudget') {
+                          <td class="cell-figure cell-nowrap">
+                            @if (request.estimatedBudget !== null && request.estimatedBudget !== undefined) {
+                              ₾{{ request.estimatedBudget | number: '1.2-2' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                      }
+                    }
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td [attr.colspan]="columnCount()" class="pj-empty">{{ 'No requests yet' | t }}</td>
+                  </tr>
+                }
+                @if (group.hidden > 0) {
+                  <tr>
+                    <td [attr.colspan]="columnCount()">
+                      <button
+                        type="button"
+                        class="pj-more"
+                        [title]="'Show {p0} more' | t: { p0: group.hidden }"
+                        (click)="showAll(group.key)"
+                      >
+                        <lucide-icon [img]="ChevronDownIcon" [size]="13"></lucide-icon>
+                        {{ group.hidden }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+                @if (canEdit()) {
+                  <tr>
+                    <td [attr.colspan]="columnCount()">
+                      <button type="button" class="link-button pj-add" (click)="openAdd(group.status ?? 'draft')">
+                        <lucide-icon [img]="PlusIcon" [size]="13"></lucide-icon>
+                        {{ 'Add' | t }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (group.rows.length) {
+            <footer class="pj-group__foot">
+              <span>{{ '{p0} requests' | t: { p0: group.rows.length } }}</span>
+              @if (group.first) {
+                <span>{{ group.first | date: 'dd.MM' }} – {{ group.last | date: 'dd.MM' }}</span>
+              }
+            </footer>
+          }
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (selected(); as current) {
+  <aside class="rq-panel" [attr.aria-label]="current.name">
+    <app-request-detail
+      layout="panel"
+      [request]="current"
+      [position]="selectedIndex() + 1"
+      [total]="ordered().length"
+      (changed)="onSaved($event)"
+      (removed)="onRemovedFromPanel($event)"
+      (closed)="select(null)"
+      (previous)="step(-1)"
+      (next)="step(1)"
+    />
+  </aside>
+}
+
+@if (decideFor(); as target) {
+  <app-decision-dialog
+    [kind]="target.status"
+    [code]="target.request.code"
+    [name]="target.request.name"
+    (confirmed)="onDecision($event)"
+    (closed)="decideFor.set(null)"
+  />
+}
+
+@if (clarifyFor(); as target) {
+  <app-clarify-dialog [code]="target.code" [name]="target.name" (confirmed)="onClarify($event)" (closed)="clarifyFor.set(null)" />
+}
+
+<div class="pj-toasts" aria-live="polite">
+  @for (toast of toasts(); track toast.id) {
+    <div class="pj-toast pj-toast--{{ toast.kind }}" role="status">
+      <span>{{ toast.text | t }}</span>
+      <button type="button" [attr.aria-label]="'Close' | t" (click)="dismiss(toast.id)">
+        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+      </button>
+    </div>
+  }
+</div>
+
+@if (form(); as state) {
+  <app-modal
+    [open]="true"
+    [title]="(state.request ? 'Edit request {name}' : 'New request') | t: { name: state.request?.code ?? '' }"
+    (closed)="form.set(null)"
+  >
+    <app-request-form
+      [request]="state.request"
+      [startStatus]="state.startStatus"
+      [isAdmin]="isAdmin()"
+      (saved)="onSaved($event)"
+      (removed)="onRemoved($event)"
+      (cancelled)="form.set(null)"
+    />
+  </app-modal>
+}
+
+@if (approving(); as state) {
+  <app-modal [open]="true" [title]="'New project' | t" (closed)="approving.set(null)">
+    <app-project-form
+      [fromRequest]="state.seed"
+      [isAdmin]="isAdmin()"
+      (saved)="onProjectCreated($event)"
+      (cancelled)="approving.set(null)"
+    />
+  </app-modal>
+}

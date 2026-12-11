@@ -29,6 +29,7 @@ const USER_ROLES: Record<EmployeeRole, UserRole> = {
   [EmployeeRole.ADMIN]: UserRole.MODULE_ADMIN,
   [EmployeeRole.MANAGER]: UserRole.MANAGER,
   [EmployeeRole.CASHIER]: UserRole.CASHIER,
+  [EmployeeRole.VIEWER]: UserRole.VIEWER,
 };
 
 export interface Workplace {
@@ -161,6 +162,25 @@ export class EmployeesService {
   async remove(actor: AuthUser, id: string): Promise<void> {
     const employee = await this.findOne(actor, id);
     this.assertCanChange(actor, employee);
+    const [{ count }] = await this.employeesRepository.query(
+      `SELECT count(*)::int AS count FROM projects WHERE company_id = $1 AND (manager_id = $2 OR initiator_id = $2
+         OR id IN (SELECT project_id FROM project_assistants WHERE company_id = $1 AND employee_id = $2))`,
+      [actor.companyId, employee.id],
+    );
+    if (count > 0) {
+      throw new ConflictException(
+        `${this.nameOf(employee)} is on ${count} ${count === 1 ? 'project' : 'projects'} as manager, assistant manager or initiator. Change those projects first.`,
+      );
+    }
+    const [{ count: requests }] = await this.employeesRepository.query(
+      'SELECT count(*)::int AS count FROM project_requests WHERE company_id = $1 AND (responsible_id = $2 OR initiator_id = $2)',
+      [actor.companyId, employee.id],
+    );
+    if (requests > 0) {
+      throw new ConflictException(
+        `${this.nameOf(employee)} is the responsible person or initiator on ${requests} ${requests === 1 ? 'request' : 'requests'}. Change those requests first.`,
+      );
+    }
     await this.employeesRepository.remove(employee);
     await this.audit.record(
       actor,
@@ -392,6 +412,9 @@ export class EmployeesService {
     }
     if (role === EmployeeRole.CASHIER && module !== AppModuleName.STORE) {
       throw new BadRequestException('Cashiers belong to the Store module');
+    }
+    if (role === EmployeeRole.VIEWER && module !== AppModuleName.PROJECTS) {
+      throw new BadRequestException('Viewers belong to the Projects module');
     }
     return { role, module };
   }

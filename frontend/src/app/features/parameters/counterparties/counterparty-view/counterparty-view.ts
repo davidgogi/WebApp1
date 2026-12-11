@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -10,6 +10,8 @@ import {
   AccountCurrency,
   BankAccountPayload,
   COUNTERPARTY_HISTORY_ACTIONS,
+  COUNTERPARTY_PROJECT_STATUS_LABELS,
+  CounterpartyProject,
   COUNTERPARTY_TYPE_LABELS,
   CounterpartyBankAccount,
   CounterpartyPayload,
@@ -28,6 +30,8 @@ import {
   vatLabel,
 } from '../../../../shared/counterparties/counterparty.model';
 import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
+import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { CounterpartyForm } from '../../../../shared/counterparties/counterparty-form/counterparty-form';
 import { Modal } from '../../../../shared/modal/modal';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -98,12 +102,13 @@ const SUPPLIER_TABS: TabItem[] = [
 
 @Component({
   selector: 'app-counterparty-view',
-  imports: [TranslatePipe, DatePipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
   templateUrl: './counterparty-view.html',
   styleUrl: './counterparty-view.css',
 })
 export class CounterpartyView implements OnInit {
   private readonly counterpartyService = inject(CounterpartyService);
+  private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
 
   readonly id = input.required<string>();
@@ -176,6 +181,26 @@ export class CounterpartyView implements OnInit {
   });
 
   protected readonly isClient = computed(() => !!this.counterparty()?.isClient);
+  protected readonly projectStatusLabels = COUNTERPARTY_PROJECT_STATUS_LABELS;
+  protected readonly hasProjects = computed(() => canAccessModule(this.auth.user(), 'projects'));
+  protected readonly seesBudget = computed(() => this.hasProjects() && isAtLeast(this.auth.user(), 'manager'));
+  protected readonly projects = signal<CounterpartyProject[] | null>(null);
+  protected readonly activeProjects = computed(
+    () => this.projects()?.filter((p) => p.status === 'planned' || p.status === 'in_progress') ?? [],
+  );
+  protected readonly completedThisYear = computed(
+    () =>
+      this.projects()?.filter((p) => p.status === 'completed' && (p.eventDate ?? p.endDate ?? p.startDate).startsWith(String(this.year))).length ?? 0,
+  );
+  protected readonly nextDeadline = computed(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return (
+      this.activeProjects()
+        .map((p) => p.eventDate ?? p.endDate)
+        .filter((date): date is string => !!date && date >= today)
+        .sort()[0] ?? null
+    );
+  });
   protected readonly tabs = computed(() => (this.isClient() ? CLIENT_TABS : SUPPLIER_TABS));
   protected readonly initial = computed(() => (this.counterparty()?.name.trim().charAt(0) ?? '').toUpperCase());
   protected readonly contactCount = computed(() => {
@@ -483,6 +508,12 @@ export class CounterpartyView implements OnInit {
     this.loadDocuments();
     this.loadAccounts();
     this.loadHistory();
+    if (this.hasProjects()) {
+      this.counterpartyService.projects(this.id()).subscribe({
+        next: (projects) => this.projects.set(projects),
+        error: () => this.projects.set(null),
+      });
+    }
   }
 
   private loadDocuments(): void {

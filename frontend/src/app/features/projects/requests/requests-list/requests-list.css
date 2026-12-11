@@ -1,0 +1,82 @@
+.rq-group--under_review {
+  --group-color: var(--accent);
+}
+
+.rq-group--clarifying {
+  --group-color: var(--warning);
+}
+
+.rq-group--approved {
+  --group-color: var(--success);
+}
+
+.rq-group--rejected,
+.rq-group--lost {
+  --group-color: var(--danger);
+}
+
+.rq-badge--under_review {
+  --badge-color: var(--accent);
+  border-color: #b9e0f3;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.rq-badge--clarifying {
+  --badge-color: var(--warning);
+  border-color: #fcd9a8;
+  background: #fff7ed;
+  color: var(--warning-strong);
+}
+
+.rq-badge--approved {
+  --badge-color: var(--success);
+  border-color: var(--success-line);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.rq-badge--rejected,
+.rq-badge--lost {
+  --badge-color: var(--danger);
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.rq-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.rq-col-code {
+  width: 120px;
+}
+
+.rq-col-status {
+  width: 130px;
+}
+
+.rq-row {
+  cursor: pointer;
+}
+
+.rq-row--selected > td {
+  background: var(--accent-soft);
+}
+
+.rq-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(600px, 100vw);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: -8px 0 24px rgba(16, 36, 58, 0.16);
+}
+
+.rq-panel app-request-detail {
+  height: 100%;
+}

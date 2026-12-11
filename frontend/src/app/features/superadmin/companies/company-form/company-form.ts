@@ -14,9 +14,11 @@ import {
 } from '../company.model';
 import { CompanyService } from '../company.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 
-const ALL_MODULES: AppModule[] = ['wms', 'store', 'restaurant'];
+const ALL_MODULES: AppModule[] = ['wms', 'store', 'restaurant', 'projects'];
 const TRIAL_DAYS = 14;
+const PHONE = /^\+?[0-9 ()-]{7,20}$/;
 
 const ERROR_MESSAGES: Record<string, string> = {
   required: 'This field is required.',
@@ -49,6 +51,7 @@ export class CompanyForm implements OnInit {
   private readonly companyService = inject(CompanyService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly modules = ALL_MODULES;
@@ -75,7 +78,7 @@ export class CompanyForm implements OnInit {
       adminFirst: ['', notBlank],
       adminLast: ['', notBlank],
       contactEmail: ['', [Validators.required, Validators.email]],
-      contactPhone: ['', [Validators.required, pattern(/^\+?[0-9 ()-]{7,20}$/, 'phone')]],
+      contactPhone: ['', [Validators.required, pattern(PHONE, 'phone')]],
       subscriptionStart: [todayIso(), Validators.required],
       hasTrial: this.fb.control(false),
       trialEndsOn: [''],
@@ -84,6 +87,7 @@ export class CompanyForm implements OnInit {
         wms: this.fb.control<number | null>(null),
         store: this.fb.control<number | null>(null),
         restaurant: this.fb.control<number | null>(null),
+        projects: this.fb.control<number | null>(null),
       }),
     },
     { validators: codeMatchesLegalForm },
@@ -111,7 +115,12 @@ export class CompanyForm implements OnInit {
     });
   }
 
-  protected toggleModule(module: AppModule): void {
+  protected toggleModule(module: AppModule, box: HTMLInputElement): void {
+    const removesStore = module === 'wms' && this.selected().includes('wms') && this.selected().includes('store');
+    if (removesStore && !this.i18n.confirm('Store needs WMS, so removing WMS removes Store too. Continue?')) {
+      box.checked = true;
+      return;
+    }
     this.selected.update((list) => {
       if (list.includes(module)) {
         return list.filter((m) => m !== module && !(module === 'wms' && m === 'store'));
@@ -248,6 +257,7 @@ export class CompanyForm implements OnInit {
         wms: company.modulePrices.wms ?? null,
         store: company.modulePrices.store ?? null,
         restaurant: company.modulePrices.restaurant ?? null,
+        projects: company.modulePrices.projects ?? null,
       },
     });
     this.selected.set([...company.modules]);

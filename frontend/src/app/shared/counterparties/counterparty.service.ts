@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ImportReport, ImportSource } from '../xlsx-import/xlsx-import.model';
-import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
+import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyProject, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
 
 const API_URL = `${API_BASE_URL}/parameters/counterparties`;
 
@@ -60,6 +60,10 @@ export class CounterpartyService {
 
   removeBankAccount(id: string, accountId: string): Observable<void> {
     return this.http.delete<void>(`${API_URL}/${id}/bank-accounts/${accountId}`);
+  }
+
+  projects(id: string): Observable<CounterpartyProject[]> {
+    return this.http.get<CounterpartyProject[]>(`${API_BASE_URL}/projects/projects`, { params: { clientId: id } });
   }
 
   receipts(id: string): Observable<CounterpartyReceipt[]> {

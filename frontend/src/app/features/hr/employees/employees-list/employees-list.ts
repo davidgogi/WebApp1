@@ -124,9 +124,13 @@ export class EmployeesList implements OnInit {
     const user = this.auth.user();
     switch (user?.role) {
       case 'system_admin':
-        return ['admin', 'manager', 'cashier'];
+        return ['admin', 'manager', 'cashier', 'viewer'];
       case 'module_admin':
-        return user.module === 'store' ? ['manager', 'cashier'] : ['manager'];
+        return user.module === 'store'
+          ? ['manager', 'cashier']
+          : user.module === 'projects'
+            ? ['manager', 'viewer']
+            : ['manager'];
       default:
         return user?.module === 'store' ? ['cashier'] : [];
     }
@@ -135,9 +139,9 @@ export class EmployeesList implements OnInit {
   protected readonly filterRoles = computed<EmployeeRole[]>(() => {
     switch (this.auth.user()?.role) {
       case 'system_admin':
-        return ['admin', 'manager', 'cashier'];
+        return ['admin', 'manager', 'cashier', 'viewer'];
       case 'module_admin':
-        return ['manager', 'cashier'];
+        return this.auth.user()?.module === 'projects' ? ['manager', 'viewer'] : ['manager', 'cashier'];
       default:
         return [];
     }
@@ -319,6 +323,9 @@ export class EmployeesList implements OnInit {
     const role = this.form.controls.role.value;
     if (role === 'cashier') {
       this.form.controls.module.setValue('store');
+    }
+    if (role === 'viewer') {
+      this.form.controls.module.setValue('projects');
     }
     this.form.controls.module.enable();
   }
@@ -536,6 +543,7 @@ function uniqueSorted(values: (string | null)[]): string[] {
 }
 
 const ROLE_RANKS: Record<EmployeeRole, number> = {
+  viewer: 0,
   cashier: 1,
   manager: 2,
   admin: 3,

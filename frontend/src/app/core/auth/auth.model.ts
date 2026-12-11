@@ -1,5 +1,5 @@
-export type Role = 'superuser' | 'system_admin' | 'module_admin' | 'manager' | 'cashier';
-export type AppModule = 'wms' | 'store' | 'restaurant';
+export type Role = 'superuser' | 'system_admin' | 'module_admin' | 'manager' | 'cashier' | 'viewer';
+export type AppModule = 'wms' | 'store' | 'restaurant' | 'projects';
 export type AccessModule = 'hr' | 'rs' | 'parameters' | AppModule;
 
 export interface SessionUser {
@@ -27,6 +27,7 @@ export const MODULE_LABELS: Record<AppModule, string> = {
   wms: 'WMS',
   store: 'Store',
   restaurant: 'Restaurant',
+  projects: 'Projects',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -35,4 +36,5 @@ export const ROLE_LABELS: Record<Role, string> = {
   module_admin: 'Module admin',
   manager: 'Manager',
   cashier: 'Cashier',
+  viewer: 'Viewer',
 };

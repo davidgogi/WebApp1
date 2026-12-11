@@ -31,6 +31,21 @@ export class AuthService {
       .pipe(tap((session) => this.setSession(session)));
   }
 
+  refresh(): void {
+    if (!this.session() || this.user()?.role === 'superuser') {
+      return;
+    }
+    this.http.get<SessionUser>(`${API_BASE_URL}/auth/me`).subscribe({
+      next: (user) => {
+        const session = this.session();
+        if (session && JSON.stringify(session.user) !== JSON.stringify(user)) {
+          this.setSession({ ...session, user });
+        }
+      },
+      error: () => undefined,
+    });
+  }
+
   saveLanguage(language: string): void {
     const session = this.session();
     if (!session) {

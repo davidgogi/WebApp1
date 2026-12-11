@@ -31,4 +31,13 @@ export class AuditLog {
 
   @Column({ type: 'varchar', nullable: true })
   source!: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  changes!: AuditChange[] | null;
+}
+
+export interface AuditChange {
+  field: string;
+  from: string | null;
+  to: string | null;
 }

@@ -1,0 +1,406 @@
+@if (loadError()) {
+  <p class="field-error">{{ loadError() | t }}</p>
+} @else if (!project()) {
+  <p class="page-description">{{ 'Loading…' | t }}</p>
+} @else {
+  @let p = project()!;
+  <div class="page-stack">
+    <nav class="pv-crumbs">
+      <a routerLink="/projects/projects">{{ 'Projects' | t }}</a>
+      <span>›</span>
+      <span>{{ p.name }}</span>
+    </nav>
+
+    <div class="pv-head">
+      <div>
+        <div class="pv-title-row">
+          <h1 class="page-title">{{ p.name }}</h1>
+          <span class="pv-status">
+            @if (canEdit()) {
+              <button
+                type="button"
+                class="pj-badge pj-badge--{{ p.status }}"
+                [title]="'Change status' | t"
+                (click)="toggleMenu($event)"
+              >
+                <span class="pj-dot"></span>{{ statusLabels[p.status] | t }}
+              </button>
+            } @else {
+              <span class="pj-badge pj-badge--{{ p.status }}">
+                <span class="pj-dot"></span>{{ statusLabels[p.status] | t }}
+              </span>
+            }
+            @if (menuOpen()) {
+              <div class="pj-menu" (click)="$event.stopPropagation()">
+                <p class="pj-menu__title">{{ 'Change status' | t }}</p>
+                @for (status of statuses; track status) {
+                  <button type="button" class="pj-menu__item" (click)="changeStatus(status)">
+                    <span class="pj-badge pj-badge--{{ status }}">
+                      <span class="pj-dot"></span>{{ statusLabels[status] | t }}
+                    </span>
+                    @if (status === p.status) {
+                      <lucide-icon [img]="CheckIcon" [size]="14" class="pj-menu__check"></lucide-icon>
+                    } @else if (status === 'cancelled') {
+                      <span class="pj-menu__note">{{ 'with confirmation' | t }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </span>
+        </div>
+        <p class="page-description">
+          {{ p.code }} · {{ p.type | t }} · {{ 'Created {p0}' | t: { p0: (p.createdAt | date: 'dd.MM.yyyy') } }}
+        </p>
+      </div>
+      <div class="button-row">
+        <button
+          type="button"
+          class="button button--secondary pv-icon-button"
+          [title]="'Change history' | t"
+          [attr.aria-label]="'Change history' | t"
+          (click)="openHistory()"
+        >
+          <lucide-icon [img]="HistoryIcon" [size]="16"></lucide-icon>
+        </button>
+        @if (canEdit()) {
+          <button type="button" class="button button--secondary" (click)="editing.set(true)">
+            <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+            {{ 'Edit' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    }
+
+    <div class="pv-tabs" role="tablist">
+      @for (item of tabs; track item.key) {
+        <button
+          type="button"
+          role="tab"
+          class="pv-tab"
+          [class.pv-tab--active]="tab() === item.key"
+          [attr.aria-selected]="tab() === item.key"
+          (click)="tab.set(item.key)"
+        >
+          {{ item.label | t }}
+        </button>
+      }
+    </div>
+
+    @switch (tab()) {
+      @case ('overview') {
+        <div class="pv-grid">
+          <div class="pv-main">
+            <section class="pv-card">
+              <p class="pv-label">{{ 'Time left' | t }}</p>
+              @if (daysLeft() === null) {
+                <p class="pv-big pv-big--muted">—</p>
+                <p class="pv-label">{{ 'No event or end date yet' | t }}</p>
+              } @else {
+                <p class="pv-big">
+                  @if (daysLeft()! >= 0) {
+                    {{ '{p0} days' | t: { p0: daysLeft() } }}
+                  } @else {
+                    {{ '{p0} days ago' | t: { p0: -daysLeft()! } }}
+                  }
+                </p>
+                <p class="pv-label">{{ target()!.label | t: { p0: (target()!.date | date: 'dd.MM.yyyy') } }}</p>
+              }
+            </section>
+            <section class="pv-card">
+              <h2 class="pv-card__title">{{ 'Description' | t }}</h2>
+              @if (p.description) {
+                <p class="pv-description">{{ p.description }}</p>
+              } @else {
+                <p class="muted">{{ 'No description yet.' | t }}</p>
+              }
+            </section>
+          </div>
+
+          <aside class="pv-side">
+            <section class="pv-card">
+              <div class="pv-card__head">
+                <h2 class="pv-card__title">{{ 'Details' | t }}</h2>
+                @if (canEdit()) {
+                  <button
+                    type="button"
+                    class="pv-mini"
+                    [title]="'Edit' | t"
+                    [attr.aria-label]="'Edit' | t"
+                    (click)="editing.set(true)"
+                  >
+                    <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                  </button>
+                }
+              </div>
+              <dl class="pv-details">
+                <dt>{{ 'Code' | t }}</dt>
+                <dd>{{ p.code }}</dd>
+                <dt>{{ 'Status' | t }}</dt>
+                <dd>
+                  <span class="pj-badge pj-badge--{{ p.status }}">
+                    <span class="pj-dot"></span>{{ statusLabels[p.status] | t }}
+                  </span>
+                </dd>
+                @if (p.status === 'cancelled' && p.cancelReason) {
+                  <dt>{{ 'Cancellation reason' | t }}</dt>
+                  <dd class="pv-reason">{{ p.cancelReason }}</dd>
+                }
+                <dt>{{ 'Type' | t }}</dt>
+                <dd>{{ p.type | t }}</dd>
+                @if (p.client) {
+                  <dt>{{ 'Client' | t }}</dt>
+                  <dd>
+                    @if (canOpenClient()) {
+                      <a [routerLink]="['/parameters/counterparties', p.client.id]">{{ p.client.name }}</a>
+                    } @else {
+                      {{ p.client.name }}
+                    }
+                  </dd>
+                } @else {
+                  <dt>{{ 'Client' | t }}</dt>
+                  <dd>{{ 'Internal' | t }}</dd>
+                  <dt>{{ 'Initiator' | t }}</dt>
+                  <dd>{{ p.initiator?.name ?? '—' }}</dd>
+                }
+                <dt>{{ 'Project manager' | t }}</dt>
+                <dd>{{ p.manager.name }}</dd>
+                <dt>{{ 'Assistant managers' | t }}</dt>
+                <dd>
+                  @for (person of p.assistants; track person.id; let last = $last) {
+                    {{ person.name }}{{ last ? '' : ', ' }}
+                  } @empty {
+                    —
+                  }
+                </dd>
+                <dt>{{ 'Start' | t }}</dt>
+                <dd>{{ p.startDate | date: 'dd.MM.yyyy' }}</dd>
+                <dt>{{ 'End' | t }}</dt>
+                <dd>{{ p.endDate ? (p.endDate | date: 'dd.MM.yyyy') : '—' }}</dd>
+                <dt>{{ 'Event' | t }}</dt>
+                <dd>{{ p.eventDate ? (p.eventDate | date: 'dd.MM.yyyy') : '—' }}</dd>
+                <dt>{{ 'Location' | t }}</dt>
+                <dd>{{ p.location ?? '—' }}</dd>
+                <dt>{{ 'Guests' | t }}</dt>
+                <dd>{{ p.guests ?? '—' }}</dd>
+                @if (p.estimatedBudget !== undefined) {
+                  <dt>{{ 'Estimated budget' | t }}</dt>
+                  <dd>{{ p.estimatedBudget === null ? '—' : '₾' + (p.estimatedBudget | number: '1.2-2') }}</dd>
+                }
+                <dt>{{ 'Priority' | t }}</dt>
+                <dd>
+                  <span class="pv-priority pv-priority--{{ p.priority }}">
+                    <lucide-icon [img]="FlagIcon" [size]="12"></lucide-icon>
+                    {{ priorityLabels[p.priority] | t }}
+                  </span>
+                </dd>
+                <dt>{{ 'Request' | t }}</dt>
+                <dd>
+                  @if (p.request) {
+                    <a class="link-button" routerLink="/projects/requests" [queryParams]="{ open: p.request.id }">{{ p.request.code }}</a>
+                  } @else {
+                    —
+                  }
+                </dd>
+                <dt>{{ 'Created' | t }}</dt>
+                <dd>{{ p.createdByName }}, {{ p.createdAt | date: 'dd.MM.yyyy HH:mm' }}</dd>
+              </dl>
+            </section>
+
+            <section class="pv-card">
+              <div class="pv-card__head">
+                <h2 class="pv-card__title">{{ 'Team ({p0})' | t: { p0: teamSize() } }}</h2>
+                @if (canEdit() && !adding()) {
+                  <button
+                    type="button"
+                    class="pv-mini pv-mini--accent"
+                    [title]="'Add a team member' | t"
+                    [attr.aria-label]="'Add a team member' | t"
+                    (click)="startAdding()"
+                  >
+                    <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+                  </button>
+                }
+              </div>
+              <ul class="pv-team">
+                <li>
+                  <span class="pj-avatar">{{ initials(p.manager.name) }}</span>
+                  <span class="pv-team__who">
+                    <span>{{ p.manager.name }}</span>
+                    <small>{{ 'Project manager' | t }}</small>
+                  </span>
+                </li>
+                @for (person of p.assistants; track person.id) {
+                  <li>
+                    <span class="pj-avatar">{{ initials(person.name) }}</span>
+                    <span class="pv-team__who">
+                      <span>{{ person.name }}</span>
+                      <small>{{ 'Assistant manager' | t }}</small>
+                    </span>
+                  </li>
+                }
+                @for (member of p.members; track member.id) {
+                  <li>
+                    <span class="pj-avatar">{{ initials(member.name) }}</span>
+                    <span class="pv-team__who">
+                      <span>{{ member.name }}</span>
+                      <small>{{ member.role }}</small>
+                    </span>
+                    @if (canEdit()) {
+                      <button
+                        type="button"
+                        class="pv-mini pv-team__remove"
+                        [title]="'Remove from the team' | t"
+                        [attr.aria-label]="'Remove from the team' | t"
+                        (click)="removeMember(member.id, member.name)"
+                      >
+                        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (adding()) {
+                <div class="pv-add-member">
+                  <select
+                    class="text-select"
+                    [attr.aria-label]="'Employee' | t"
+                    [ngModel]="newMemberId()"
+                    (ngModelChange)="newMemberId.set($event)"
+                  >
+                    <option value="">{{ 'Choose an employee' | t }}</option>
+                    @for (person of memberChoices(); track person.id) {
+                      <option [value]="person.id">{{ person.name }}{{ person.position ? ' · ' + person.position : '' }}</option>
+                    }
+                  </select>
+                  <input
+                    class="text-input"
+                    list="memberRoles"
+                    maxlength="100"
+                    autocomplete="off"
+                    [placeholder]="'Role on the project, e.g. Designer' | t"
+                    [ngModel]="newMemberRole()"
+                    (ngModelChange)="newMemberRole.set($event)"
+                    (keydown.enter)="addMember()"
+                  />
+                  <datalist id="memberRoles">
+                    @for (role of options()?.memberRoles ?? []; track role) {
+                      <option [value]="role"></option>
+                    }
+                  </datalist>
+                  @if (memberError()) {
+                    <span class="field-error">{{ memberError() | t }}</span>
+                  }
+                  <div class="pv-add-member__actions">
+                    <button type="button" class="button button--secondary" (click)="adding.set(false)">
+                      {{ 'Cancel' | t }}
+                    </button>
+                    <button type="button" class="button button--primary" [disabled]="savingMember()" (click)="addMember()">
+                      {{ 'Add' | t }}
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
+          </aside>
+        </div>
+      }
+      @case ('tasks') {
+        <div class="pill-tabs pv-switch">
+          <button
+            type="button"
+            class="pill-tabs__tab"
+            [class.pill-tabs__tab--active]="tasksView() === 'table'"
+            (click)="tasksView.set('table')"
+          >
+            {{ 'Table' | t }}
+          </button>
+          <button
+            type="button"
+            class="pill-tabs__tab"
+            [class.pill-tabs__tab--active]="tasksView() === 'board'"
+            (click)="tasksView.set('board')"
+          >
+            {{ 'Board' | t }}
+          </button>
+        </div>
+        <section class="pv-card pv-empty">{{ 'No tasks on this project yet' | t }}</section>
+      }
+      @default {
+        <section class="pv-card pv-empty">{{ 'Coming soon' | t }}</section>
+      }
+    }
+  </div>
+
+  @if (historyOpen()) {
+    <div class="pv-overlay" (click)="historyOpen.set(false)"></div>
+    <aside class="pv-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Change history' | t">
+      <header class="pv-drawer__head">
+        <div>
+          <h2>{{ 'Change history' | t }}</h2>
+          <p>{{ '{p0} · what, who, when, where from' | t: { p0: p.name } }}</p>
+        </div>
+        <button type="button" class="pv-mini" [attr.aria-label]="'Close' | t" (click)="historyOpen.set(false)">
+          <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
+        </button>
+      </header>
+      <div class="pv-drawer__body">
+        @if (historyError()) {
+          <p class="field-error">{{ historyError() | t }}</p>
+        } @else if (!history()) {
+          <p class="muted">{{ 'Loading…' | t }}</p>
+        } @else {
+          @for (entry of history(); track entry.id) {
+            <article class="pv-entry">
+              <div class="pv-entry__meta">
+                <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
+                @if (entry.source) {
+                  <span class="pv-entry__source">{{ sourceLabels[entry.source] | t }}</span>
+                }
+              </div>
+              @for (change of entry.changes; track $index) {
+                <p class="pv-entry__line">
+                  <strong>{{ fieldLabel(change.field) | t }}:</strong>
+                  <span class="pv-entry__from">{{ value(change, change.from) }}</span>
+                  →
+                  <span>{{ value(change, change.to) }}</span>
+                </p>
+              } @empty {
+                <p class="pv-entry__line">
+                  <strong>{{ 'Record' | t }}:</strong>
+                  @if (entry.action === 'project.create') {
+                    — → {{ 'Created' | t }}
+                  } @else {
+                    {{ 'Changed' | t }}
+                  }
+                </p>
+              }
+            </article>
+          } @empty {
+            <p class="muted">{{ 'No changes recorded yet.' | t }}</p>
+          }
+        }
+      </div>
+    </aside>
+  }
+
+  @if (cancelling()) {
+    <app-cancel-dialog [projects]="[p]" (confirmed)="confirmCancel($event)" (closed)="cancelling.set(false)" />
+  }
+
+  @if (editing()) {
+    <app-modal [open]="true" [title]="'Edit project {name}' | t: { name: p.code }" (closed)="editing.set(false)">
+      <app-project-form
+        [project]="p"
+        [isAdmin]="isAdmin()"
+        (saved)="onSaved($event)"
+        (removed)="onRemoved()"
+        (cancelled)="editing.set(false)"
+      />
+    </app-modal>
+  }
+}

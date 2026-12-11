@@ -1,0 +1,41 @@
+<button
+  type="button"
+  class="button button--secondary"
+  [class.button--active]="open()"
+  [attr.aria-expanded]="open()"
+  (click)="open.set(!open())"
+>
+  <lucide-icon [img]="ColumnsIcon" [size]="15"></lucide-icon>
+  {{ 'Columns' | t }}
+</button>
+@if (open()) {
+  <div class="cm-panel">
+    <div class="cm-head">
+      <span>{{ 'Visible columns' | t }}</span>
+      <button type="button" class="link-button" (click)="columns().reset()">{{ 'Reset' | t }}</button>
+    </div>
+    @for (column of columns().choices(); track column.key) {
+      <div
+        class="cm-item"
+        draggable="true"
+        [class.cm-item--dragging]="dragging() === column.key"
+        [class.cm-item--over]="over() === column.key && dragging() !== column.key"
+        (dragstart)="dragStart($event, column.key)"
+        (dragover)="dragOver($event, column.key)"
+        (drop)="drop($event, column.key)"
+        (dragend)="dragEnd()"
+      >
+        <lucide-icon [img]="GripIcon" [size]="13" class="cm-grip"></lucide-icon>
+        <label class="cm-label" [class.cm-label--locked]="column.locked">
+          <input
+            type="checkbox"
+            [checked]="column.shown || column.locked"
+            [disabled]="column.locked"
+            (change)="columns().toggle(column.key)"
+          />
+          {{ column.label | t }}
+        </label>
+      </div>
+    }
+  </div>
+}

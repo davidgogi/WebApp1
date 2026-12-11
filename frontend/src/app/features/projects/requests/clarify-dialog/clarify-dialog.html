@@ -1,0 +1,28 @@
+<app-modal [open]="true" [title]="'Return for clarification' | t" (closed)="closed.emit()">
+  <div class="cancel-dialog">
+    <p>{{ 'Request {code} "{name}" goes back to the responsible person for clarification.' | t: { code: code(), name: name() } }}</p>
+    <div class="field">
+      <label for="clarifyNote">{{ 'Comment' | t }} <span class="required-mark">*</span></label>
+      <textarea
+        id="clarifyNote"
+        class="text-input cancel-dialog__reason"
+        rows="3"
+        maxlength="1000"
+        [class.invalid]="touched() && !note().trim()"
+        [ngModel]="note()"
+        (ngModelChange)="note.set($event)"
+      ></textarea>
+      @if (touched() && !note().trim()) {
+        <span class="field-error">{{ 'Write what needs to be clarified' | t }}</span>
+      }
+    </div>
+    <div class="cancel-dialog__actions">
+      <button type="button" class="button button--secondary" [disabled]="busy()" (click)="closed.emit()">
+        {{ 'Close' | t }}
+      </button>
+      <button type="button" class="button button--primary" [disabled]="busy()" (click)="confirm()">
+        {{ 'Return' | t }}
+      </button>
+    </div>
+  </div>
+</app-modal>

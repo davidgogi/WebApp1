@@ -1,0 +1,7 @@
+.decision-dialog__placeholder {
+  color: var(--ink-faint);
+}
+
+.decision-dialog__placeholder option {
+  color: var(--ink);
+}

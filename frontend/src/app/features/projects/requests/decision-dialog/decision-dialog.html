@@ -1,0 +1,65 @@
+@let rejecting = kind() === 'rejected';
+<app-modal [open]="true" [title]="(rejecting ? 'Reject the request' : 'Mark as lost') | t" (closed)="closed.emit()">
+  <div class="cancel-dialog">
+    <p>
+      @if (rejecting) {
+        {{ 'Request {code} "{name}" moves to the status "Rejected". A rejected request can\'t be changed.' | t: { code: code(), name: name() } }}
+      } @else {
+        {{ 'Request {code} "{name}" moves to the status "Lost". A lost request can\'t be changed.' | t: { code: code(), name: name() } }}
+      }
+    </p>
+    <div class="field">
+      <label for="decisionReason">{{ (rejecting ? 'Rejection reason' : 'Reason for loss') | t }} <span class="required-mark">*</span></label>
+      <select
+        id="decisionReason"
+        class="text-select"
+        [class.invalid]="reasonMissing()"
+        [class.decision-dialog__placeholder]="!reasonId()"
+        [ngModel]="reasonId()"
+        (ngModelChange)="reasonId.set($event)"
+      >
+        <option value="" disabled>{{ 'Choose a reason' | t }}</option>
+        @for (reason of choices(); track reason.id) {
+          <option [value]="reason.id">{{ reason.name }}</option>
+        }
+        <hr />
+        <option [value]="other">{{ 'Other' | t }}</option>
+      </select>
+      @if (reasonMissing()) {
+        <span class="field-error">{{ 'Choose the reason' | t }}</span>
+      }
+      @if (loadError()) {
+        <span class="field-error">{{ loadError() | t }}</span>
+      }
+    </div>
+    <div class="field">
+      <label for="decisionComment">
+        {{ 'Comment' | t }}
+        @if (needsComment()) {
+          <span class="required-mark">*</span>
+        }
+      </label>
+      <textarea
+        id="decisionComment"
+        class="text-input cancel-dialog__reason"
+        rows="3"
+        maxlength="1000"
+        [placeholder]="(rejecting ? 'Write why you are rejecting the request' : 'Write why the request was lost') | t"
+        [class.invalid]="commentMissing()"
+        [ngModel]="comment()"
+        (ngModelChange)="comment.set($event)"
+      ></textarea>
+      @if (commentMissing()) {
+        <span class="field-error">{{ 'A comment is required for the reason "Other"' | t }}</span>
+      }
+    </div>
+    <div class="cancel-dialog__actions">
+      <button type="button" class="button button--secondary" [disabled]="busy()" (click)="closed.emit()">
+        {{ 'Close' | t }}
+      </button>
+      <button type="button" class="button button--danger-outline" [disabled]="busy()" (click)="confirm()">
+        {{ (rejecting ? 'Reject' : 'Mark') | t }}
+      </button>
+    </div>
+  </div>
+</app-modal>

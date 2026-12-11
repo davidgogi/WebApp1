@@ -277,6 +277,16 @@ textarea {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.shell-nav__sublabel {
+  display: block;
+  padding: 8px 8px 2px;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .shell-main {
   flex: 1;
   min-width: 0;
@@ -467,6 +477,16 @@ textarea {
 .button--danger:hover:not(:disabled) {
   background: #b91c1c;
   border-color: #b91c1c;
+}
+
+.button--danger-outline {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.button--danger-outline:hover:not(:disabled) {
+  background: #fef2f2;
 }
 
 .button--dark {

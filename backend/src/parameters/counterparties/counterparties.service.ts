@@ -13,6 +13,7 @@ import { isUniqueViolation } from '../../common/is-unique-violation.js';
 import { nameKey, nameKeySql } from '../../common/name-key.js';
 import { Product } from '../../wms/products/product.entity.js';
 import { Receipt } from '../../wms/receipts/receipt.entity.js';
+import { Project } from '../../projects/projects/project.entity.js';
 import {
   CreateCounterpartyDto,
   CounterpartyContactDto,
@@ -86,6 +87,8 @@ export class CounterpartiesService {
     private readonly productsRepository: Repository<Product>,
     @InjectRepository(Receipt)
     private readonly receiptsRepository: Repository<Receipt>,
+    @InjectRepository(Project)
+    private readonly projectsRepository: Repository<Project>,
     private readonly audit: AuditService,
   ) {}
 
@@ -302,6 +305,12 @@ export class CounterpartiesService {
         `${counterparty.name} is the supplier on products or receipts, so it must stay a supplier`,
       );
     }
+    if (!counterparty.isClient && (await this.projectCount(actor, id)) > 0) {
+      throw new ConflictException(`${counterparty.name} is the client on projects, so it must stay a client`);
+    }
+    if (!counterparty.isClient && (await this.requestCount(actor, id)) > 0) {
+      throw new ConflictException(`${counterparty.name} is the client on requests, so it must stay a client`);
+    }
     const saved = await this.save(counterparty, actor, contacts);
     const statusChanged = saved.status !== statusBefore;
     if (statusChanged) {
@@ -331,6 +340,18 @@ export class CounterpartiesService {
     if (count > 0) {
       throw new ConflictException(
         `${counterparty.name} supplies ${count} ${count === 1 ? 'product' : 'products'}, so it can't be deleted. Move them to another supplier or set it to Inactive.`,
+      );
+    }
+    const projects = await this.projectCount(actor, id);
+    if (projects > 0) {
+      throw new ConflictException(
+        `${counterparty.name} is the client on ${projects} ${projects === 1 ? 'project' : 'projects'}, so it can't be deleted. Set it to Inactive instead.`,
+      );
+    }
+    const requests = await this.requestCount(actor, id);
+    if (requests > 0) {
+      throw new ConflictException(
+        `${counterparty.name} is the client on ${requests} ${requests === 1 ? 'request' : 'requests'}, so it can't be deleted. Set it to Inactive instead.`,
       );
     }
     if ((await this.receiptCount(actor, id)) > 0) {
@@ -482,6 +503,21 @@ export class CounterpartiesService {
       companyId: actor.companyId!,
       supplierId: counterpartyId,
     });
+  }
+
+  private projectCount(actor: AuthUser, counterpartyId: string): Promise<number> {
+    return this.projectsRepository.countBy({
+      companyId: actor.companyId!,
+      clientId: counterpartyId,
+    });
+  }
+
+  private async requestCount(actor: AuthUser, counterpartyId: string): Promise<number> {
+    const [{ count }] = await this.projectsRepository.query(
+      'SELECT count(*)::int AS count FROM project_requests WHERE company_id = $1 AND client_id = $2',
+      [actor.companyId, counterpartyId],
+    );
+    return count;
   }
 
   private receiptCount(actor: AuthUser, counterpartyId: string): Promise<number> {

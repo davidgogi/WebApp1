@@ -1,0 +1,183 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ 'Reasons' | t }}</h1>
+      <p class="page-description">
+        {{ 'Parameters' | t }} · {{ 'Project management' | t }} ·
+        {{ 'Rejection and loss reasons chosen when a request is closed' | t }}
+      </p>
+    </div>
+    <button type="button" class="button button--primary" [disabled]="adding()" (click)="startAdd()">
+      <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+      {{ 'Add' | t }}
+    </button>
+  </div>
+
+  <div class="rs-tabs" role="tablist">
+    @for (tab of tabs; track tab.kind) {
+      <button
+        type="button"
+        role="tab"
+        class="rs-tab"
+        [class.rs-tab--active]="kind() === tab.kind"
+        [attr.aria-selected]="kind() === tab.kind"
+        (click)="setKind(tab.kind)"
+      >
+        {{ tab.label | t }} <span class="rs-tab__count">{{ count(tab.kind) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="data-table data-table--compact rs-table">
+        <thead>
+          <tr>
+            <th class="rs-grip-cell"></th>
+            <th>{{ 'Reason name' | t }}</th>
+            <th class="rs-active">{{ 'Active' | t }}</th>
+            <th class="rs-count">{{ 'Used' | t }}</th>
+            <th class="rs-actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (reason of rows(); track reason.id) {
+            <tr
+              [class.rs-row--dragging]="dragging() === reason.id"
+              [class.rs-row--inactive]="reason.status === 'inactive'"
+              [class.rs-row--editing]="editingId() === reason.id"
+              [draggable]="editingId() !== reason.id"
+              (dragstart)="dragStart($event, reason)"
+              (dragover)="dragOver($event, reason)"
+              (drop)="$event.preventDefault()"
+              (dragend)="dragEnd()"
+            >
+              <td class="rs-grip-cell">
+                <lucide-icon [img]="GripIcon" [size]="14" class="rs-grip"></lucide-icon>
+              </td>
+              <td>
+                @if (editingId() === reason.id) {
+                  <input
+                    id="rsEditReason"
+                    class="text-input rs-input"
+                    maxlength="200"
+                    [attr.aria-label]="'Reason name' | t"
+                    [ngModel]="editName()"
+                    (ngModelChange)="editName.set($event)"
+                    (keydown.enter)="saveEdit(reason)"
+                    (keydown.escape)="editingId.set(null)"
+                  />
+                } @else {
+                  {{ reason.name }}
+                }
+              </td>
+              <td class="rs-active">
+                <button
+                  type="button"
+                  role="switch"
+                  class="rs-switch"
+                  [class.rs-switch--on]="reason.status === 'active'"
+                  [attr.aria-checked]="reason.status === 'active'"
+                  [attr.aria-label]="'Active' | t"
+                  [disabled]="busy()"
+                  (click)="toggleStatus(reason)"
+                ></button>
+              </td>
+              <td class="rs-count cell-figure">{{ editingId() === reason.id ? '—' : reason.requestCount }}</td>
+              <td class="rs-actions">
+                <span class="rs-tools">
+                  @if (editingId() === reason.id) {
+                    <button type="button" class="rs-confirm" [title]="'Save' | t" [attr.aria-label]="'Save' | t" [disabled]="busy()" (click)="saveEdit(reason)">
+                      <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+                    </button>
+                    <button type="button" class="rs-icon" [title]="'Cancel' | t" [attr.aria-label]="'Cancel' | t" (click)="editingId.set(null)">
+                      <lucide-icon [img]="XIcon" [size]="14"></lucide-icon>
+                    </button>
+                  } @else {
+                    <button type="button" class="rs-icon" [title]="'Edit' | t" [attr.aria-label]="'Edit' | t" (click)="startEdit(reason)">
+                      <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                    </button>
+                    @if (!reason.requestCount) {
+                      <button type="button" class="rs-icon" [title]="'Delete' | t" [attr.aria-label]="'Delete' | t" (click)="deleting.set(reason)">
+                        <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                      </button>
+                    }
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+          @if (adding()) {
+            <tr class="rs-row--editing">
+              <td class="rs-grip-cell">
+                <lucide-icon [img]="GripIcon" [size]="14" class="rs-grip"></lucide-icon>
+              </td>
+              <td>
+                <input
+                  id="rsNewReason"
+                  class="text-input rs-input"
+                  maxlength="200"
+                  [placeholder]="'New reason' | t"
+                  [ngModel]="newName()"
+                  (ngModelChange)="newName.set($event)"
+                  (keydown.enter)="saveNew()"
+                  (keydown.escape)="adding.set(false)"
+                />
+              </td>
+              <td class="rs-active">
+                <span class="rs-switch rs-switch--on rs-switch--static"></span>
+              </td>
+              <td class="rs-count">—</td>
+              <td class="rs-actions">
+                <span class="rs-tools">
+                  <button type="button" class="rs-confirm" [title]="'Save' | t" [attr.aria-label]="'Save' | t" [disabled]="busy()" (click)="saveNew()">
+                    <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+                  </button>
+                  <button type="button" class="rs-icon" [title]="'Cancel' | t" [attr.aria-label]="'Cancel' | t" (click)="adding.set(false)">
+                    <lucide-icon [img]="XIcon" [size]="14"></lucide-icon>
+                  </button>
+                </span>
+              </td>
+            </tr>
+          }
+          <tr class="rs-row--other">
+            <td class="rs-grip-cell">
+              <lucide-icon [img]="LockIcon" [size]="13" class="rs-lock"></lucide-icon>
+            </td>
+            <td>{{ 'Other' | t }}</td>
+            <td class="rs-active">
+              <span class="rs-switch rs-switch--on rs-switch--static rs-switch--locked" [title]="'Always active' | t"></span>
+            </td>
+            <td class="rs-count cell-figure">{{ otherUsage()[kind()] }}</td>
+            <td class="rs-actions"><span class="rs-system">{{ 'system' | t }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="rs-note">
+      {{ 'The "Active" switch changes the status at once. The pencil edits the name; the delete button shows only on reasons no request uses. Drag a row to change the order. "Other" is built in: it can\'t be changed and is always last.' | t }}
+    </p>
+  }
+</div>
+
+@if (deleting(); as reason) {
+  <app-modal [open]="true" [title]="'Delete the reason' | t" (closed)="deleting.set(null)">
+    <div class="rs-dialog">
+      <p>{{ 'The reason "{name}" will be deleted.' | t: { name: reason.name } }}</p>
+      <div class="rs-dialog__actions">
+        <button type="button" class="button button--secondary" [disabled]="busy()" (click)="deleting.set(null)">{{ 'Close' | t }}</button>
+        <button type="button" class="button button--danger-outline" [disabled]="busy()" (click)="remove()">{{ 'Delete' | t }}</button>
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (toast()) {
+  <div class="rs-toast" role="status" aria-live="polite">{{ toast() }}</div>
+}

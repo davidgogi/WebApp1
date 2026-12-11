@@ -1,0 +1,132 @@
+.request-form {
+  display: grid;
+  gap: 14px;
+  width: min(680px, 88vw);
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.request-form__new-type {
+  margin-top: 6px;
+}
+
+.request-form__description {
+  height: auto;
+  min-height: 72px;
+  resize: vertical;
+}
+
+.request-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.request-form__spacer {
+  flex: 1;
+}
+
+.request-form__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.request-form__note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--success-line);
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.request-form__footnote {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.person-picker {
+  position: relative;
+}
+
+.person-picker__button {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-picker__button:disabled {
+  cursor: default;
+}
+
+.person-picker__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.person-picker__search {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.person-picker__search .text-input {
+  width: 100%;
+}
+
+.person-picker__list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.person-picker__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-picker__item:hover,
+.person-picker__item--selected {
+  background: var(--accent-soft);
+}
+
+.person-picker__item--selected {
+  color: var(--accent-strong);
+}
+
+.person-picker__text {
+  display: grid;
+}
+
+.person-picker__position {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+.person-picker__empty {
+  margin: 6px 8px;
+  color: var(--ink-muted);
+}

@@ -200,3 +200,25 @@ export function ibanProblem(iban: string): string {
   }
   return remainder === 1 ? '' : 'The account number is not a valid IBAN, e.g. GE29NB0000000101904917';
 }
+
+export type CounterpartyProjectStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
+
+export const COUNTERPARTY_PROJECT_STATUS_LABELS: Record<CounterpartyProjectStatus, string> = {
+  planned: 'Planned',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
+export interface CounterpartyProject {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  manager: { id: string; name: string };
+  status: CounterpartyProjectStatus;
+  startDate: string;
+  endDate: string | null;
+  eventDate: string | null;
+  estimatedBudget?: number | null;
+}

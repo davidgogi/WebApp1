@@ -1,11 +1,12 @@
 import { AppModule } from '../../../core/auth/auth.model';
 
-export type EmployeeRole = 'admin' | 'manager' | 'cashier';
+export type EmployeeRole = 'admin' | 'manager' | 'cashier' | 'viewer';
 
 export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRole, string> = {
   admin: 'Module admin',
   manager: 'Manager',
   cashier: 'Cashier',
+  viewer: 'Viewer',
 };
 
 export type EmployeeStatus = 'active' | 'former';

@@ -4,9 +4,10 @@ export enum UserRole {
   MODULE_ADMIN = 'module_admin',
   MANAGER = 'manager',
   CASHIER = 'cashier',
+  VIEWER = 'viewer',
 }
 
-const COMPANY_ROLES = [UserRole.CASHIER, UserRole.MANAGER, UserRole.MODULE_ADMIN, UserRole.SYSTEM_ADMIN];
+const COMPANY_ROLES = [UserRole.VIEWER, UserRole.CASHIER, UserRole.MANAGER, UserRole.MODULE_ADMIN, UserRole.SYSTEM_ADMIN];
 
 export function rankOf(role: UserRole): number {
   return COMPANY_ROLES.indexOf(role) + 1;

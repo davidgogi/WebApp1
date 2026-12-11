@@ -1,0 +1,25 @@
+.cancel-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(440px, 86vw);
+}
+
+.cancel-dialog p {
+  margin: 0;
+}
+
+.cancel-dialog__reason {
+  height: auto;
+  min-height: 72px;
+  resize: vertical;
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.cancel-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

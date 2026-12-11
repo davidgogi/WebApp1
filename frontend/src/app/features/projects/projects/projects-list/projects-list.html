@@ -1,0 +1,428 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ 'Projects' | t }}</h1>
+      <p class="page-description">
+        {{ '{p0} planned · {p1} in progress · {p2} completed · {p3} cancelled' | t: {
+          p0: counts().planned, p1: counts().in_progress, p2: counts().completed, p3: counts().cancelled
+        } }}
+      </p>
+    </div>
+    <div class="button-row">
+      <button type="button" class="button button--secondary" disabled [title]="'Coming soon' | t">
+        {{ 'Export' | t }}
+      </button>
+      @if (canEdit()) {
+        <button type="button" class="button button--primary" (click)="openAdd()">
+          <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+          {{ 'Add' | t }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="pj-toolbar">
+    <label class="search-input pj-toolbar__search">
+      <lucide-icon [img]="SearchIcon" [size]="15" class="search-input__icon"></lucide-icon>
+      <input
+        class="text-input"
+        type="search"
+        [placeholder]="'Search projects…' | t"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </label>
+    <button
+      type="button"
+      class="button button--secondary"
+      [class.button--active]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+    >
+      {{ 'Filters' | t }}{{ chips().length ? ' · ' + chips().length : '' }}
+    </button>
+    @for (chip of chips(); track chip.key) {
+      <span class="pj-chip">
+        {{ chip.label | t }}: {{ chip.value | t }}
+        <button type="button" [attr.aria-label]="'Remove filter' | t" (click)="clearChip(chip.key)">
+          <lucide-icon [img]="XIcon" [size]="12"></lucide-icon>
+        </button>
+      </span>
+    }
+    @if (chips().length || search()) {
+      <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
+    }
+    <label class="pj-toolbar__group">
+      <span>{{ 'Group by' | t }}:</span>
+      <select class="text-select" [ngModel]="grouping()" (ngModelChange)="setGrouping($event)">
+        @for (option of groupings; track option.value) {
+          <option [value]="option.value">{{ option.label | t }}</option>
+        }
+      </select>
+    </label>
+    <app-columns-menu [columns]="columns" />
+  </div>
+
+  @if (filtersOpen()) {
+    <div class="filter-panel">
+      <div class="field">
+        <label for="pjType">{{ 'Type' | t }}</label>
+        <select id="pjType" class="text-select" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (type of typeChoices(); track type) {
+            <option [value]="type">{{ type | t }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="pjManager">{{ 'Manager' | t }}</label>
+        <select id="pjManager" class="text-select" [ngModel]="managerFilter()" (ngModelChange)="managerFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (manager of managerChoices(); track manager.id) {
+            <option [value]="manager.id">{{ manager.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="pjClient">{{ 'Client' | t }}</label>
+        <select id="pjClient" class="text-select" [ngModel]="clientFilter()" (ngModelChange)="clientFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (client of clientChoices(); track client.id) {
+            <option [value]="client.id">{{ client.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else if (filtering() && !filtered().length) {
+    <div class="pj-no-results">
+      <p>{{ 'No search results' | t }}</p>
+      <button type="button" class="button button--secondary" (click)="clearFilters()">{{ 'Clear' | t }}</button>
+    </div>
+  } @else {
+    @for (group of groups(); track group.key) {
+      <section
+        class="pj-group pj-group--{{ group.status ?? 'neutral' }}"
+        [class.pj-group--drop]="group.status && dropTarget() === group.status"
+        (dragover)="onDragOver($event, group.status)"
+        (dragleave)="onDragLeave($event, group.status)"
+        (drop)="onDrop($event, group.status)"
+      >
+        <header class="pj-group__head">
+          <button type="button" class="pj-group__toggle" (click)="toggleGroup(group.key)">
+            <lucide-icon [img]="isCollapsed(group.key) ? ChevronRightIcon : ChevronDownIcon" [size]="15"></lucide-icon>
+            <span class="pj-group__title">{{ group.translated ? (group.label | t) : group.label }}</span>
+            <span class="pj-group__count">{{ group.rows.length }}</span>
+          </button>
+          <span class="pj-group__info">
+            @switch (group.status) {
+              @case ('completed') {
+                @if (group.last) {
+                  {{ 'Last event: {p0}' | t: { p0: (group.last | date: 'dd.MM.yyyy') } }}
+                }
+              }
+              @case ('cancelled') {
+                {{ 'Cancelled: {p0} in {p1}' | t: { p0: cancelledThisYear(), p1: year } }}
+              }
+              @default {
+                @if (group.first) {
+                  {{ 'Events: {p0} – {p1}' | t: { p0: (group.first | date: 'dd.MM.yyyy'), p1: (group.last | date: 'dd.MM.yyyy') } }}
+                }
+              }
+            }
+          </span>
+        </header>
+
+        @if (!isCollapsed(group.key) && (group.rows.length || (group.status === 'planned' && !filtering()))) {
+          <div class="table-scroll">
+            <table class="data-table data-table--compact pj-table">
+              <thead>
+                <tr>
+                  @for (column of columns.visible(); track column.key) {
+                    <th
+                      [class]="'pj-col-' + column.key"
+                      class="col-draggable"
+                      draggable="true"
+                      [class.col-drop-before]="headers.markBefore(column.key)"
+                      [class.col-drop-after]="headers.markAfter(column.key)"
+                      [class.col-dragging]="headers.dragging() === column.key"
+                      (dragstart)="headers.start($event, column.key)"
+                      (dragover)="headers.over($event, column.key)"
+                      (drop)="headers.drop($event, column.key)"
+                      (dragend)="headers.end()"
+                    >{{ column.label | t }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (project of group.shown; track project.id) {
+                  <tr
+                    class="pj-row"
+                    [attr.draggable]="grouping() === 'status' && canEdit()"
+                    [class.pj-row--draggable]="grouping() === 'status' && canEdit()"
+                    [class.pj-row--dragging]="dragging()?.id === project.id"
+                    (dragstart)="onDragStart($event, project)"
+                    (dragend)="onDragEnd()"
+                  >
+                    @for (column of columns.visible(); track column.key) {
+                      @switch (column.key) {
+                        @case ('code') {
+                          <td class="pj-code">{{ project.code }}</td>
+                        }
+                        @case ('project') {
+                          <td>
+                            <a class="link-button link-button--cell" [routerLink]="['/projects/projects', project.id]">
+                              {{ project.name }}
+                            </a>
+                          </td>
+                        }
+                        @case ('client') {
+                          <td>
+                            @if (project.client) {
+                              <span class="pj-client">
+                                <lucide-icon
+                                  [img]="project.client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
+                                  [size]="13"
+                                ></lucide-icon>
+                                {{ project.client.name }}
+                              </span>
+                            } @else {
+                              <span class="pj-client pj-client--internal">
+                                <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
+                                <span class="pj-internal">{{ 'Internal' | t }}</span>
+                                @if (project.initiator) {
+                                  <span class="pj-initiator">· {{ project.initiator.name }}</span>
+                                }
+                              </span>
+                            }
+                          </td>
+                        }
+                        @case ('type') {
+                          <td>{{ project.type | t }}</td>
+                        }
+                        @case ('manager') {
+                          <td>
+                            <span class="pj-manager">
+                              <span class="pj-avatar">{{ initials(project.manager.name) }}</span>
+                              {{ project.manager.name }}
+                            </span>
+                          </td>
+                        }
+                        @case ('status') {
+                          <td class="pj-status-cell">
+                            @if (canEdit()) {
+                            <button
+                              type="button"
+                              class="pj-badge pj-badge--{{ project.status }}"
+                              [title]="'Change status' | t"
+                              (click)="toggleMenu($event, project)"
+                            >
+                              <span class="pj-dot"></span>{{ statusLabels[project.status] | t }}
+                            </button>
+                            @if (menuFor() === project.id) {
+                              <div
+                                class="pj-menu"
+                                [style.top.px]="menuAt().top"
+                                [style.left.px]="menuAt().left"
+                                (click)="$event.stopPropagation()"
+                              >
+                                <p class="pj-menu__title">{{ 'Change status' | t }}</p>
+                                @for (status of statuses; track status) {
+                                  <button type="button" class="pj-menu__item" (click)="changeStatus(project, status)">
+                                    <span class="pj-badge pj-badge--{{ status }}">
+                                      <span class="pj-dot"></span>{{ statusLabels[status] | t }}
+                                    </span>
+                                    @if (status === project.status) {
+                                      <lucide-icon [img]="CheckIcon" [size]="14" class="pj-menu__check"></lucide-icon>
+                                    } @else if (status === 'cancelled') {
+                                      <span class="pj-menu__note">{{ 'with confirmation' | t }}</span>
+                                    }
+                                  </button>
+                                }
+                              </div>
+                            }
+                            } @else {
+                              <span class="pj-badge pj-badge--{{ project.status }}">
+                                <span class="pj-dot"></span>{{ statusLabels[project.status] | t }}
+                              </span>
+                            }
+                          </td>
+                        }
+                        @case ('eventDate') {
+                          <td class="cell-nowrap">
+                            @if (project.eventDate) {
+                              {{ project.eventDate | date: 'dd.MM.yyyy' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('assistants') {
+                          <td>
+                            @if (project.assistants.length) {
+                              {{ assistantNames(project) }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('startDate') {
+                          <td class="cell-nowrap">{{ project.startDate | date: 'dd.MM.yyyy' }}</td>
+                        }
+                        @case ('endDate') {
+                          <td class="cell-nowrap">
+                            @if (project.endDate) {
+                              {{ project.endDate | date: 'dd.MM.yyyy' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('location') {
+                          <td>
+                            @if (project.location) {
+                              {{ project.location }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('guests') {
+                          <td class="cell-figure">
+                            @if (project.guests !== null) {
+                              {{ project.guests }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('priority') {
+                          <td>{{ priorityLabels[project.priority] | t }}</td>
+                        }
+                        @case ('request') {
+                          <td class="cell-nowrap">
+                            @if (project.request) {
+                              <a class="link-button" routerLink="/projects/requests" [queryParams]="{ open: project.request.id }">{{ project.request.code }}</a>
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('createdAt') {
+                          <td class="cell-nowrap">{{ project.createdAt | date: 'dd.MM.yyyy' }}</td>
+                        }
+                        @case ('estimatedBudget') {
+                          <td class="cell-figure cell-nowrap">
+                            @if (project.estimatedBudget !== null && project.estimatedBudget !== undefined) {
+                              ₾{{ project.estimatedBudget | number: '1.2-2' }}
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                        }
+                        @case ('budget') {
+                          <td><span class="muted">—</span></td>
+                        }
+                      }
+                    }
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td [attr.colspan]="columnCount()" class="pj-empty">{{ 'No projects yet' | t }}</td>
+                  </tr>
+                }
+                @if (group.hidden > 0) {
+                  <tr>
+                    <td [attr.colspan]="columnCount()">
+                      <button
+                        type="button"
+                        class="pj-more"
+                        [title]="'Show {p0} more' | t: { p0: group.hidden }"
+                        (click)="showAll(group.key)"
+                      >
+                        <lucide-icon [img]="ChevronDownIcon" [size]="13"></lucide-icon>
+                        {{ group.hidden }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+                @if (group.preset && canEdit()) {
+                  <tr>
+                    <td [attr.colspan]="columnCount()">
+                      <button type="button" class="link-button pj-add" (click)="openAdd(group.preset)">
+                        <lucide-icon [img]="PlusIcon" [size]="13"></lucide-icon>
+                        {{ 'Add' | t }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              @if (showBudget() && group.rows.length) {
+                <tfoot>
+                  <tr class="pj-total">
+                    @for (column of columns.visible(); track column.key; let first = $first) {
+                      @if (column.key === 'estimatedBudget') {
+                        <td class="cell-figure cell-nowrap">₾{{ group.budget | number: '1.2-2' }}</td>
+                      } @else {
+                        <td>{{ first ? ('Total' | t) : '' }}</td>
+                      }
+                    }
+                  </tr>
+                </tfoot>
+              }
+            </table>
+          </div>
+          @if (group.rows.length) {
+            <footer class="pj-group__foot">
+              <span>{{ '{p0} projects' | t: { p0: group.rows.length } }}</span>
+              @if (group.first) {
+                <span>{{ group.first | date: 'dd.MM' }} – {{ group.last | date: 'dd.MM' }}</span>
+              }
+            </footer>
+          }
+        }
+      </section>
+    }
+  }
+</div>
+
+<div class="pj-toasts" aria-live="polite">
+  @for (toast of toasts(); track toast.id) {
+    <div class="pj-toast pj-toast--{{ toast.kind }}" role="status">
+      <span>{{ toast.text | t }}</span>
+      <button type="button" [attr.aria-label]="'Close' | t" (click)="dismiss(toast.id)">
+        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+      </button>
+    </div>
+  }
+</div>
+
+@if (form(); as state) {
+  <app-modal
+    [open]="true"
+    [title]="(state.project ? 'Edit project {name}' : 'New project') | t: { name: state.project?.code ?? '' }"
+    (closed)="form.set(null)"
+  >
+    <app-project-form
+      [project]="state.project"
+      [startStatus]="state.startStatus"
+      [startManagerId]="state.startManagerId"
+      [startType]="state.startType"
+      [startClientId]="state.startClientId"
+      [isAdmin]="isAdmin()"
+      (saved)="onSaved($event)"
+      (removed)="onRemoved($event)"
+      (cancelled)="form.set(null)"
+    />
+  </app-modal>
+}
+
+@if (cancelling(); as project) {
+  <app-cancel-dialog [projects]="[project]" (confirmed)="confirmCancel($event)" (closed)="cancelling.set(null)" />
+}

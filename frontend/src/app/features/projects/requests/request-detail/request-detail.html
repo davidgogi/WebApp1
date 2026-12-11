@@ -1,0 +1,365 @@
+@let r = request();
+<div class="rd" [class.rd--panel]="layout() === 'panel'" [class.rd--page]="layout() === 'page'">
+  @if (layout() === 'panel') {
+    <div class="rd-bar">
+      <span class="rd-bar__where">
+        <strong>{{ r.code }}</strong>
+        @if (total()) {
+          · {{ 'Request {p0} / {p1}' | t: { p0: position(), p1: total() } }}
+        }
+      </span>
+      <div class="rd-bar__tools">
+        <button type="button" class="rd-tool" [title]="'Previous' | t" [attr.aria-label]="'Previous' | t" [disabled]="position() <= 1" (click)="previous.emit()">
+          <lucide-icon [img]="UpIcon" [size]="15"></lucide-icon>
+        </button>
+        <button type="button" class="rd-tool" [title]="'Next' | t" [attr.aria-label]="'Next' | t" [disabled]="position() >= total()" (click)="next.emit()">
+          <lucide-icon [img]="DownIcon" [size]="15"></lucide-icon>
+        </button>
+        <button type="button" class="rd-tool" [title]="'Open full page' | t" [attr.aria-label]="'Open full page' | t" (click)="expand()">
+          <lucide-icon [img]="ExpandIcon" [size]="14"></lucide-icon>
+        </button>
+        <button type="button" class="rd-tool" [title]="'Change history' | t" [attr.aria-label]="'Change history' | t" (click)="openHistory()">
+          <lucide-icon [img]="HistoryIcon" [size]="15"></lucide-icon>
+        </button>
+        <button type="button" class="rd-tool" [title]="'Close' | t" [attr.aria-label]="'Close' | t" (click)="closed.emit()">
+          <lucide-icon [img]="XIcon" [size]="15"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  } @else {
+    <nav class="pv-crumbs">
+      <a routerLink="/projects/requests">{{ 'Requests' | t }}</a>
+      <span>›</span>
+      <span>{{ r.name }}</span>
+    </nav>
+  }
+
+  <div class="rd-body">
+    <div class="rd-head">
+      <div class="rd-head__text">
+        <div class="pv-title-row">
+          <h1 class="rd-title">{{ r.name }}</h1>
+          <span class="pj-badge rq-badge--{{ r.status }}"><span class="pj-dot"></span>{{ statusLabels[r.status] | t }}</span>
+        </div>
+        <p class="page-description">
+          @if (layout() === 'page') {
+            {{ r.code }} ·
+          }
+          @if (r.type) {
+            {{ r.type | t }} ·
+          }
+          {{ 'Registered {p0}, {p1}' | t: { p0: (r.createdAt | date: 'dd.MM.yyyy'), p1: r.registrarName } }}
+        </p>
+      </div>
+      <div class="button-row rd-actions">
+        @if (layout() === 'page') {
+          <button type="button" class="button button--secondary pv-icon-button" [title]="'Change history' | t" [attr.aria-label]="'Change history' | t" (click)="openHistory()">
+            <lucide-icon [img]="HistoryIcon" [size]="16"></lucide-icon>
+          </button>
+        }
+        @if (may().approve) {
+          <button type="button" class="button button--primary" [disabled]="busy()" (click)="approving.set(true)">
+            <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+            {{ 'Approve' | t }}
+          </button>
+        }
+        @if (may().clarify) {
+          <button type="button" class="button button--secondary" [disabled]="busy()" (click)="clarifying.set(true)">
+            {{ 'Return for clarification' | t }}
+          </button>
+        }
+        @if (may().submit) {
+          <button type="button" class="button button--primary" [disabled]="busy()" (click)="submit()">
+            {{ (r.status === 'clarifying' ? 'Resend' : 'Send for review') | t }}
+          </button>
+        }
+        @if (editable() && !may().approve) {
+          <button type="button" class="button button--secondary" [disabled]="busy()" (click)="editing.set(true)">
+            <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+            {{ 'Edit' | t }}
+          </button>
+        }
+        @if (hasMore()) {
+          <span class="rd-more">
+            <button type="button" class="button button--secondary pv-icon-button" [title]="'More actions' | t" [attr.aria-label]="'More actions' | t" [disabled]="busy()" (click)="toggleMore($event)">
+              <lucide-icon [img]="MoreIcon" [size]="16"></lucide-icon>
+            </button>
+            @if (moreOpen()) {
+              <div class="pj-menu rd-more__menu" (click)="$event.stopPropagation()">
+                @if (may().reject) {
+                  <button type="button" class="pj-menu__item rd-more__item" (click)="decide('rejected')">
+                    <span>{{ 'Reject' | t }}</span>
+                    <small>{{ 'opens a dialog, choose the reason from the list' | t }}</small>
+                  </button>
+                }
+                @if (may().lose) {
+                  <button type="button" class="pj-menu__item rd-more__item" (click)="decide('lost')">
+                    <span>{{ 'Mark as lost' | t }}</span>
+                    <small>{{ 'opens a dialog, choose the reason from the list' | t }}</small>
+                  </button>
+                }
+                @if (may().remove) {
+                  <button type="button" class="pj-menu__item rd-danger" (click)="decide('delete')">{{ 'Delete' | t }}</button>
+                }
+              </div>
+            }
+          </span>
+        }
+      </div>
+    </div>
+
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    }
+
+    <ol class="rd-steps">
+      @for (step of steps(); track $index) {
+        <li class="rd-step rd-step--{{ step.state }} rd-step--{{ step.tone }}">
+          @if (step.state === 'done') {
+            <lucide-icon [img]="CheckIcon" [size]="13"></lucide-icon>
+          } @else if (step.state === 'current' && step.tone === 'danger') {
+            <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+          }
+          <span>{{ step.label | t }}</span>
+        </li>
+      }
+    </ol>
+
+    @switch (r.status) {
+      @case ('clarifying') {
+        <div class="rd-note rd-note--warning">
+          <strong>{{ 'To clarify' | t }}</strong>
+          @if (r.clarifyNote) {
+            <p>{{ r.clarifyNote }}</p>
+          }
+          @if (r.clarifiedAt) {
+            <small>{{ r.clarifiedByName }} · {{ r.clarifiedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+          }
+        </div>
+      }
+      @case ('approved') {
+        <div class="rd-note rd-note--success">
+          <strong>{{ 'Approved' | t }}</strong>
+          @if (r.project) {
+            <p>
+              {{ 'Project' | t }}
+              <a [routerLink]="['/projects/projects', r.project.id]">{{ r.project.code }} "{{ r.project.name }}"</a>
+              {{ 'was created' | t }}
+            </p>
+          }
+          @if (r.decidedAt) {
+            <small>{{ r.decidedByName ?? '' }}{{ r.decidedByName ? ' · ' : '' }}{{ r.decidedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+          }
+        </div>
+      }
+      @case ('rejected') {
+        <div class="rd-note rd-note--danger">
+          <strong>{{ 'Rejected' | t }}</strong>
+          @if (r.decisionReason) {
+            <p class="rd-reason">{{ r.decisionReason | t }}</p>
+          }
+          @if (r.decisionComment) {
+            <p>{{ r.decisionComment }}</p>
+          }
+          @if (r.decidedAt) {
+            <small>{{ r.decidedByName ?? '' }}{{ r.decidedByName ? ' · ' : '' }}{{ r.decidedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+          }
+        </div>
+      }
+      @case ('lost') {
+        <div class="rd-note rd-note--danger">
+          <strong>{{ 'Lost' | t }}</strong>
+          @if (r.decisionReason) {
+            <p class="rd-reason">{{ r.decisionReason | t }}</p>
+          }
+          @if (r.decisionComment) {
+            <p>{{ r.decisionComment }}</p>
+          }
+          @if (r.decidedAt) {
+            <small>{{ r.decidedByName ?? '' }}{{ r.decidedByName ? ' · ' : '' }}{{ r.decidedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+          }
+        </div>
+      }
+    }
+
+    <section class="pv-card rd-summary">
+      <div class="rd-cell">
+        <span class="pv-label">{{ (r.isInternal ? 'Initiator' : 'Client') | t }}</span>
+        @if (r.client) {
+          <span class="rd-value pj-client">
+            <lucide-icon [img]="r.client.organizationType === 'individual' ? PersonIcon : CompanyIcon" [size]="13"></lucide-icon>
+            @if (isAdmin()) {
+              <a [routerLink]="['/parameters/counterparties', r.client.id]">{{ r.client.name }}</a>
+            } @else {
+              {{ r.client.name }}
+            }
+          </span>
+        } @else if (r.isInternal) {
+          <span class="rd-value pj-client">
+            <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
+            {{ r.initiator?.name ?? ('Internal' | t) }}
+          </span>
+        } @else {
+          <span class="rd-value muted">—</span>
+        }
+      </div>
+      <div class="rd-cell">
+        <span class="pv-label">{{ 'Event date' | t }}</span>
+        <span class="rd-value">{{ r.eventDate ? (r.eventDate | date: 'dd.MM.yyyy') : '—' }}</span>
+      </div>
+      <div class="rd-cell">
+        <span class="pv-label">{{ 'Deadline' | t }}</span>
+        <span class="rd-value">{{ r.deadline ? (r.deadline | date: 'dd.MM.yyyy') : '—' }}</span>
+        @if (isOpen() && daysLeft() !== null) {
+          <small [class.rq-overdue]="daysLeft()! < 0" class="rd-left">
+            @if (daysLeft()! > 0) {
+              {{ '{p0} days left' | t: { p0: daysLeft() } }}
+            } @else if (daysLeft() === 0) {
+              {{ 'Today' | t }}
+            } @else {
+              {{ '{p0} days overdue' | t: { p0: -daysLeft()! } }}
+            }
+          </small>
+        }
+      </div>
+      <div class="rd-cell">
+        <span class="pv-label">{{ 'Guests' | t }}</span>
+        <span class="rd-value">{{ r.guests ?? '—' }}</span>
+      </div>
+      @if (seesBudget()) {
+        <div class="rd-cell">
+          <span class="pv-label">{{ 'Estimated budget' | t }}</span>
+          <span class="rd-value">
+            @if (r.estimatedBudget !== null && r.estimatedBudget !== undefined) {
+              ₾{{ r.estimatedBudget | number: '1.2-2' }}
+            } @else {
+              —
+            }
+          </span>
+        </div>
+      }
+      <div class="rd-cell">
+        <span class="pv-label">{{ 'Responsible' | t }}</span>
+        <span class="rd-value">{{ r.responsible.name }}</span>
+      </div>
+    </section>
+
+    <div class="rd-columns">
+      <section class="pv-card">
+        <h2 class="pv-card__title">{{ 'Description' | t }}</h2>
+        @if (r.description) {
+          <p class="pv-description">{{ r.description }}</p>
+        } @else {
+          <p class="muted">{{ 'No description yet.' | t }}</p>
+        }
+      </section>
+
+      <section class="pv-card">
+        <div class="pv-card__head">
+          <h2 class="pv-card__title">{{ 'Details' | t }}</h2>
+          @if (editable()) {
+            <button type="button" class="pv-mini" [title]="'Edit' | t" [attr.aria-label]="'Edit' | t" (click)="editing.set(true)">
+              <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+            </button>
+          }
+        </div>
+        <h3 class="rd-section">{{ 'Request' | t }}</h3>
+        <dl class="pv-details">
+          <dt>{{ 'Project type' | t }}</dt>
+          <dd>{{ r.type ? (r.type | t) : '—' }}</dd>
+          @if (r.isInternal) {
+            <dt>{{ 'Initiator' | t }}</dt>
+            <dd>{{ r.initiator?.name ?? '—' }}</dd>
+          } @else {
+            <dt>{{ 'Client' | t }}</dt>
+            <dd>{{ r.client?.name ?? '—' }}</dd>
+          }
+          <dt>{{ 'Deadline' | t }}</dt>
+          <dd>{{ r.deadline ? (r.deadline | date: 'dd.MM.yyyy') : '—' }}</dd>
+          <dt>{{ 'Responsible person' | t }}</dt>
+          <dd>{{ r.responsible.name }}</dd>
+        </dl>
+        <h3 class="rd-section">{{ 'Event' | t }}</h3>
+        <dl class="pv-details">
+          <dt>{{ 'Event date' | t }}</dt>
+          <dd>{{ r.eventDate ? (r.eventDate | date: 'dd.MM.yyyy') : '—' }}</dd>
+          <dt>{{ 'Location' | t }}</dt>
+          <dd>{{ r.location ?? '—' }}</dd>
+          <dt>{{ 'Number of guests' | t }}</dt>
+          <dd>{{ r.guests ?? '—' }}</dd>
+          @if (seesBudget()) {
+            <dt>{{ 'Estimated budget' | t }}</dt>
+            <dd>
+              @if (r.estimatedBudget !== null && r.estimatedBudget !== undefined) {
+                ₾{{ r.estimatedBudget | number: '1.2-2' }}
+              } @else {
+                —
+              }
+            </dd>
+          }
+        </dl>
+        <h3 class="rd-section">{{ 'Registration' | t }}</h3>
+        <dl class="pv-details">
+          <dt>{{ 'Registrar' | t }}</dt>
+          <dd>{{ r.registrarName }}</dd>
+          <dt>{{ 'Registration date' | t }}</dt>
+          <dd>{{ r.createdAt | date: 'dd.MM.yyyy' }}</dd>
+          <dt>{{ 'Sent for review' | t }}</dt>
+          <dd>{{ r.submittedAt ? (r.submittedAt | date: 'dd.MM.yyyy') : '—' }}</dd>
+          <dt>{{ 'Project' | t }}</dt>
+          <dd>
+            @if (r.project) {
+              <a [routerLink]="['/projects/projects', r.project.id]">{{ r.project.code }}</a>
+            } @else {
+              —
+            }
+          </dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+
+@if (historyOpen()) {
+  <app-history-drawer
+    [subtitle]="r.code"
+    [entries]="history()"
+    [error]="historyError()"
+    [labels]="fieldLabels"
+    [translated]="translatedFields"
+    [dates]="dateFields"
+    createAction="request.create"
+    (closed)="historyOpen.set(false)"
+  />
+}
+
+@if (editing()) {
+  <app-modal [open]="true" [title]="'Edit request {name}' | t: { name: r.code }" (closed)="editing.set(false)">
+    <app-request-form
+      [request]="r"
+      [startStatus]="r.status"
+      [isAdmin]="isAdmin()"
+      (saved)="onSaved($event)"
+      (removed)="onRemoved($event)"
+      (cancelled)="editing.set(false)"
+    />
+  </app-modal>
+}
+
+@if (clarifying()) {
+  <app-clarify-dialog [code]="r.code" [name]="r.name" [busy]="busy()" (confirmed)="clarify($event)" (closed)="clarifying.set(false)" />
+}
+
+@if (deciding(); as kind) {
+  <app-decision-dialog [kind]="kind" [code]="r.code" [name]="r.name" [busy]="busy()" (confirmed)="onDecision($event)" (closed)="deciding.set(null)" />
+}
+
+@if (deleting()) {
+  <app-delete-dialog [code]="r.code" [name]="r.name" [busy]="busy()" (confirmed)="remove()" (closed)="deleting.set(false)" />
+}
+
+@if (approving()) {
+  <app-modal [open]="true" [title]="'New project' | t" (closed)="approving.set(false)">
+    <app-project-form [fromRequest]="seed()" [isAdmin]="isAdmin()" (saved)="onProjectCreated($event)" (cancelled)="approving.set(false)" />
+  </app-modal>
+}

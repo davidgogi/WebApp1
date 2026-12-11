@@ -1,0 +1,21 @@
+admin.democompany den2d8dw2n Demo Company sys admin
+wms-admin.democompany.6079 5gcvt89mcd wms admin
+wms-manager.democompany.4911 eja4m8mrp9 wms manager
+store-admin.democompany.1455 qf787qvzmk store admin
+store-manager.democompany.4159 brwxmzs7zz store manager
+store-admin.democompany.9698 yqcen7425p store admin
+store-manager.democompany.1911 z445d4kgea store manager
+store-manager.democompany.7724 e8ceybr88p store manager
+cashier.democompany.2492 qtzz9qg643 store cashier
+cashier.democompany.1106 s8ktsbhn3t store cashier
+projects-admin.democompany.5283 bcxufunr6p projects admin
+projects-manager.democompany.1935 shpsh8drcu projects manager
+projects-manager.democompany.8307 ghg22fr3gt projects manager
+projects-manager.democompany.6313 3cqk7gbvxd projects manager
+
+admin.xxx 42bzuc3dck XXX sys admin
+wms-admin.xxx.4050 e2yfjxupsj wms admin
+
+admin.apple mknumupr7m sys admin
+wms-admin.apple.2747 v5hm3wsy65 wms admin	
+

@@ -3,13 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthUser } from '../auth/auth-user.js';
 import { UserRole } from '../auth/user-role.enum.js';
-import { AuditLog } from './audit-log.entity.js';
+import { AuditChange, AuditLog } from './audit-log.entity.js';
 
 export type AuditSource = 'form' | 'import' | 'rs';
 
 export interface AuditDetails {
   entityId?: string;
   source?: AuditSource;
+  changes?: AuditChange[];
 }
 
 export interface AuditEntry extends AuditDetails {
@@ -77,7 +78,7 @@ export class AuditService {
 
   private entry(
     actor: AuthUser,
-    { action, summary, entityId, source }: AuditEntry,
+    { action, summary, entityId, source, changes }: AuditEntry,
     companyId?: string | null,
   ): AuditLog {
     return this.auditRepository.create({
@@ -88,6 +89,7 @@ export class AuditService {
       summary,
       entityId: entityId ?? null,
       source: source ?? null,
+      changes: changes?.length ? changes : null,
     });
   }
 }

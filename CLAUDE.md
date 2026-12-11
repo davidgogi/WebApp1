@@ -28,7 +28,7 @@ submodules are planned, so keep to the structure below.
   first name, last name, personal ID [11 digits, unique per company], email, phone, date of
   birth, hire date, optional end date, **position** [free text: developer, worker, ...; its own table
   column, independent of the role], and an optional **role** [`admin` = module admin / `manager` /
-  `cashier`] with a module [`wms`/`store`/`restaurant`, required with a role; cashiers are Store
+  `cashier`] with a module [`wms`/`store`/`restaurant`/`projects`, required with a role; cashiers are Store
   only]. Roles are only about permissions and views: **a person with no role has no access to the
   app** (no login, no module unless a module admin/manager added them). Anyone with a role gets a
   login automatically when added (credentials shown once); "Create login"/"Reset password" on a row
@@ -574,6 +574,241 @@ submodules are planned, so keep to the structure below.
   (`/restaurant/table-service`, `/restaurant/menu-management`, `/restaurant/kitchen-screen`,
   `/restaurant/waiter-view`). Empty shells for now: frontend only, "Coming soon". Only admins can reach
   it (no other roles exist for it yet).
+- **Projects** (2026-12-09/10; a module the superuser sells like WMS / Store, `AppModuleName.PROJECTS`,
+  migration `ProjectsModule` added `projects` to the `app_module` enum). Sidebar (from the user's mockups
+  P1–P1d): **Home**, **Requests**, **Projects**, **Reports** (ანგარიშები; the user chose "Reports");
+  Projects and Requests have content, Home and Reports are "Coming soon" pages. The "Projects + WMS" variant is
+  not a module yet. Roles for now: **module admin**, **manager** and a temporary **viewer** (cashiers stay
+  Store-only); the system admin or the Projects admin adds them in HR (Projects managers have no HR page).
+  - **Viewer** (2026-12-10, mockup P1f "view mode"; the user called it temporary, real permissions come
+    later): role `viewer` (`UserRole.VIEWER` / `EmployeeRole.VIEWER`, migration `ProjectCard` added it to
+    `user_role` and `employees_role_enum`), Projects module only ("Viewers belong to the Projects
+    module"), the **lowest rank** (below cashier, so `atLeast(CASHIER)` never lets it in), login
+    `projects-viewer.<company>.NNNN`. Sees **all** the company's projects (the user's choice), their
+    pages and history, read-only: no Add, no status menu, no dragging, no Edit / team buttons; the
+    API refuses every write and `options` with 403 (controller `@Roles(atLeast(VIEWER))` on the class,
+    `atLeast(MANAGER)` on each write).
+  - *Projects* (`projects/projects/`, API `/projects/projects`, frontend `features/projects/projects/`,
+    table `projects`, migrations `Projects` and `ProjectForm`; the form follows mockups P2–P2d, 2026-12-10):
+    - **Code**: a plain unique text per company (`code` column, at most 40, compared ignoring capitals;
+      no format rules yet). The form proposes the next `PRJ-<year>-NNN` (`nextCode`: highest
+      `PRJ-<year>-…` + 1, advisory lock `project:<companyId>`). The form sends `code` only when the user
+      changed it; otherwise the server assigns the next free one on save. It can be edited later too.
+    - **Fields**: name; **project type** (a dropdown of popular types, `POPULAR_PROJECT_TYPES`:
+      Corporate, Conference, Wedding, …, translated in the UI, plus the company's own types; "+ New
+      type" types a new one).
+    - **Client or internal**: **client** (a counterparty marked client, active when picked; composite
+      FK, `ON DELETE RESTRICT`), or **Internal project** (`is_internal`) with an **initiator** (any active
+      HR employee, shown as "name · position"; DB check `project_client_or_initiator`).
+    - **People**: **project manager** (an active Projects manager or the system admin's employee row)
+      and **assistant managers** (`project_assistants`, the same pool, composite FKs).
+    - **Status** and dates: **status** `planned` / `in_progress` / `completed` / `cancelled`;
+      **priority** low / medium (default) / high; **start date** (required); optional **end date**
+      (≥ start, DB check `project_end_after_start`); optional **event date** (no rule ties it to the
+      other dates).
+    - **Details**: optional number of guests, location and description.
+    - Required: name, type, client or initiator, manager, status, start date.
+    - **Amount was removed** (the user's choice, 2026-12-10); instead there is an optional **estimated
+      budget** (mockup P1g, 2026-12-11; `estimated_budget` numeric(14,2), migration
+      `ProjectEstimatedBudget`, ₾, ≥ 0, 2 decimals, set in the form). Mockup: "visible only with the right
+      to see budget amounts"; there are no per-field permissions, so for now **manager and up** see it
+      (a manager only has his own projects anyway) and **viewers never get it**: the API leaves
+      `estimatedBudget` out of the list / project and drops budget lines from their history.
+      On the list it is a column hidden by default, switched on with **Columns** (see below), last,
+      **left-aligned** like every number (the user's choice over the
+      mockup's right alignment), "—" when empty, and a **Total** row per group. Also in the project
+      page's Details and the counterparty Projects tab.
+    - The 28 Demo projects kept their codes and got start date = event date − 21 days.
+  - **Access**: `@Access(projects)`, manager and up.
+    - **Admins** (module admin, system admin) see and change all projects, pick any eligible manager and
+      delete (with a confirmation).
+    - A **manager** sees and changes the projects where he is the manager or an assistant manager. A
+      project he adds is his. He can't change the manager (403; the form shows the field locked with a
+      lock icon) and can't delete. Someone else's project is a 404.
+    - Managers have no Counterparties page; they add a client only through the form's **"+ New
+      counterparty"**: the shared counterparty form with `clientOnly` + `createWith`, posting to `POST
+      /projects/projects/clients`, which always creates an active client only.
+    - `GET /projects/projects/options` gives clients, eligible managers, active employees, types,
+      `nextCode` and `self` (the caller's employee id, the default manager for a manager).
+  - **Page** (P1): groups by status in a fixed order (Planned, In progress, Completed, Cancelled;
+    Completed and Cancelled start collapsed), each a card with a coloured left edge, count, header info
+    (Events: first – last / Last event / Cancelled: N in YEAR, from the event dates), the table (Code,
+    Project, Client with a company / person icon or "Internal" with a house icon + the initiator's name,
+    Type, Manager with initials, Status, Event date or "—"; rows sort by event date, else start date), "Show N more" after
+    20 rows, "+ Add" (opens the form with that status) and a footer (N projects, date range). Search
+    (code, name, client, initiator, type, manager, assistants), Filters (Type, Manager, Client) with removable chips, Clear,
+    **Group by** (P1e/P1f, 2026-12-10): Status (fixed order, coloured edges, all four groups even when
+    empty), Manager and Type (alphabetical, only groups with projects, neutral grey edge), Month (the
+    event date's month, else the start date's; in date order) and No grouping. The choice and the
+    collapsed groups are remembered per browser (`projects:groupBy`, `projects:collapsed:<grouping>`).
+    A group shows 20 rows, the rest open with the "⌄ N" chip. "+ Add" in a group pre-fills its status,
+    manager (admins, or a manager's own group; hidden in other managers' groups) or type; Month groups
+    have no "+ Add". An empty group shows only its header, except Planned with no projects at all ("No
+    projects yet" + "+ Add"). When search / filters find nothing: "No search results" + Clear.
+    Dragging works only with Group by: Status (the user's choice). **Status change**: click the badge → menu (P1b), or **drag a
+    row onto another group** (P1d, HTML5 drag and drop); both PATCH `{ status }` and move the row at
+    once (undone if the server refuses, with a toast bottom right: red "The change couldn't be saved. Try
+    again", orange "The project was changed by another user…" for a 409 `PROJECT_CHANGED` or a 404).
+    **Concurrent edits**: `projects.version` (migration `ProjectVersion`) goes up by one on every
+    change; the list's status change and the Edit form send the version they loaded, and `update`
+    locks the row (`FOR UPDATE`) and refuses a different one with 409 `PROJECT_CHANGED`. Without
+    `version` the PATCH isn't checked. Moving to **Cancelled** (menu, drag, project page or the form's
+    status) opens the **cancel dialog** (P4, `cancel-dialog/`, also worded for several projects for the
+    future bulk change): a required **cancellation reason** ("Enter the cancellation reason"); Close
+    changes nothing. Stored as `projects.cancel_reason` (migration `ProjectCancelReason`), required by the
+    API whenever a project *enters* Cancelled (or the reason is sent), cleared when it leaves Cancelled
+    (older cancelled projects have none and stay editable), shown in the page's Details and in History.
+    Other moves don't ask. Clicking the name opens the **project page** (below; the user's choice once it existed), which
+    has the Edit pop-up (`project-form/`, also used for Add; Delete in it for admins). **Pinned** (the user's choice): the checkboxes + bulk bar (P1c), other groupings, the
+    footer progress bar, Export (button disabled), more filters, the mockup's top bar.
+  - **Columns** (P1h, 2026-12-11): the list's "Columns" button opens a list of every column with a
+    checkbox and drag handles (reorder by dragging); "Project" is always shown. Default: Code, Project,
+    Client, Type, Manager, Status, Event date; optional: Assistant managers, Start, End, Location,
+    Guests, Priority, Request, Created date, Estimated budget, Budget. **Request** shows the source
+    request's code; **Budget** is always "—" until budgets exist (the user's choice to list it anyway). The two budget columns are offered to manager and up only. Order + shown columns are
+    remembered per browser (`projects:columns`). Code: `features/projects/columns-menu/` (`ColumnSet`
+    + `<app-columns-menu>`, shared by Projects and Requests, its own simpler thing than
+    `shared/column-order/`). Table cells don't wrap; a wide table scrolls sideways inside its group.
+  - **Requests** (P1 / R1b / R2 / R2b, 2026-12-11; `projects/requests/`, API `/projects/requests`, table
+    `project_requests`, entity `ProjectRequest`, migrations `ProjectRequests` + `RequestForm`; frontend
+    `features/projects/requests/`): a client's enquiry **before** it becomes a project (the sales /
+    intake stage). Lifecycle: Draft → Send for review (Under review) ⇄ To clarify → Approved (= a
+    project is made from it) / Rejected (we said no) / Lost (the client went elsewhere).
+    - **Fields** (R2): code (`REQ-<year>-NNN`, proposed, editable, unique ignoring capitals), project
+      type, name, Internal project (then an initiator instead of a client, like projects), client,
+      responsible person, deadline (= when the project must be finished), event date, number of
+      guests, estimated budget (manager and up only, like projects), location, description; registrar
+      (`registrar_id` + `registrar_name`, **no FK**) and registration date are automatic.
+    - **Save vs Send for review**: Save needs only the name (a draft may lack type / client); "Send for
+      review" sets Under review and needs every `*` field. The backend requires type + client (or
+      initiator) only for **Under review / To clarify**; a draft can go straight to Rejected / Lost.
+      The form has no status field: status changes through the list's badge menu or the request's
+      buttons.
+    - **Moves** (R3, 2026-12-11; `MOVES` in `requests.service.ts`, mirrored as `REQUEST_MOVES` /
+      `canMove` in `request.model.ts`): Draft → Under review (editor), Rejected (admin), Lost (editor);
+      Under review → Approved (admin, only by creating the project), To clarify (admin, a **required
+      note** `clarify_note`, `ClarifyDialog`), Rejected (admin), Lost (editor); To clarify → Under
+      review ("Resend", editor), Rejected (admin), Lost (editor). "Editor" = manager and up who may
+      see the request; "admin" = module / system admin. **Approving, returning for clarification and
+      rejecting are admin-only** (the mockup calls it the head's view; an assumption, not yet confirmed by the
+      user). Approved / Rejected / Lost are **final**: no more moves and no editing (409 "This request
+      is closed"). Stored with who / when (migration `RequestReview`): `submitted_at` (last sent for
+      review), `clarify_note` + `clarified_by_name` / `clarified_at`, `decided_by_name` / `decided_at`
+      (Approved / Rejected / Lost). Other moves are 400.
+    - **Reject / Mark as lost** (R5b / R5c, `decision-dialog/`): a required reason from the active
+      reasons of that kind (in the Reasons page's order; **"Other"** is built in, always last below a
+      separator, `reasonId: 'other'`) and an optional comment (≤ 1000, required with Other). Stored as
+      `decision_reason_id` (composite FK RESTRICT to `request_reasons`, null for Other),
+      `decision_reason` (the name at that moment, "Other" for Other) and `decision_comment`. The
+      request shows the reason's **current** name (R6b: a rename reaches every request; the
+      snapshot is the fallback and History keeps the old text) in the red box (R3e / R3f: reason,
+      comment, who, when; the stepper's last box red with ×). The same dialogs open from ⋯ (items
+      with a caption, R5a), the list's status badge, and **dragging a row onto a status group**
+      (Group by Status, only moves the user may make; Approved opens the project form, To clarify the
+      note dialog). An inactive reason or one of the other kind is refused. **Return for
+      clarification** (R5): comment required, ≤ 1000.
+    - **Delete** (R5d, 2026-12-11): **drafts only**, by whoever may see and edit the request (admins
+      any draft, a manager his own; the user's choice), from ⋯ → Delete (`delete-dialog/`) or the form;
+      the panel closes and the row disappears. Requests past Draft are never deleted.
+    - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
+      migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
+      `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
+      Parameters → "Project management" → Reasons, for admins of a company with Projects;
+      `/projects/reasons` redirects): tabs **Rejection reasons** / **Reasons for loss** with counts
+      (incl. Other), "+ Add" = an editable row above Other (✓ / ✕, Enter / Esc), columns Name / Active
+      (a switch that saves at once, toast "Reason … deactivated") / Used / pencil + trash (trash only on
+      unused reasons, with a confirmation dialog), drag rows to reorder (`PUT /projects/reasons/order`
+      with every id of that kind). "Other" is a locked system row with its own usage count (`GET
+      /projects/reasons/other-usage`). Names
+      unique per kind ignoring capitals; "Other" is reserved. `GET` for manager and up (the dialogs),
+      changes for admins. **Defaults**: a company with no reasons at all gets three of each the first
+      time the list is read or a reason is added (`ensureDefaults`, advisory lock), written in that
+      user's language (the names are data, never translated afterwards): the mockup's three rejection
+      reasons, and for loss "Chose another company" (mockup) plus "The client cancelled the event" and
+      "No reply from the client" (added; not in the mockup). Audited as `reason.create|update|delete` (no History view).
+    - **Responsible person** (R2b): a searchable picker (name + position); the pool is active system
+      admin, Projects module admins and Projects managers (viewers left out: they can't act); the
+      default is the creator; only admins can pick someone else.
+    - **Approved = a project**: picking Approved (badge menu) opens New project pre-filled from the
+      request (name, type, client / initiator, manager = the responsible person if eligible, event
+      date, end date = the deadline unless it is before the event date, guests, budget, location,
+      description; **start date left empty and required**, R4; a "From request: CODE "name"" banner
+      linking to the request in a new tab, and a read-only Request field); saving it creates the project with `projects.request_id`
+      (composite FK RESTRICT, unique per company) and sets the request Approved in the same
+      transaction (`ProjectsService.lockRequest`, audit `request.status` "Approved request …" with the lines
+      Status Under review → Approved and Project — → code).
+      `PATCH {status: 'approved'}` is refused (409), only an admin can do it and only from **Under
+      review** (since R3; before, any open request), one project per request, and once it has a project the request's
+      status is locked and it can't be deleted. The project page's Details and the Projects list's
+      Request column show the request code (links to `/projects/requests?open=<id>`, which opens its
+      side panel);
+      the Requests list has an optional Project column.
+    - **Access like Projects** (the user's choice): admins all + reassign + delete, a manager sees the
+      requests where he is responsible or registrar (his new ones are his), viewers read all.
+      `request.create` / `request.update` / `request.status` / `request.delete` in the audit log, with
+      `changes` lines like projects (`GET /projects/requests/:id/history`, viewers too, budget lines
+      hidden from them; `request.status` when only the status / note changed). A counterparty that is the client on requests can't be deleted or stop being
+      a client; an HR person responsible for or initiator of requests can't be removed.
+    - **Page**: grouped by status (Approved / Rejected / Lost collapsed by default) or no grouping,
+      search, Filters (type, responsible, client), Columns (default the ten of P1; optional Project,
+      Guests, Location, Estimated budget; `requests:columns`), **drag a column header** to move it (R1b,
+      also on Projects; a blue line shows where it lands; the order applies to every group), status
+      badge menu (only the moves the user may make; closed requests have none), "+ Add" per group; a
+      past deadline is red for Draft / Under review / To clarify.
+    - **Side panel and request page** (R3–R3d, `request-detail/` with `layout` `panel` | `page`,
+      `request-page/`, route `/projects/requests/:id`): clicking a row or the name opens a 600px panel
+      on the right, the list stays behind with the row highlighted. The name is a plain `href` (not
+      `routerLink`, which navigates before the click handler can stop it), so Ctrl / middle click
+      opens the full page in a new tab. Panel bar: "REQ-… · Request 3 / 8", ↑ / ↓ (also the arrow
+      keys) through the list in its visible order, ⤢ full page, history, × / Esc. Content: name,
+      badge, "type · Registered date, registrar", actions by status and role (Under review + admin:
+      Approve, Return for clarification, ⋯ Edit / Reject / Mark as lost; Draft: Send for review, Edit,
+      ⋯; To clarify: Resend, Edit, ⋯; closed: none), a three-step stepper (Draft → Under review / To
+      clarify → Approved / Rejected / Lost), a yellow "To clarify" note (text, who, when), a green
+      "Approved · project CODE "name" was created" or a red Rejected / Lost box with who / when, a
+      summary (client [links to the counterparty for admins] or initiator, event date, deadline + "N
+      days left" / overdue, guests, budget [manager+], responsible; six cells in a row on the page),
+      Description and Details (Request / Event / Registration: registrar, registration date, sent for
+      review, project), pencil = Edit for open requests. History is the shared drawer
+      `features/projects/history-drawer/` (the project page still has its own copy; worth switching).
+      Approve opens the pre-filled New project form; after saving, the user **stays on the request**
+      (R4): the panel shows the green Approved box and the row moves to the Approved group.
+    - **Not built yet**: Export, dragging rows between groups.
+  - **Project page** (P3–P3c, 2026-12-10, `project-view/`, `/projects/projects/:id`): breadcrumb, name,
+    status badge (menu for those who may edit, version-checked like the list), "code · type · Created
+    date", a history button and Edit. Tabs Overview / Tasks / Timeline / Budget / Files. *Overview*: "Time
+    left" (days to the event date, else the end date; "N days ago" once past), Description, and on the
+    right *Details* (pencil = Edit; Request = the request it was made from, see Requests) and *Team*: the manager, the
+    assistant managers and **team members** (`project_members`, `project-member.entity.ts`: employee +
+    a role typed per project, e.g. Designer, with suggestions from the company's used roles in
+    `options.memberRoles`; the user's choice over the HR position). "+" / "×" for whoever may edit the
+    project (`POST /projects/projects/:id/members`, `DELETE .../members/:memberId`); someone already
+    manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
+    CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
+    `projects:tasksView`) and "No tasks on this project yet": tasks, stages, Kanban and timeline come
+    later. Timeline, Budget and Files say "Coming soon".
+  - **Change history** (P3c): a drawer from the right (overlay; closes with ×, a click outside or Esc),
+    `GET /projects/projects/:id/history` (viewers too). `audit_log.changes` (jsonb, migration
+    `ProjectCard`) holds `{ field, from, to }` lines: `update` diffs a display snapshot of the project
+    (names, English labels for status / priority, ISO dates) before and after and records one entry
+    (`project.status` when only the status changed, else `project.update`; nothing when nothing
+    changed); team changes are `project.member_add` / `member_remove` with field `team`. The drawer shows
+    "Field: old → new" (labels, enum values and dates translated / formatted in the browser), "Record: —
+    → Created" for `project.create`, and a source badge (form = UI). Entries before 2026-12-10 have no
+    lines ("Record: Changed"). The counterparty History is still a pop-up, not this drawer.
+  - The **counterparty page** (Projects variant) now uses real projects (P5, 2026-12-10): the Projects
+    tab (count in the tab) lists the client's projects (internal ones never: they have no client), with
+    Code (links to the project page), Project name, Type, Role in the project ("Client"), Event date,
+    Project manager, Status and **Estimated budget** (only for manager and up; was an "Amount —"
+    placeholder until 2026-12-11),
+    and **"+ Project"** for an active counterparty, which opens `/projects/projects?client=<id>`: the
+    list's `client` input opens New project with that client picked (the form's `startClientId`), then
+    drops the query param. The client's projects (`GET /projects/projects?clientId=`, through `CounterpartyService.projects` and a
+    minimal `CounterpartyProject` type; people without the Projects module see a note), and the
+    Projects stat card and Projects summary show counts and the next deadline. A counterparty that is
+    the client on projects can't be deleted or stop being a client; an HR person who is a project's
+    manager, assistant manager or initiator can't be removed (raw query in `EmployeesService.remove`, so HR doesn't import Projects). Covered by
+    the cross-company test.
 
 The UI is in English. The user sometimes gives requirements in Georgian (e.g. საწყობი = Warehouse,
 გასაყიდი საწყობი = Sales warehouse, ერთეული = Unit, ცალი = pcs, პირადი ნომერი = Personal ID
@@ -594,8 +829,9 @@ Read this before adding any module, endpoint or page.
   entrepreneur; unique), VAT payer, legal address, the system admin's email + phone (the contact),
   **a monthly price per bought module** (`module_prices` jsonb, ₾, HR free; the user's choice),
   subscription start, optional free trial end, notes, and **status** `active` / `suspended` /
-  `cancelled`. Companies created before 2026-10-22 (Demo Company) have these fields empty and no
-  prices ("No charge") until edited. **Payments are recorded by hand** (`company_payments`: paid on,
+  `cancelled`. Every field of the form except notes and the trial is required.
+  Companies created before 2026-10-22 had them empty; on this laptop Demo Company and Risk Test A / B
+  were filled with made-up details and ₾0 prices on 2026-12-09 (other databases: fill them in Edit). **Payments are recorded by hand** (`company_payments`: paid on,
   amount, method bank transfer / cash / card / other, the period it covers, reference, note, who
   recorded it; deletable for mistakes); no online payments. `billing.ts` computes, never stores:
   paid until = the latest covered day, next due = the day after the paid period or trial (or the
@@ -616,14 +852,14 @@ Read this before adding any module, endpoint or page.
   migration moved the existing superuser across with the same id and password.
 - **Roles** (`auth/user-role.enum.ts`): `superuser` (a platform admin, see above; no company; own area), `system_admin` (whole
   company: HR + every bought module), `module_admin` (one module + HR limited to that module's people),
-  `manager` and `cashier` (one module only, never HR). Everyone, the system admin included, is an
+  `manager`, `cashier` and `viewer` (one module only, never HR; `viewer` is Projects-only and read-only). Everyone, the system admin included, is an
   `Employee` + a `User` (login) linked by `users.employee_id`. Employees without a login are normal
   (people without a role). The system admin's employee row (role `system_admin`, no module) is created
   with the company (migration `SystemAdminBecomesEmployee` linked the older ones); it exists so he can own
   register shifts, and HR hides it (not listed, 404 on open / change / delete, not counted).
 - **Role hierarchy** (2026-12-03, the user's decision; it overrides older notes in this file that say
   "read-only for the system admin", "WMS / Store admin only", "managers only", "can't sell"):
-  `cashier < manager < module_admin < system_admin`. Each role can do everything the roles below it can,
+  `viewer < cashier < manager < module_admin < system_admin`. Each role can do everything the roles below it can,
   in its own module (the system admin in every bought module): the system admin and module admins open
   registers, sell, return, cover shortages, create WMS documents, etc. Written in one place,
   `auth/user-role.enum.ts`: `atLeast(role)` for `@Roles(...atLeast(UserRole.MANAGER))`, `isAtLeast(actor,
@@ -703,6 +939,18 @@ Read this before adding any module, endpoint or page.
   in `platform_admins` (`superuser` / `superuser`, override with `SUPERUSER_USERNAME` /
   `SUPERUSER_PASSWORD` in `.env`; a changed `SUPERUSER_PASSWORD` is applied at the next startup).
   Replace with a proper provider (and real invite emails) before anything is shared or deployed.
+- **Selling a module later**: the superuser ticks it (with a price) in the company's Edit form. The
+  backend reads the company's modules on every request, and the company shell re-reads the session
+  (`AuthService.refresh` → `GET /auth/me`) at start, every 30 s and when the window gets focus, so a
+  bought module appears in the sidebar without logging out; a removed one disappears and its page
+  sends the user to their landing page. **Removing a module** closes the logins of everyone whose role is in it
+  (module admin, manager, cashier; `AuthService.moduleRemoved`): login is refused with "<company> no
+  longer has the <module> module, so you can't log in. Please contact your system admin." and open
+  sessions get 401 at their next request. Their HR rows and data stay; selling the module again
+  opens the logins again. The system admin only loses the module's pages. Unticking WMS in the
+  company form asks before it also unticks Store (Store requires WMS). Status changes (Suspend / Cancel / Reactivate) don't check
+  module prices (`checkProfile` checks them only when modules or prices are sent), because older
+  companies like Demo Company have none.
 - **Frontend**: `core/auth/` (session in localStorage, interceptor adds the token and logs out on 401,
   guards, `access.ts` mirrors the backend rules for what to show). `/login` for company users,
   `/superadmin/login` + `/superadmin/*` (own dark layout, `layout/superadmin-shell/`) for the
@@ -738,7 +986,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 

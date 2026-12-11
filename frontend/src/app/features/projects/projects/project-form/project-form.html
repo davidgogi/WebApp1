@@ -1,0 +1,407 @@
+@if (loadError()) {
+  <p class="field-error">{{ loadError() | t }}</p>
+} @else if (!options()) {
+  <p class="muted">{{ 'Loading…' | t }}</p>
+} @else {
+  <form class="project-form" (ngSubmit)="save()" novalidate>
+    @if (fromRequest(); as seed) {
+      <p class="project-form__from">
+        {{ 'From request' | t }}:
+        <a [href]="'/projects/requests/' + seed.id" target="_blank" rel="noopener">{{ seed.code }} "{{ seed.name }}"</a>
+      </p>
+    }
+    <div class="form-grid form-grid--two">
+      <div class="field">
+        <label for="projectCode">{{ 'Code' | t }}</label>
+        <input
+          id="projectCode"
+          class="text-input"
+          name="code"
+          maxlength="40"
+          autocomplete="off"
+          [class.invalid]="problem('code')"
+          [ngModel]="draft().code"
+          (ngModelChange)="set('code', $event)"
+        />
+        @if (problem('code'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        } @else if (!project()) {
+          <span class="field-hint">{{ 'Suggested automatically; you may change it.' | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectType">{{ 'Project type' | t }} <span class="required-mark">*</span></label>
+        <select
+          id="projectType"
+          class="text-select"
+          name="type"
+          [class.invalid]="problem('type')"
+          [ngModel]="draft().type"
+          (ngModelChange)="set('type', $event)"
+        >
+          <option value="" disabled>{{ 'Choose the project type' | t }}</option>
+          @for (type of types(); track type) {
+            <option [value]="type">{{ type | t }}</option>
+          }
+          <option [value]="NEW_TYPE">{{ '+ New type' | t }}</option>
+        </select>
+        @if (draft().type === NEW_TYPE) {
+          <input
+            class="text-input project-form__new-type"
+            name="newType"
+            maxlength="100"
+            autocomplete="off"
+            [class.invalid]="problem('type')"
+            [placeholder]="'Type the new project type' | t"
+            [ngModel]="draft().newType"
+            (ngModelChange)="set('newType', $event)"
+          />
+        }
+        @if (problem('type'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label for="projectName">{{ 'Project name' | t }} <span class="required-mark">*</span></label>
+        <input
+          id="projectName"
+          class="text-input"
+          name="name"
+          maxlength="200"
+          [class.invalid]="problem('name')"
+          [ngModel]="draft().name"
+          (ngModelChange)="set('name', $event)"
+        />
+        @if (problem('name'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label class="project-form__check">
+          <input
+            type="checkbox"
+            name="isInternal"
+            [ngModel]="draft().isInternal"
+            (ngModelChange)="set('isInternal', $event)"
+          />
+          {{ 'Internal project' | t }}
+        </label>
+        <span class="field-hint">{{ 'A project of the company itself, without a client.' | t }}</span>
+      </div>
+
+      @if (draft().isInternal) {
+        <div class="field field--full">
+          <label for="projectInitiator">{{ 'Initiator' | t }} <span class="required-mark">*</span></label>
+          <select
+            id="projectInitiator"
+            class="text-select"
+            name="initiatorId"
+            [class.invalid]="problem('initiatorId')"
+            [ngModel]="draft().initiatorId"
+            (ngModelChange)="set('initiatorId', $event)"
+          >
+            <option value="" disabled>{{ 'Choose the initiator' | t }}</option>
+            @for (person of employees(); track person.id) {
+              <option [value]="person.id">{{ personLabel(person) }}</option>
+            }
+          </select>
+          @if (problem('initiatorId'); as message) {
+            <span class="field-error">{{ message | t }}</span>
+          }
+        </div>
+      } @else {
+        <div class="field field--full">
+          <label for="projectClient">{{ 'Client' | t }} <span class="required-mark">*</span></label>
+          <div class="project-form__client-row">
+            <div class="client-picker" (click)="$event.stopPropagation()">
+              <lucide-icon class="client-picker__icon" [img]="SearchIcon" [size]="14"></lucide-icon>
+              <input
+                id="projectClient"
+                class="text-input"
+                name="clientQuery"
+                autocomplete="off"
+                [class.invalid]="problem('clientId')"
+                [placeholder]="'Search by name or identification code' | t"
+                [ngModel]="clientText()"
+                (ngModelChange)="typeClient($event)"
+                (focus)="openClients($event)"
+                (click)="openClients($event)"
+              />
+              @if (clientOpen()) {
+                <ul class="client-picker__list" role="listbox">
+                  @for (client of foundClients(); track client.id) {
+                    <li>
+                      <button
+                        type="button"
+                        class="client-picker__option"
+                        [class.client-picker__option--active]="client.id === draft().clientId"
+                        (click)="pickClient(client)"
+                      >
+                        <lucide-icon
+                          [img]="client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
+                          [size]="14"
+                        ></lucide-icon>
+                        <span class="client-picker__name">{{ client.name }}</span>
+                        <span class="client-picker__code">{{ client.identificationCode }}</span>
+                      </button>
+                    </li>
+                  } @empty {
+                    <li class="client-picker__empty">{{ 'No clients found' | t }}</li>
+                  }
+                </ul>
+              }
+            </div>
+            <button type="button" class="button button--secondary" (click)="newClientOpen.set(true)">
+              {{ '+ New counterparty' | t }}
+            </button>
+          </div>
+          @if (problem('clientId'); as message) {
+            <span class="field-error">{{ message | t }}</span>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="projectManager">{{ 'Project manager' | t }} <span class="required-mark">*</span></label>
+        <div class="project-form__locked">
+          <select
+            id="projectManager"
+            class="text-select"
+            name="managerId"
+            [disabled]="!isAdmin()"
+            [class.invalid]="problem('managerId')"
+            [ngModel]="draft().managerId"
+            (ngModelChange)="setManager($event)"
+          >
+            <option value="" disabled>{{ 'Choose a manager' | t }}</option>
+            @for (manager of managers(); track manager.id) {
+              <option [value]="manager.id">{{ manager.name }}</option>
+            }
+          </select>
+          @if (!isAdmin()) {
+            <lucide-icon class="project-form__lock" [img]="LockIcon" [size]="13"></lucide-icon>
+          }
+        </div>
+        @if (problem('managerId'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        } @else if (!isAdmin()) {
+          <span class="field-hint">{{ 'Only an admin can change the project manager.' | t }}</span>
+        } @else if (!managers().length) {
+          <span class="field-hint">{{ 'No Projects managers yet. Add one in HR → Employees.' | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectAssistants">{{ 'Assistant managers' | t }}</label>
+        <select
+          #assistantSelect
+          id="projectAssistants"
+          class="text-select"
+          [disabled]="!assistantChoices().length"
+          (change)="addAssistant(assistantSelect.value, assistantSelect)"
+        >
+          <option value="">{{ 'Add an assistant manager' | t }}</option>
+          @for (person of assistantChoices(); track person.id) {
+            <option [value]="person.id">{{ person.name }}</option>
+          }
+        </select>
+        @if (assistants().length) {
+          <div class="project-form__chips">
+            @for (person of assistants(); track person.id) {
+              <span class="project-form__chip">
+                {{ person.name }}
+                <button
+                  type="button"
+                  class="project-form__chip-remove"
+                  [attr.aria-label]="'Remove' | t"
+                  (click)="removeAssistant(person.id)"
+                >
+                  <lucide-icon [img]="RemoveIcon" [size]="12"></lucide-icon>
+                </button>
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectStatus">{{ 'Status' | t }} <span class="required-mark">*</span></label>
+        <select
+          id="projectStatus"
+          class="text-select"
+          name="status"
+          [ngModel]="draft().status"
+          (ngModelChange)="set('status', $event)"
+        >
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ statusLabels[status] | t }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="projectPriority">{{ 'Priority' | t }}</label>
+        <select
+          id="projectPriority"
+          class="text-select"
+          name="priority"
+          [ngModel]="draft().priority"
+          (ngModelChange)="set('priority', $event)"
+        >
+          @for (priority of priorities; track priority) {
+            <option [value]="priority">{{ priorityLabels[priority] | t }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="projectStart">{{ 'Start date' | t }} <span class="required-mark">*</span></label>
+        <input
+          id="projectStart"
+          class="text-input"
+          type="date"
+          name="startDate"
+          [class.invalid]="problem('startDate')"
+          [ngModel]="draft().startDate"
+          (ngModelChange)="set('startDate', $event)"
+        />
+        @if (problem('startDate'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectEnd">{{ 'End date' | t }}</label>
+        <input
+          id="projectEnd"
+          class="text-input"
+          type="date"
+          name="endDate"
+          [class.invalid]="problem('endDate')"
+          [ngModel]="draft().endDate"
+          (ngModelChange)="set('endDate', $event)"
+        />
+        @if (problem('endDate'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectEvent">{{ 'Event date' | t }}</label>
+        <input
+          id="projectEvent"
+          class="text-input"
+          type="date"
+          name="eventDate"
+          [ngModel]="draft().eventDate"
+          (ngModelChange)="set('eventDate', $event)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="projectGuests">{{ 'Number of guests' | t }}</label>
+        <input
+          id="projectGuests"
+          class="text-input"
+          name="guests"
+          inputmode="numeric"
+          [class.invalid]="problem('guests')"
+          [ngModel]="draft().guests"
+          (ngModelChange)="set('guests', $event)"
+        />
+        @if (problem('guests'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="projectBudget">{{ 'Estimated budget, ₾' | t }}</label>
+        <input
+          id="projectBudget"
+          class="text-input"
+          name="estimatedBudget"
+          inputmode="decimal"
+          [class.invalid]="problem('estimatedBudget')"
+          [ngModel]="draft().estimatedBudget"
+          (ngModelChange)="set('estimatedBudget', $event)"
+        />
+        @if (problem('estimatedBudget'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label for="projectLocation">{{ 'Location' | t }}</label>
+        <input
+          id="projectLocation"
+          class="text-input"
+          name="location"
+          maxlength="200"
+          [ngModel]="draft().location"
+          (ngModelChange)="set('location', $event)"
+        />
+      </div>
+
+      @if (fromRequest(); as seed) {
+        <div class="field field--full">
+          <label for="projectRequest">{{ 'Request' | t }}</label>
+          <input id="projectRequest" class="text-input" readonly [value]="seed.code + ' (' + ('view only in the registry' | t) + ')'" />
+        </div>
+      }
+
+      <div class="field field--full">
+        <label for="projectDescription">{{ 'Description' | t }}</label>
+        <textarea
+          id="projectDescription"
+          class="text-input project-form__description"
+          name="description"
+          rows="3"
+          maxlength="4000"
+          [ngModel]="draft().description"
+          (ngModelChange)="set('description', $event)"
+        ></textarea>
+      </div>
+    </div>
+
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    }
+
+    <div class="project-form__actions">
+      @if (project() && isAdmin()) {
+        <button type="button" class="button button--danger" [disabled]="saving()" (click)="remove()">
+          {{ 'Delete' | t }}
+        </button>
+      }
+      <span class="project-form__spacer"></span>
+      <button type="button" class="button button--secondary" [disabled]="saving()" (click)="cancelled.emit()">
+        {{ 'Cancel' | t }}
+      </button>
+      <button type="submit" class="button button--primary" [disabled]="saving()">
+        {{ 'Save' | t }}
+      </button>
+    </div>
+  </form>
+}
+
+@if (newClientOpen()) {
+  <app-modal [open]="true" [title]="'New counterparty' | t" (closed)="newClientOpen.set(false)">
+    <app-counterparty-form
+      [clientOnly]="true"
+      [createWith]="createClient"
+      (saved)="onClientCreated($event)"
+      (cancelled)="newClientOpen.set(false)"
+    />
+  </app-modal>
+}
+
+@if (askingReason()) {
+  <app-cancel-dialog
+    [projects]="[{ code: draft().code || options()?.nextCode || '', name: draft().name.trim() }]"
+    (confirmed)="confirmCancel($event)"
+    (closed)="askingReason.set(false)"
+  />
+}

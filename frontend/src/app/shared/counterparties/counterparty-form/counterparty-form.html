@@ -67,14 +67,19 @@
             class="text-select"
             name="counterpartyType"
             [(ngModel)]="counterpartyType"
+            [disabled]="clientOnly()"
             required
           >
             <option value="" disabled>{{ 'Choose a counterparty type' | t }}</option>
-            <option value="supplier">{{ 'Supplier' | t }}</option>
+            @if (!clientOnly()) {
+              <option value="supplier">{{ 'Supplier' | t }}</option>
+            }
             @if (!supplierOnly()) {
               <option value="client">{{ 'Client' | t }}</option>
             }
-            <option value="both">{{ 'Supplier and client' | t }}</option>
+            @if (!clientOnly()) {
+              <option value="both">{{ 'Supplier and client' | t }}</option>
+            }
           </select>
         </div>
 

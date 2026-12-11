@@ -49,6 +49,12 @@ interface Tenant {
   expenseId: string;
   saleId: string;
   saleLineId: string;
+  clientId: string;
+  projectManager: string;
+  projectManagerId: string;
+  projectId: string;
+  requestId: string;
+  reasonId: string;
 }
 
 interface Reply {
@@ -204,8 +210,8 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
       contactPhone: '+995555000000',
       adminFirstName: label,
       adminLastName: 'Admin',
-      modules: ['wms', 'store'],
-      modulePrices: { wms: 0, store: 0 },
+      modules: ['wms', 'store', 'projects'],
+      modulePrices: { wms: 0, store: 0, projects: 0 },
       subscriptionStart: today,
     },
   );
@@ -347,10 +353,41 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
   const [expense] = await ok('POST', '/store/expenses', cashier.token, {
     lines: [{ typeId: withType.types[0].id, source: 'cash', amount: 1, purpose: `${secret} purpose` }],
   });
+  const client = await ok('POST', '/parameters/counterparties', systemAdmin, {
+    ...counterpartyDetails(),
+    name: `${secret} client`,
+    isSupplier: false,
+    isClient: true,
+  });
+  const projectManager = await withLogin(
+    systemAdmin,
+    person(`${secret} project manager`, { role: 'manager', module: 'projects' }),
+  );
+  const project = await ok('POST', '/projects/projects', systemAdmin, {
+    name: `${secret} project`,
+    clientId: client.id,
+    type: `${secret} type`,
+    managerId: projectManager.id,
+    startDate: today,
+    eventDate: today,
+  });
+  const request = await ok('POST', '/projects/requests', systemAdmin, {
+    name: `${secret} request`,
+    clientId: client.id,
+    type: `${secret} type`,
+    responsibleId: projectManager.id,
+  });
+  const reason = await ok('POST', '/projects/reasons', systemAdmin, { kind: 'rejection', name: `${secret} reason` });
 
   return {
     label,
     secret,
+    clientId: client.id,
+    projectManager: projectManager.token,
+    projectManagerId: projectManager.id,
+    projectId: project.id,
+    requestId: request.id,
+    reasonId: reason.id,
     companyId: company.id,
     systemAdmin,
     wmsAdmin,
@@ -886,6 +923,126 @@ describe('tenant isolation', () => {
     expect((await call('GET', '/store/expenses/workspace', b.storeAdmin)).text).not.toContain('hacked');
   });
 
+  it("the other company's projects stay out of reach", async () => {
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      for (const path of ['/projects/projects', '/projects/projects/options']) {
+        const own = await call('GET', path, token);
+        expect(own.status, path).toBe(200);
+        expect(own.text, path).not.toContain(b.secret);
+      }
+    }
+    expect((await call('GET', '/projects/projects', a.systemAdmin)).text).toContain(a.secret);
+    expect((await call('GET', `/projects/projects?clientId=${b.clientId}`, a.systemAdmin)).body).toEqual([]);
+
+    expectRefused(await call('GET', `/projects/projects/${b.projectId}`, a.systemAdmin), b);
+    expectRefused(await call('PATCH', `/projects/projects/${b.projectId}`, a.systemAdmin, { name: 'hacked' }), b);
+    expectRefused(await call('PATCH', `/projects/projects/${b.projectId}`, a.projectManager, { status: 'cancelled' }), b);
+    expectRefused(await call('DELETE', `/projects/projects/${b.projectId}`, a.systemAdmin), b);
+
+    const project = { name: 'hacked', type: 'hacked', startDate: today };
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, { ...project, clientId: b.clientId, managerId: a.projectManagerId }),
+      b,
+    );
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, { ...project, clientId: a.clientId, managerId: b.projectManagerId }),
+      b,
+    );
+    expectRefused(await call('PATCH', `/projects/projects/${a.projectId}`, a.systemAdmin, { clientId: b.clientId }), b);
+    expectRefused(await call('PATCH', `/projects/projects/${a.projectId}`, a.systemAdmin, { managerId: b.projectManagerId }), b);
+    expectRefused(
+      await call('PATCH', `/projects/projects/${a.projectId}`, a.systemAdmin, { assistantIds: [b.projectManagerId] }),
+      b,
+    );
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, {
+        ...project,
+        isInternal: true,
+        initiatorId: b.employeeId,
+        managerId: a.projectManagerId,
+      }),
+      b,
+    );
+    expect((await call('GET', '/projects/projects/options', a.systemAdmin)).text).not.toContain(b.secret);
+    expectRefused(await call('GET', `/projects/projects/${b.projectId}/history`, a.systemAdmin), b);
+    expectRefused(
+      await call('POST', `/projects/projects/${b.projectId}/members`, a.systemAdmin, { employeeId: a.projectManagerId, role: 'x' }),
+      b,
+    );
+    expectRefused(
+      await call('POST', `/projects/projects/${a.projectId}/members`, a.systemAdmin, { employeeId: b.employeeId, role: 'x' }),
+      b,
+    );
+
+    const bProject = await call('GET', `/projects/projects/${b.projectId}`, b.systemAdmin);
+    expect(bProject.status).toBe(200);
+    expect(bProject.body.status).toBe('planned');
+    expect(bProject.text).not.toContain('hacked');
+  });
+
+  it("the other company's requests stay out of reach", async () => {
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      for (const path of ['/projects/requests', '/projects/requests/options']) {
+        const own = await call('GET', path, token);
+        expect(own.status, path).toBe(200);
+        expect(own.text, path).not.toContain(b.secret);
+      }
+    }
+    expect((await call('GET', '/projects/requests', a.systemAdmin)).text).toContain(a.secret);
+    expectRefused(await call('GET', `/projects/requests/${b.requestId}`, a.systemAdmin), b);
+    expectRefused(await call('PATCH', `/projects/requests/${b.requestId}`, a.systemAdmin, { name: 'hacked' }), b);
+    expectRefused(await call('PATCH', `/projects/requests/${b.requestId}`, a.projectManager, { status: 'lost' }), b);
+    expectRefused(await call('DELETE', `/projects/requests/${b.requestId}`, a.systemAdmin), b);
+    const request = { name: 'hacked', type: 'hacked' };
+    expectRefused(
+      await call('POST', '/projects/requests', a.systemAdmin, { ...request, clientId: b.clientId, responsibleId: a.projectManagerId }),
+      b,
+    );
+    expectRefused(
+      await call('POST', '/projects/requests', a.systemAdmin, { ...request, clientId: a.clientId, responsibleId: b.projectManagerId }),
+      b,
+    );
+    expectRefused(await call('PATCH', `/projects/requests/${a.requestId}`, a.systemAdmin, { clientId: b.clientId }), b);
+    expectRefused(
+      await call('PATCH', `/projects/requests/${a.requestId}`, a.systemAdmin, { responsibleId: b.projectManagerId }),
+      b,
+    );
+    expectRefused(
+      await call('POST', '/projects/requests', a.systemAdmin, { name: 'hacked', isInternal: true, initiatorId: b.employeeId }),
+      b,
+    );
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, {
+        name: 'hacked',
+        type: 'hacked',
+        startDate: today,
+        clientId: a.clientId,
+        managerId: a.projectManagerId,
+        requestId: b.requestId,
+      }),
+      b,
+    );
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      const reasons = await call('GET', '/projects/reasons', token);
+      expect(reasons.status).toBe(200);
+      expect(reasons.text).not.toContain(b.secret);
+    }
+    expectRefused(await call('PATCH', `/projects/reasons/${b.reasonId}`, a.systemAdmin, { name: 'hacked' }), b);
+    expectRefused(await call('DELETE', `/projects/reasons/${b.reasonId}`, a.systemAdmin), b);
+    expectRefused(await call('PUT', '/projects/reasons/order', a.systemAdmin, { kind: 'rejection', ids: [b.reasonId] }), b);
+    expectRefused(
+      await call('PATCH', `/projects/requests/${a.requestId}`, a.systemAdmin, { status: 'rejected', reasonId: b.reasonId }),
+      b,
+    );
+    const bReasons = await call('GET', '/projects/reasons', b.systemAdmin);
+    expect(bReasons.text).toContain(`${b.secret} reason`);
+    expect(bReasons.text).not.toContain('hacked');
+    const bRequest = await call('GET', `/projects/requests/${b.requestId}`, b.systemAdmin);
+    expect(bRequest.status).toBe(200);
+    expect(bRequest.body.status).toBe('draft');
+    expect(bRequest.text).not.toContain('hacked');
+  });
+
   it("the database shows the app role only the current company's rows", async () => {
     await asAppRole(async (runner) => {
       const count = async (sql: string, parameters: unknown[] = []) =>
@@ -911,6 +1068,9 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM sales WHERE id = $1', [b.saleId])).toBe(0);
       expect(await count('SELECT count(*) FROM register_sessions WHERE id = $1', [b.sessionId])).toBe(0);
       expect(await count('SELECT count(*) FROM stores WHERE id = $1', [b.storeId])).toBe(0);
+      expect(await count('SELECT count(*) FROM projects WHERE id = $1', [b.projectId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_requests WHERE id = $1', [b.requestId])).toBe(0);
+      expect(await count('SELECT count(*) FROM request_reasons WHERE id = $1', [b.reasonId])).toBe(0);
       expect(
         await count('SELECT count(*) FROM employees WHERE id = $1', [
           b.employeeId,
@@ -950,6 +1110,21 @@ describe('tenant isolation', () => {
       ).rejects.toThrow(/foreign key/);
       await expect(
         connection.query(`UPDATE sales SET session_id = $1 WHERE id = $2`, [b.sessionId, a.saleId]),
+      ).rejects.toThrow(/foreign key/);
+      await expect(
+        connection.query(`UPDATE projects SET client_id = $1 WHERE id = $2`, [b.clientId, a.projectId]),
+      ).rejects.toThrow(/foreign key/);
+      await expect(
+        connection.query(`UPDATE project_requests SET client_id = $1 WHERE id = $2`, [b.clientId, a.requestId]),
+      ).rejects.toThrow(/foreign key/);
+      await expect(
+        connection.query(`UPDATE projects SET request_id = $1 WHERE id = $2`, [b.requestId, a.projectId]),
+      ).rejects.toThrow(/foreign key/);
+      await expect(
+        connection.query(`UPDATE project_requests SET decision_reason_id = $1 WHERE id = $2`, [b.reasonId, a.requestId]),
+      ).rejects.toThrow(/foreign key/);
+      await expect(
+        connection.query(`UPDATE projects SET manager_id = $1 WHERE id = $2`, [b.projectManagerId, a.projectId]),
       ).rejects.toThrow(/foreign key/);
     } finally {
       await connection.destroy();

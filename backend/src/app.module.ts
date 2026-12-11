@@ -17,6 +17,7 @@ import { SuperadminModule } from './superadmin/superadmin.module.js';
 import { WmsModule } from './wms/wms.module.js';
 import { RsModule } from './rs/rs.module.js';
 import { ParametersModule } from './parameters/parameters.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { ParametersModule } from './parameters/parameters.module.js';
     HrModule,
     RsModule,
     ParametersModule,
+    ProjectsModule,
     WmsModule,
     StoreModule,
   ],

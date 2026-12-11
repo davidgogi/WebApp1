@@ -67,8 +67,17 @@
       <div class="cp-stats">
         <div class="stat">
           <div class="cp-stat__label">{{ 'Projects' | t }} <span class="cp-pm">PM</span></div>
-          <div class="stat__value cp-placeholder">—</div>
-          <div class="cp-stat-note">{{ 'Active: {p0} · Next deadline: {p1}' | t: { p0: '—', p1: '—' } }}</div>
+          @if (projects(); as list) {
+            <div class="stat__value">{{ list.length }}</div>
+            <div class="cp-stat-note">
+              {{ 'Active: {p0} · Next deadline: {p1}' | t: {
+                p0: activeProjects().length, p1: nextDeadline() ? (nextDeadline() | date: 'dd.MM.yyyy') : '—'
+              } }}
+            </div>
+          } @else {
+            <div class="stat__value cp-placeholder">—</div>
+            <div class="cp-stat-note">{{ 'Active: {p0} · Next deadline: {p1}' | t: { p0: '—', p1: '—' } }}</div>
+          }
         </div>
         <div class="stat">
           <div class="cp-stat__label">{{ 'Income ({p0})' | t: { p0: year } }} <span class="cp-pm">PM</span></div>
@@ -101,6 +110,9 @@
               }
               @if (item.key === 'contacts' && contactCount()) {
                 <span class="form-tabs__count">{{ contactCount() }}</span>
+              }
+              @if (item.key === 'projects' && projects()?.length) {
+                <span class="form-tabs__count">{{ projects()?.length }}</span>
               }
             </button>
           }
@@ -446,11 +458,13 @@
             <div class="cp-tab-head">
               <div>
                 <h2 class="cp-tab-head__title">{{ 'Projects' | t }}</h2>
-                <p class="cp-tab-head__summary">{{ 'As a client: {p0}' | t: { p0: 0 } }}</p>
+                <p class="cp-tab-head__summary">{{ 'As a client: {p0}' | t: { p0: projects()?.length ?? 0 } }}</p>
               </div>
-              <button type="button" class="button button--outline" disabled [title]="'Coming soon' | t">
-                + {{ 'Project' | t }}
-              </button>
+              @if (hasProjects() && counterparty.status === 'active') {
+                <a class="button button--primary" routerLink="/projects/projects" [queryParams]="{ client: counterparty.id }">
+                  {{ '+ Project' | t }}
+                </a>
+              }
             </div>
             <div class="table-scroll">
               <table class="data-table data-table--compact">
@@ -458,22 +472,53 @@
                   <tr>
                     <th>{{ 'Code' | t }}</th>
                     <th>{{ 'Project name' | t }}</th>
-                    @if (counterparty.isSupplier) {
-                      <th>{{ 'Role in the project' | t }}</th>
-                    }
                     <th>{{ 'Type' | t }}</th>
+                    <th>{{ 'Role in the project' | t }}</th>
                     <th>{{ 'Event date' | t }}</th>
                     <th>{{ 'Project manager' | t }}</th>
                     <th>{{ 'Status' | t }}</th>
-                    <th>{{ 'Amount' | t }}</th>
+                    @if (seesBudget()) {
+                      <th>{{ 'Estimated budget' | t }}</th>
+                    }
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td [attr.colspan]="counterparty.isSupplier ? 8 : 7" class="cp-empty">
-                      {{ 'No projects for this counterparty yet.' | t }}
-                    </td>
-                  </tr>
+                  @for (project of projects() ?? []; track project.id) {
+                    <tr>
+                      <td class="cell-nowrap">
+                        <a class="link-button" [routerLink]="['/projects/projects', project.id]">{{ project.code }}</a>
+                      </td>
+                      <td>{{ project.name }}</td>
+                      <td>{{ project.type | t }}</td>
+                      <td>{{ 'Client' | t }}</td>
+                      <td class="cell-nowrap">{{ project.eventDate ? (project.eventDate | date: 'dd.MM.yyyy') : '—' }}</td>
+                      <td>{{ project.manager.name }}</td>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.badge--draft]="project.status === 'planned'"
+                          [class.badge--admin]="project.status === 'in_progress'"
+                          [class.badge--done]="project.status === 'completed'"
+                          [class.badge--cancelled]="project.status === 'cancelled'"
+                        >{{ projectStatusLabels[project.status] | t }}</span>
+                      </td>
+                      @if (seesBudget()) {
+                        <td class="cell-figure cell-nowrap">
+                          @if (project.estimatedBudget !== null && project.estimatedBudget !== undefined) {
+                            ₾{{ project.estimatedBudget | number: '1.2-2' }}
+                          } @else {
+                            <span class="muted">—</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td [attr.colspan]="seesBudget() ? 8 : 7" class="cp-empty">
+                        {{ (hasProjects() ? 'No projects for this counterparty yet.' : 'Your company has not bought the Projects module.') | t }}
+                      </td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </div>
@@ -557,15 +602,15 @@
             <dl class="cp-side-card__rows">
               <div>
                 <dt>{{ 'Active projects' | t }}</dt>
-                <dd class="cp-placeholder">—</dd>
+                <dd [class.cp-placeholder]="!projects()">{{ projects() ? activeProjects().length : '—' }}</dd>
               </div>
               <div>
                 <dt>{{ 'Completed ({p0})' | t: { p0: year } }}</dt>
-                <dd class="cp-placeholder">—</dd>
+                <dd [class.cp-placeholder]="!projects()">{{ projects() ? completedThisYear() : '—' }}</dd>
               </div>
               <div>
                 <dt>{{ 'Next deadline' | t }}</dt>
-                <dd class="cp-placeholder">—</dd>
+                <dd [class.cp-placeholder]="!nextDeadline()">{{ nextDeadline() ? (nextDeadline() | date: 'dd.MM.yyyy') : '—' }}</dd>
               </div>
             </dl>
           </section>

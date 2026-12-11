@@ -1,9 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { canAccessModule, isAtLeast } from '../../core/auth/access';
-import { MODULE_LABELS, ROLE_LABELS } from '../../core/auth/auth.model';
+import { canAccessModule, isAtLeast, landingUrl } from '../../core/auth/access';
+import { AccessModule, MODULE_LABELS, ROLE_LABELS } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   LucideAngularModule,
@@ -14,6 +14,7 @@ import {
   Boxes,
   Store,
   Utensils,
+  FolderKanban,
   LogOut,
   FileText,
   Settings,
@@ -21,6 +22,9 @@ import {
 import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
+
+const SESSION_REFRESH_MS = 30_000;
+const MODULE_PATHS: AccessModule[] = ['hr', 'rs', 'parameters', 'wms', 'store', 'restaurant', 'projects'];
 
 @Component({
   selector: 'app-shell',
@@ -36,6 +40,7 @@ export class Shell {
   protected readonly BoxesIcon = Boxes;
   protected readonly StoreIcon = Store;
   protected readonly UtensilsIcon = Utensils;
+  protected readonly ProjectsIcon = FolderKanban;
   protected readonly LogOutIcon = LogOut;
   protected readonly RsIcon = FileText;
   protected readonly ParametersIcon = Settings;
@@ -47,6 +52,7 @@ export class Shell {
   protected readonly isWmsExpanded = signal(true);
   protected readonly isStoreExpanded = signal(true);
   protected readonly isRestaurantExpanded = signal(true);
+  protected readonly isProjectsExpanded = signal(true);
 
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -59,6 +65,7 @@ export class Shell {
   protected readonly showWms = computed(() => canAccessModule(this.user(), 'wms'));
   protected readonly showStore = computed(() => canAccessModule(this.user(), 'store'));
   protected readonly showRestaurant = computed(() => canAccessModule(this.user(), 'restaurant'));
+  protected readonly showProjects = computed(() => canAccessModule(this.user(), 'projects'));
   protected readonly isSystemAdmin = computed(() => this.user()?.role === 'system_admin');
   protected readonly isAdmin = computed(() => isAtLeast(this.user(), 'module_admin'));
   protected readonly isManagerOrAbove = computed(() => isAtLeast(this.user(), 'manager'));
@@ -91,6 +98,32 @@ export class Shell {
   protected readonly isRestaurantActive = computed(() =>
     this.currentUrl().startsWith('/restaurant'),
   );
+  protected readonly isProjectsActive = computed(() => this.currentUrl().startsWith('/projects'));
+
+  constructor() {
+    this.auth.refresh();
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        this.auth.refresh();
+      }
+    };
+    const timer = setInterval(refresh, SESSION_REFRESH_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    });
+
+    effect(() => {
+      const user = this.user();
+      const module = this.currentUrl().split(/[/?#]/)[1] as AccessModule;
+      if (user && MODULE_PATHS.includes(module) && !canAccessModule(user, module)) {
+        void this.router.navigateByUrl(landingUrl(user));
+      }
+    });
+  }
 
   toggleSidebar(): void {
     this.isSidebarOpen.update((value) => !value);
@@ -154,6 +187,16 @@ export class Shell {
     }
 
     this.isRestaurantExpanded.update((value) => !value);
+  }
+
+  toggleProjectsMenu(): void {
+    if (!this.isSidebarOpen()) {
+      this.isSidebarOpen.set(true);
+      this.isProjectsExpanded.set(true);
+      return;
+    }
+
+    this.isProjectsExpanded.update((value) => !value);
   }
 
   count = signal(0);

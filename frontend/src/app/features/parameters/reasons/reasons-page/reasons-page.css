@@ -1,0 +1,202 @@
+.rs-tabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rs-tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 6px 2px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rs-tab:hover {
+  color: var(--ink);
+}
+
+.rs-tab--active {
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.rs-tab__count {
+  margin-left: 4px;
+  color: var(--ink-faint);
+  font-size: 0.82rem;
+}
+
+.rs-tab--active .rs-tab__count {
+  color: var(--accent);
+}
+
+.rs-grip-cell {
+  width: 28px;
+  text-align: center;
+}
+
+.rs-grip,
+.rs-lock {
+  display: inline-flex;
+  color: var(--ink-faint);
+}
+
+.rs-grip {
+  cursor: grab;
+}
+
+.rs-active {
+  width: 100px;
+}
+
+.rs-count {
+  width: 110px;
+}
+
+.rs-actions {
+  width: 110px;
+}
+
+.rs-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rs-icon,
+.rs-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.rs-icon:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.rs-confirm {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.rs-switch {
+  position: relative;
+  display: inline-block;
+  width: 30px;
+  height: 17px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: var(--line);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.rs-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 36, 58, 0.25);
+  transition: transform 140ms ease;
+}
+
+.rs-switch--on {
+  background: var(--accent);
+}
+
+.rs-switch--on::after {
+  transform: translateX(13px);
+}
+
+.rs-switch--static {
+  cursor: default;
+}
+
+.rs-switch--locked {
+  opacity: 0.45;
+}
+
+.rs-switch:disabled {
+  cursor: progress;
+}
+
+.rs-input {
+  width: 100%;
+  max-width: 460px;
+}
+
+.rs-row--dragging > td {
+  background: var(--accent-soft);
+}
+
+.rs-row--editing > td {
+  background: var(--surface-muted);
+}
+
+.rs-row--inactive > td:nth-child(2) {
+  color: var(--ink-faint);
+}
+
+.rs-row--other > td {
+  background: var(--surface);
+}
+
+.rs-system {
+  color: var(--ink-faint);
+  font-size: 0.86rem;
+}
+
+.rs-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.rs-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(420px, 86vw);
+}
+
+.rs-dialog p {
+  margin: 0;
+}
+
+.rs-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rs-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 80;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  padding: 9px 14px;
+  background: var(--dark);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.24);
+}

@@ -1,0 +1,35 @@
+<app-modal [open]="true" [title]="'Cancel the project' | t" (closed)="closed.emit()">
+  <div class="cancel-dialog">
+    <p>
+      @if (projects().length === 1) {
+        {{ 'Project {code} "{name}" moves to the status "Cancelled".' | t: { code: projects()[0].code, name: projects()[0].name } }}
+      } @else {
+        {{ '{count} projects move to the status "Cancelled".' | t: { count: projects().length } }}
+      }
+    </p>
+    <div class="field">
+      <label for="cancelReason">{{ 'Cancellation reason' | t }} <span class="required-mark">*</span></label>
+      <textarea
+        id="cancelReason"
+        class="text-input cancel-dialog__reason"
+        rows="3"
+        maxlength="1000"
+        [class.invalid]="touched() && !reason().trim()"
+        [placeholder]="'Specify the cancellation reason' | t"
+        [ngModel]="reason()"
+        (ngModelChange)="reason.set($event)"
+      ></textarea>
+      @if (touched() && !reason().trim()) {
+        <span class="field-error">{{ 'Enter the cancellation reason' | t }}</span>
+      }
+    </div>
+    <div class="cancel-dialog__actions">
+      <button type="button" class="button button--secondary" [disabled]="busy()" (click)="closed.emit()">
+        {{ 'Close' | t }}
+      </button>
+      <button type="button" class="button button--danger" [disabled]="busy()" (click)="confirm()">
+        {{ 'Cancel the project' | t }}
+      </button>
+    </div>
+  </div>
+</app-modal>

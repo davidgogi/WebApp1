@@ -1,0 +1,49 @@
+<div class="hd-overlay" (click)="closed.emit()"></div>
+<aside class="hd-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Change history' | t">
+  <header class="hd-head">
+    <div>
+      <h2>{{ 'Change history' | t }}</h2>
+      <p>{{ '{p0} · what, who, when, where from' | t: { p0: subtitle() } }}</p>
+    </div>
+    <button type="button" class="hd-close" [attr.aria-label]="'Close' | t" (click)="closed.emit()">
+      <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
+    </button>
+  </header>
+  <div class="hd-body">
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    } @else if (!entries()) {
+      <p class="muted">{{ 'Loading…' | t }}</p>
+    } @else {
+      @for (entry of entries(); track entry.id) {
+        <article class="hd-entry">
+          <div class="hd-meta">
+            <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
+            @if (entry.source) {
+              <span class="hd-source">{{ sourceLabels[entry.source] | t }}</span>
+            }
+          </div>
+          @for (change of entry.changes; track $index) {
+            <p class="hd-line">
+              <strong>{{ fieldLabel(change.field) | t }}:</strong>
+              <span class="hd-from">{{ value(change, change.from) }}</span>
+              →
+              <span>{{ value(change, change.to) }}</span>
+            </p>
+          } @empty {
+            <p class="hd-line">
+              <strong>{{ 'Record' | t }}:</strong>
+              @if (entry.action === createAction()) {
+                — → {{ 'Created' | t }}
+              } @else {
+                {{ 'Changed' | t }}
+              }
+            </p>
+          }
+        </article>
+      } @empty {
+        <p class="muted">{{ 'No changes recorded yet.' | t }}</p>
+      }
+    }
+  </div>
+</aside>

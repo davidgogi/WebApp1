@@ -17,6 +17,13 @@ import { UserRole } from './user-role.enum.js';
 import { User } from './user.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 
+const MODULE_NAMES: Record<string, string> = {
+  wms: 'WMS',
+  store: 'Store',
+  restaurant: 'Restaurant',
+  projects: 'Projects',
+};
+
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
@@ -87,6 +94,11 @@ export class AuthService implements OnModuleInit {
     if (user.company && user.company.status !== CompanyStatus.ACTIVE) {
       throw new UnauthorizedException(
         `${user.company.name}'s access is ${user.company.status === CompanyStatus.SUSPENDED ? 'suspended' : 'cancelled'}. Please contact the app provider.`,
+      );
+    }
+    if (this.moduleRemoved(user)) {
+      throw new UnauthorizedException(
+        `${user.company!.name} no longer has the ${MODULE_NAMES[user.module!] ?? user.module} module, so you can't log in. Please contact your system admin.`,
       );
     }
     const authUser = this.toAuthUser(user);
@@ -176,6 +188,9 @@ export class AuthService implements OnModuleInit {
     if (user.employee?.endDate && user.employee.endDate <= today) {
       return null;
     }
+    if (this.moduleRemoved(user)) {
+      return null;
+    }
     return {
       userId: user.id,
       username: user.username,
@@ -188,5 +203,14 @@ export class AuthService implements OnModuleInit {
       employeeId: user.employeeId,
       language: user.language,
     };
+  }
+
+  private moduleRemoved(user: User): boolean {
+    return (
+      user.role !== UserRole.SYSTEM_ADMIN &&
+      !!user.company &&
+      !!user.module &&
+      !user.company.modules.includes(user.module)
+    );
   }
 }

@@ -1,0 +1,310 @@
+@if (loadError()) {
+  <p class="field-error">{{ loadError() | t }}</p>
+} @else if (!options()) {
+  <p class="muted">{{ 'Loading…' | t }}</p>
+} @else {
+  <form class="request-form" (ngSubmit)="save(canSubmit() ? 'submit' : 'save')" novalidate>
+    @if (request()?.project; as project) {
+      <p class="request-form__note">{{ 'Project {code} was made from this request.' | t: { code: project.code } }}</p>
+    }
+    <div class="form-grid form-grid--two">
+      <div class="field">
+        <label for="requestCode">{{ 'Code' | t }}</label>
+        <input
+          id="requestCode"
+          class="text-input"
+          name="code"
+          maxlength="40"
+          autocomplete="off"
+          [class.invalid]="problem('code')"
+          [ngModel]="draft().code"
+          (ngModelChange)="set('code', $event)"
+        />
+        @if (problem('code'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="requestType">{{ 'Project type' | t }} <span class="required-mark">*</span></label>
+        <select
+          id="requestType"
+          class="text-select"
+          name="type"
+          [class.invalid]="problem('type')"
+          [ngModel]="draft().type"
+          (ngModelChange)="set('type', $event)"
+        >
+          <option value="">{{ 'Choose the type' | t }}</option>
+          @for (type of types(); track type) {
+            <option [value]="type">{{ type | t }}</option>
+          }
+          <option [value]="NEW_TYPE">{{ '+ New type' | t }}</option>
+        </select>
+        @if (draft().type === NEW_TYPE) {
+          <input
+            class="text-input request-form__new-type"
+            name="newType"
+            maxlength="100"
+            autocomplete="off"
+            [class.invalid]="problem('type')"
+            [placeholder]="'Type the new type' | t"
+            [ngModel]="draft().newType"
+            (ngModelChange)="set('newType', $event)"
+          />
+        }
+        @if (problem('type'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label for="requestName">{{ 'Name' | t }} <span class="required-mark">*</span></label>
+        <input
+          id="requestName"
+          class="text-input"
+          name="name"
+          maxlength="200"
+          [class.invalid]="problem('name')"
+          [ngModel]="draft().name"
+          (ngModelChange)="set('name', $event)"
+        />
+        @if (problem('name'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label class="request-form__check">
+          <input
+            type="checkbox"
+            name="isInternal"
+            [ngModel]="draft().isInternal"
+            (ngModelChange)="set('isInternal', $event)"
+          />
+          {{ 'Internal project' | t }}
+        </label>
+      </div>
+
+      @if (draft().isInternal) {
+        <div class="field">
+          <label for="requestInitiator">{{ 'Initiator' | t }} <span class="required-mark">*</span></label>
+          <select
+            id="requestInitiator"
+            class="text-select"
+            name="initiatorId"
+            [class.invalid]="problem('initiatorId')"
+            [ngModel]="draft().initiatorId"
+            (ngModelChange)="set('initiatorId', $event)"
+          >
+            <option value="">{{ 'Choose the initiator' | t }}</option>
+            @for (person of employees(); track person.id) {
+              <option [value]="person.id">{{ person.name }}{{ person.position ? ' · ' + person.position : '' }}</option>
+            }
+          </select>
+          @if (problem('initiatorId'); as message) {
+            <span class="field-error">{{ message | t }}</span>
+          }
+        </div>
+      } @else {
+        <div class="field">
+          <label for="requestClient">{{ 'Client' | t }} <span class="required-mark">*</span></label>
+          <select
+            id="requestClient"
+            class="text-select"
+            name="clientId"
+            [class.invalid]="problem('clientId')"
+            [ngModel]="draft().clientId"
+            (ngModelChange)="set('clientId', $event)"
+          >
+            <option value="">{{ 'Choose a client' | t }}</option>
+            @for (client of clients(); track client.id) {
+              @if (client.status === 'active' || client.id === draft().clientId) {
+                <option [value]="client.id">
+                  {{ client.name }}{{ client.status === 'active' ? '' : ' (' + ('inactive' | t) + ')' }}
+                </option>
+              }
+            }
+          </select>
+          @if (problem('clientId'); as message) {
+            <span class="field-error">{{ message | t }}</span>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="requestResponsible">{{ 'Responsible person' | t }} <span class="required-mark">*</span></label>
+        <div class="person-picker">
+          <button
+            id="requestResponsible"
+            type="button"
+            class="text-select person-picker__button"
+            [class.invalid]="problem('responsibleId')"
+            [disabled]="!isAdmin()"
+            (click)="togglePicker()"
+          >
+            <span>{{ responsible()?.name ?? ('Choose the responsible person' | t) }}</span>
+          </button>
+          @if (pickerOpen()) {
+            <div class="person-picker__panel">
+              <label class="search-input person-picker__search">
+                <lucide-icon [img]="SearchIcon" [size]="14" class="search-input__icon"></lucide-icon>
+                <input
+                  class="text-input"
+                  type="search"
+                  name="responsibleSearch"
+                  autocomplete="off"
+                  [placeholder]="'Search by name…' | t"
+                  [ngModel]="pickerQuery()"
+                  (ngModelChange)="pickerQuery.set($event)"
+                />
+              </label>
+              <div class="person-picker__list">
+                @for (person of foundResponsibles(); track person.id) {
+                  <button
+                    type="button"
+                    class="person-picker__item"
+                    [class.person-picker__item--selected]="person.id === draft().responsibleId"
+                    (click)="pick(person)"
+                  >
+                    <span class="person-picker__text">
+                      <span class="person-picker__name">{{ person.name }}</span>
+                      @if (person.position) {
+                        <span class="person-picker__position">{{ person.position }}</span>
+                      }
+                    </span>
+                    @if (person.id === draft().responsibleId) {
+                      <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+                    }
+                  </button>
+                } @empty {
+                  <p class="person-picker__empty">{{ 'Nobody found' | t }}</p>
+                }
+              </div>
+            </div>
+          }
+        </div>
+        @if (problem('responsibleId'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        } @else if (!isAdmin()) {
+          <span class="field-hint">{{ 'Only an admin can change the responsible person.' | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="requestDeadline">{{ 'Deadline' | t }}</label>
+        <input
+          id="requestDeadline"
+          class="text-input"
+          type="date"
+          name="deadline"
+          [ngModel]="draft().deadline"
+          (ngModelChange)="set('deadline', $event)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="requestEvent">{{ 'Event date' | t }}</label>
+        <input
+          id="requestEvent"
+          class="text-input"
+          type="date"
+          name="eventDate"
+          [ngModel]="draft().eventDate"
+          (ngModelChange)="set('eventDate', $event)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="requestGuests">{{ 'Number of guests' | t }}</label>
+        <input
+          id="requestGuests"
+          class="text-input"
+          name="guests"
+          inputmode="numeric"
+          [class.invalid]="problem('guests')"
+          [ngModel]="draft().guests"
+          (ngModelChange)="set('guests', $event)"
+        />
+        @if (problem('guests'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="requestBudget">{{ 'Estimated budget, ₾' | t }}</label>
+        <input
+          id="requestBudget"
+          class="text-input"
+          name="estimatedBudget"
+          inputmode="decimal"
+          [class.invalid]="problem('estimatedBudget')"
+          [ngModel]="draft().estimatedBudget"
+          (ngModelChange)="set('estimatedBudget', $event)"
+        />
+        @if (problem('estimatedBudget'); as message) {
+          <span class="field-error">{{ message | t }}</span>
+        }
+      </div>
+
+      <div class="field field--full">
+        <label for="requestLocation">{{ 'Location' | t }}</label>
+        <input
+          id="requestLocation"
+          class="text-input"
+          name="location"
+          maxlength="200"
+          [ngModel]="draft().location"
+          (ngModelChange)="set('location', $event)"
+        />
+      </div>
+
+      <div class="field field--full">
+        <label for="requestDescription">{{ 'Description' | t }}</label>
+        <textarea
+          id="requestDescription"
+          class="text-input request-form__description"
+          name="description"
+          maxlength="5000"
+          [ngModel]="draft().description"
+          (ngModelChange)="set('description', $event)"
+        ></textarea>
+      </div>
+    </div>
+
+    <p class="request-form__footnote">
+      {{ '* Required to send for review. A draft can be saved with just the name.' | t }}
+    </p>
+
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    }
+
+    <div class="request-form__actions">
+      @if (request()?.status === 'draft' && !locked()) {
+        <button type="button" class="button button--danger" [disabled]="saving()" (click)="remove()">
+          {{ 'Delete' | t }}
+        </button>
+      }
+      <span class="request-form__spacer"></span>
+      <button type="button" class="button button--secondary" [disabled]="saving()" (click)="cancelled.emit()">
+        {{ 'Cancel' | t }}
+      </button>
+      <button
+        type="button"
+        class="button"
+        [class.button--secondary]="canSubmit()"
+        [class.button--primary]="!canSubmit()"
+        [disabled]="saving()"
+        (click)="save('save')"
+      >
+        {{ 'Save' | t }}
+      </button>
+      @if (canSubmit()) {
+        <button type="button" class="button button--primary" [disabled]="saving()" (click)="save('submit')">
+          {{ 'Send for review' | t }}
+        </button>
+      }
+    </div>
+  </form>
+}

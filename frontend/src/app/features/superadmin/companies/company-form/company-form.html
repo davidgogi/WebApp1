@@ -135,7 +135,7 @@
           @for (module of modules; track module) {
             <div class="module-price" [class.module-price--on]="selected().includes(module)">
               <label class="module-price__head">
-                <input type="checkbox" [checked]="selected().includes(module)" (change)="toggleModule(module)" />
+                <input type="checkbox" [checked]="selected().includes(module)" #box (change)="toggleModule(module, box)" />
                 <strong>{{ moduleLabels[module] | t }}</strong>
               </label>
               @if (selected().includes(module)) {

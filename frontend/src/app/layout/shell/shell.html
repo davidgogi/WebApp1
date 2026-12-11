@@ -310,6 +310,66 @@
         </div>
       }
 
+      @if (showProjects()) {
+        <div class="shell-nav__group">
+          <button
+            type="button"
+            class="shell-nav__button"
+            [class.shell-nav__button--active]="isProjectsActive()"
+            (click)="toggleProjectsMenu()"
+          >
+            <span class="shell-nav__main">
+              <lucide-icon [img]="ProjectsIcon" class="shell-nav__icon" [size]="18"></lucide-icon>
+              @if (isSidebarOpen()) {
+                <span class="shell-nav__label">{{ 'Projects' | t }}</span>
+              }
+            </span>
+            @if (isSidebarOpen()) {
+              <span class="shell-nav__caret">
+                @if (isProjectsExpanded()) {
+                  <lucide-icon [img]="ChevronDownIcon" [size]="14"></lucide-icon>
+                } @else {
+                  <lucide-icon [img]="ChevronRightIcon" [size]="14"></lucide-icon>
+                }
+              </span>
+            }
+          </button>
+
+          @if (isSidebarOpen() && isProjectsExpanded()) {
+            <div class="shell-nav__submenu">
+              <a
+                class="shell-nav__subitem"
+                routerLink="/projects/home"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Home' | t }}
+              </a>
+              <a
+                class="shell-nav__subitem"
+                routerLink="/projects/requests"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Requests' | t }}
+              </a>
+              <a
+                class="shell-nav__subitem"
+                routerLink="/projects/projects"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Projects' | t }}
+              </a>
+              <a
+                class="shell-nav__subitem"
+                routerLink="/projects/reports"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Reports' | t }}
+              </a>
+            </div>
+          }
+        </div>
+      }
+
       @if (showParameters()) {
         <div class="shell-nav__group">
           <button
@@ -344,6 +404,16 @@
               >
                 {{ 'Counterparties' | t }}
               </a>
+              @if (showProjects() && isAdmin()) {
+                <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
+                <a
+                  class="shell-nav__subitem"
+                  routerLink="/parameters/reasons"
+                  routerLinkActive="shell-nav__subitem--active"
+                >
+                  {{ 'Reasons' | t }}
+                </a>
+              }
             </div>
           }
         </div>

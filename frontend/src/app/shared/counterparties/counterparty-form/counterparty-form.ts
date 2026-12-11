@@ -2,6 +2,7 @@ import { Component, OnInit, computed, effect, inject, input, output, signal } fr
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import {
   COUNTERPARTY_HISTORY_ACTIONS,
@@ -34,6 +35,8 @@ export class CounterpartyForm implements OnInit {
   readonly initial = input<Partial<CounterpartyPayload> | null>(null);
   readonly hint = input('');
   readonly supplierOnly = input(false);
+  readonly clientOnly = input(false);
+  readonly createWith = input<((payload: CounterpartyPayload) => Observable<Counterparty>) | null>(null);
   readonly source = input<'form' | 'rs'>('form');
   readonly startTab = input<'main' | 'contacts'>('main');
   readonly saved = output<Counterparty>();
@@ -104,7 +107,9 @@ export class CounterpartyForm implements OnInit {
         ? counterpartyTypeOf({ isSupplier: values.isSupplier, isClient: values.isClient })
         : this.supplierOnly()
           ? 'supplier'
-          : '',
+          : this.clientOnly()
+            ? 'client'
+            : '',
     );
     this.deferredPayment.set(!!values?.deferredPaymentDays);
     this.deferredPaymentDays.set(values?.deferredPaymentDays ?? null);
@@ -258,9 +263,12 @@ export class CounterpartyForm implements OnInit {
       })),
     };
     const id = this.counterparty()?.id;
+    const createWith = this.createWith();
     const request = id
       ? this.counterpartyService.update(id, payload)
-      : this.counterpartyService.create({ ...payload, source: this.source() });
+      : createWith
+        ? createWith(payload)
+        : this.counterpartyService.create({ ...payload, source: this.source() });
     this.isSaving.set(true);
     this.formError.set('');
     this.contactError.set('');
