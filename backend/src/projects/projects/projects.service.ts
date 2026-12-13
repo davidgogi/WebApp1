@@ -97,6 +97,8 @@ export interface ProjectView {
   createdAt: Date;
   createdByName: string;
   version: number;
+  /** The manager, the assistant managers and admins. Team members only read. */
+  canEdit: boolean;
 }
 
 export interface ProjectOptions {
@@ -156,11 +158,12 @@ export class ProjectsService {
       relations: RELATIONS,
       order: { startDate: 'ASC', code: 'ASC' },
     });
-    return projects.map((project) => this.toView(project, this.seesBudget(actor)));
+    return projects.map((project) => this.toView(project, this.canEdit(actor, project)));
   }
 
   async get(actor: AuthUser, id: string): Promise<ProjectView> {
-    return this.toView(await this.findEntity(actor, id), this.seesBudget(actor));
+    const project = await this.findEntity(actor, id);
+    return this.toView(project, this.canEdit(actor, project));
   }
 
   async options(actor: AuthUser): Promise<ProjectOptions> {
@@ -281,12 +284,13 @@ export class ProjectsService {
   }
 
   async update(actor: AuthUser, id: string, dto: UpdateProjectDto): Promise<ProjectView> {
-    const project = await this.findEntity(actor, id);
+    const project = await this.findEditable(actor, id);
     const before = this.snapshot(this.toView(project, true));
     const statusBefore = project.status;
     const clientBefore = project.clientId;
     const initiatorBefore = project.initiatorId;
-    if (dto.managerId !== undefined && dto.managerId !== project.managerId) {
+    const managerChanged = dto.managerId !== undefined && dto.managerId !== project.managerId;
+    if (managerChanged) {
       if (!this.isAdmin(actor)) {
         throw new ForbiddenException('Only an admin can give a project to another manager');
       }
@@ -330,6 +334,12 @@ export class ProjectsService {
     if (project.status !== statusBefore) {
       project.statusChangedAt = new Date();
     }
+    // Nobody is on a team twice: a member who becomes manager or assistant leaves the team list.
+    const staff = new Set([
+      project.managerId,
+      ...(assistantIds ?? (project.assistants ?? []).map((assistant) => assistant.employeeId)),
+    ]);
+    const promoted = (project.members ?? []).filter((member) => staff.has(member.employeeId));
     await this.dataSource.transaction(async (manager) => {
       const [locked] = await manager.query(
         'SELECT version FROM projects WHERE company_id = $1 AND id = $2 FOR UPDATE',
@@ -357,10 +367,27 @@ export class ProjectsService {
       if (assistantIds) {
         await manager.delete(ProjectAssistant, { companyId: actor.companyId!, projectId: id });
         await this.saveAssistants(manager, actor, id, assistantIds);
+      } else if (managerChanged) {
+        // The new manager may have been an assistant: nobody is both.
+        await manager.delete(ProjectAssistant, {
+          companyId: actor.companyId!,
+          projectId: id,
+          employeeId: project.managerId,
+        });
+      }
+      if (promoted.length) {
+        await manager.delete(ProjectMember, { companyId: actor.companyId!, id: In(promoted.map((member) => member.id)) });
       }
     });
     const view = await this.get(actor, id);
-    const changes = this.diff(before, this.snapshot(view));
+    const changes: AuditChange[] = [
+      ...this.diff(before, this.snapshot(view)),
+      ...promoted.map((member) => ({
+        field: 'team',
+        from: `${this.toPerson(member.employee!).name} (${member.role})`,
+        to: null,
+      })),
+    ];
     if (changes.length) {
       const onlyStatus = changes.length === 1 && changes[0].field === 'status';
       await this.audit.record(
@@ -378,6 +405,10 @@ export class ProjectsService {
 
   async remove(actor: AuthUser, id: string): Promise<void> {
     const project = await this.findEntity(actor, id);
+    // Its request is Approved for good, so it would be left without a project.
+    if (project.requestId) {
+      throw new ConflictException('This project came from a request. Cancel it instead');
+    }
     await this.projectsRepository.delete({ companyId: actor.companyId!, id });
     await this.audit.record(actor, 'project.delete', `Deleted project ${project.code} ${project.name}`, undefined, {
       entityId: id,
@@ -386,9 +417,9 @@ export class ProjectsService {
   }
 
   async history(actor: AuthUser, id: string): Promise<ProjectHistoryEntry[]> {
-    await this.findEntity(actor, id);
+    const project = await this.findEntity(actor, id);
     const entries = await this.audit.history(actor, id, 'project');
-    const hidden = this.seesBudget(actor) ? [] : ['estimatedBudget'];
+    const hidden = this.canEdit(actor, project) ? [] : ['estimatedBudget'];
     return entries
       .map((entry) => ({
         entry,
@@ -407,9 +438,9 @@ export class ProjectsService {
   }
 
   async addMember(actor: AuthUser, id: string, dto: AddMemberDto): Promise<ProjectView> {
-    const project = await this.findEntity(actor, id);
+    const project = await this.findEditable(actor, id);
     const employee = await this.employeesRepository.findOneBy({ companyId: actor.companyId!, id: dto.employeeId });
-    if (!employee || employee.role === EmployeeRole.SYSTEM_ADMIN || employee.status !== EmployeeStatus.ACTIVE) {
+    if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
       throw new BadRequestException('Choose an active employee of your company');
     }
     const name = this.toPerson(employee).name;
@@ -437,7 +468,7 @@ export class ProjectsService {
   }
 
   async removeMember(actor: AuthUser, id: string, memberId: string): Promise<ProjectView> {
-    const project = await this.findEntity(actor, id);
+    const project = await this.findEditable(actor, id);
     const member = (project.members ?? []).find((entry) => entry.id === memberId);
     if (!member) {
       throw new NotFoundException(`Team member ${memberId} not found`);
@@ -524,16 +555,32 @@ export class ProjectsService {
     }
   }
 
-  private seesBudget(actor: AuthUser): boolean {
-    return isAtLeast(actor, UserRole.MANAGER);
-  }
-
   private readsAll(actor: AuthUser): boolean {
     return this.isAdmin(actor) || actor.role === UserRole.VIEWER;
   }
 
   private isAdmin(actor: AuthUser): boolean {
     return isAtLeast(actor, UserRole.MODULE_ADMIN);
+  }
+
+  private runs(actor: AuthUser, project: Project): boolean {
+    return (
+      project.managerId === actor.employeeId ||
+      (project.assistants ?? []).some((assistant) => assistant.employeeId === actor.employeeId)
+    );
+  }
+
+  /** Also decides who sees the estimated budget. */
+  private canEdit(actor: AuthUser, project: Project): boolean {
+    return this.isAdmin(actor) || (isAtLeast(actor, UserRole.MANAGER) && this.runs(actor, project));
+  }
+
+  private async findEditable(actor: AuthUser, id: string): Promise<Project> {
+    const project = await this.findEntity(actor, id);
+    if (!this.canEdit(actor, project)) {
+      throw new ForbiddenException('Your role cannot do this');
+    }
+    return project;
   }
 
   private async visibleIds(actor: AuthUser): Promise<string[] | null> {
@@ -545,7 +592,8 @@ export class ProjectsService {
     }
     const rows: { id: string }[] = await this.projectsRepository.query(
       `SELECT id FROM projects WHERE company_id = $1 AND manager_id = $2
-       UNION SELECT project_id FROM project_assistants WHERE company_id = $1 AND employee_id = $2`,
+       UNION SELECT project_id FROM project_assistants WHERE company_id = $1 AND employee_id = $2
+       UNION SELECT project_id FROM project_members WHERE company_id = $1 AND employee_id = $2`,
       [actor.companyId, actor.employeeId],
     );
     return rows.map((row) => row.id);
@@ -559,8 +607,8 @@ export class ProjectsService {
     const visible =
       !!project &&
       (this.readsAll(actor) ||
-        project.managerId === actor.employeeId ||
-        (project.assistants ?? []).some((assistant) => assistant.employeeId === actor.employeeId));
+        this.runs(actor, project) ||
+        (project.members ?? []).some((member) => member.employeeId === actor.employeeId));
     if (!project || !visible) {
       throw new NotFoundException(`Project ${id} not found`);
     }
@@ -604,7 +652,7 @@ export class ProjectsService {
       throw new BadRequestException('Choose a manager');
     }
     if (!(await this.eligibleManagers(actor)).some((employee) => employee.id === managerId)) {
-      throw new ConflictException('The manager must be an active Projects manager or the system admin');
+      throw new ConflictException('The manager must be an active Projects manager or admin');
     }
     return managerId;
   }
@@ -619,7 +667,7 @@ export class ProjectsService {
     const kept = new Set(current.map((assistant) => assistant.employeeId));
     const eligible = new Set((await this.eligibleManagers(actor)).map((employee) => employee.id));
     if (wanted.some((id) => !eligible.has(id) && !kept.has(id))) {
-      throw new ConflictException('Assistant managers must be active Projects managers or the system admin');
+      throw new ConflictException('Assistant managers must be active Projects managers or admins');
     }
     return wanted;
   }
@@ -677,7 +725,7 @@ export class ProjectsService {
   async eligibleManagers(actor: AuthUser): Promise<Employee[]> {
     const employees = await this.employeesRepository.find({
       where: [
-        { companyId: actor.companyId!, role: EmployeeRole.MANAGER, module: AppModuleName.PROJECTS },
+        { companyId: actor.companyId!, role: In([EmployeeRole.ADMIN, EmployeeRole.MANAGER]), module: AppModuleName.PROJECTS },
         { companyId: actor.companyId!, role: EmployeeRole.SYSTEM_ADMIN },
       ],
       order: { firstName: 'ASC', lastName: 'ASC' },
@@ -700,7 +748,7 @@ export class ProjectsService {
     return withPosition ? { id: employee.id, name, position: employee.position } : { id: employee.id, name };
   }
 
-  private toView(project: Project, withBudget: boolean): ProjectView {
+  private toView(project: Project, canEdit: boolean): ProjectView {
     return {
       id: project.id,
       code: project.code,
@@ -730,7 +778,7 @@ export class ProjectsService {
       endDate: project.endDate,
       eventDate: project.eventDate,
       guests: project.guests,
-      ...(withBudget ? { estimatedBudget: project.estimatedBudget } : {}),
+      ...(canEdit ? { estimatedBudget: project.estimatedBudget } : {}),
       location: project.location,
       description: project.description,
       cancelReason: project.cancelReason,
@@ -738,6 +786,7 @@ export class ProjectsService {
       version: project.version,
       createdAt: project.createdAt,
       createdByName: project.createdByName,
+      canEdit,
     };
   }
 }

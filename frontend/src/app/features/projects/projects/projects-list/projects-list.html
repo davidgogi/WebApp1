@@ -164,8 +164,8 @@
                 @for (project of group.shown; track project.id) {
                   <tr
                     class="pj-row"
-                    [attr.draggable]="grouping() === 'status' && canEdit()"
-                    [class.pj-row--draggable]="grouping() === 'status' && canEdit()"
+                    [attr.draggable]="grouping() === 'status' && project.canEdit"
+                    [class.pj-row--draggable]="grouping() === 'status' && project.canEdit"
                     [class.pj-row--dragging]="dragging()?.id === project.id"
                     (dragstart)="onDragStart($event, project)"
                     (dragend)="onDragEnd()"
@@ -216,7 +216,7 @@
                         }
                         @case ('status') {
                           <td class="pj-status-cell">
-                            @if (canEdit()) {
+                            @if (project.canEdit) {
                             <button
                               type="button"
                               class="pj-badge pj-badge--{{ project.status }}"

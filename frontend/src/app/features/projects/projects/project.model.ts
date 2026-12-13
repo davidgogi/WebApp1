@@ -80,6 +80,8 @@ export interface Project {
   createdAt: string;
   createdByName: string;
   version: number;
+  /** False for team members and viewers: they only read. */
+  canEdit: boolean;
 }
 
 export interface ProjectOptions {

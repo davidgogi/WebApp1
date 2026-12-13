@@ -600,7 +600,7 @@ submodules are planned, so keep to the structure below.
     - **Client or internal**: **client** (a counterparty marked client, active when picked; composite
       FK, `ON DELETE RESTRICT`), or **Internal project** (`is_internal`) with an **initiator** (any active
       HR employee, shown as "name · position"; DB check `project_client_or_initiator`).
-    - **People**: **project manager** (an active Projects manager or the system admin's employee row)
+    - **People**: **project manager** (an active Projects manager, Projects module admin or the system admin's employee row)
       and **assistant managers** (`project_assistants`, the same pool, composite FKs).
     - **Status** and dates: **status** `planned` / `in_progress` / `completed` / `cancelled`;
       **priority** low / medium (default) / high; **start date** (required); optional **end date**
@@ -612,7 +612,7 @@ submodules are planned, so keep to the structure below.
       budget** (mockup P1g, 2026-12-11; `estimated_budget` numeric(14,2), migration
       `ProjectEstimatedBudget`, ₾, ≥ 0, 2 decimals, set in the form). Mockup: "visible only with the right
       to see budget amounts"; there are no per-field permissions, so for now **manager and up** see it
-      (a manager only has his own projects anyway) and **viewers never get it**: the API leaves
+      (only on projects they run: not as a team member) and **viewers never get it**: the API leaves
       `estimatedBudget` out of the list / project and drops budget lines from their history.
       On the list it is a column hidden by default, switched on with **Columns** (see below), last,
       **left-aligned** like every number (the user's choice over the
@@ -622,6 +622,9 @@ submodules are planned, so keep to the structure below.
   - **Access**: `@Access(projects)`, manager and up.
     - **Admins** (module admin, system admin) see and change all projects, pick any eligible manager and
       delete (with a confirmation).
+    - **Team members** (any role on the team) see the project **read-only**, without the estimated
+      budget (the API returns `canEdit: false`; writes are 403). Nobody is on a team twice: a member
+      who becomes manager or assistant manager is moved off the team list (recorded in History).
     - A **manager** sees and changes the projects where he is the manager or an assistant manager. A
       project he adds is his. He can't change the manager (403; the form shows the field locked with a
       lock icon) and can't delete. Someone else's project is a 404.
@@ -739,7 +742,9 @@ submodules are planned, so keep to the structure below.
       Status Under review → Approved and Project — → code).
       `PATCH {status: 'approved'}` is refused (409), only an admin can do it and only from **Under
       review** (since R3; before, any open request), one project per request, and once it has a project the request's
-      status is locked and it can't be deleted. The project page's Details and the Projects list's
+      status is locked and it can't be deleted. **That project can't be deleted either** (409, "This
+      project came from a request. Cancel it instead"), or the request would stay Approved with no
+      project. The project page's Details and the Projects list's
       Request column show the request code (links to `/projects/requests?open=<id>`, which opens its
       side panel);
       the Requests list has an optional Project column.
@@ -967,6 +972,33 @@ Read this before adding any module, endpoint or page.
   main (WH-MAIN-01..05: Tbilisi, Rustavi, Batumi, Kutaisi, Gori); the rest are sales warehouses. The new logins are in `demo company logins.txt` in the repo root;
   the older Demo Company logins (system admin, Giorgi = WMS admin, Levan = WMS manager) weren't
   changed. Apple no longer exists.
+- **Projects sample data on the home laptop** (2026-12-12): in the company **Demo** (system admin
+  `admin.demo`; **not** "Demo Company"), made through the API as the system admin, following the role
+  hierarchy; no code or migration changed. **The database is not in git, so a push / pull does not carry
+  it.** Contents: *5 people* (module Projects, personal IDs 01401000101–105, emails
+  `<first>.<last>@demo-projects.test`): Nino Beridze (module admin, Head of Projects), Giorgi Kapanadze,
+  Mariam Lomidze and Davit Chkheidze (managers), Ana Tsiklauri (viewer, Accountant); logins
+  `projects-admin.demo.7892`, `projects-manager.demo.6656` / `.2464` / `.9050`, `projects-viewer.demo.2038`
+  (passwords were shown once; HR → Reset password gives new ones). *8 clients*: TBC Bank 204854595, Silk
+  Road Group 204900123, Wissol Group 204550391, Gudauri Resort LLC 405112233, Tbilisi City Hall
+  202222333, Nutsa Gelashvili 01001055512 and Lasha & Eka Wedding 01001077788 (individuals), Caucasus
+  Sound & Light 405998877 (client **and** supplier). *The default reasons* (3 rejection, 3 loss), created
+  by the first read. *9 requests* REQ-2026-001…009: draft 1, under review 4, to clarify 1, rejected 1, lost
+  1 (with reasons and comments), approved 1 (REQ-004, whose project is PRJ-001). *12 projects*
+  PRJ-2026-001…012: planned 5, in progress 3, completed 3, cancelled 1 (with a reason); PRJ-010 is
+  internal (initiator Nino); managers Giorgi / Mariam / Davit; assistants on 001, 002, 003 and 011; team
+  members on 003 (Nino, Ana), 004 (Mariam) and 011 (Ana); estimated budgets on all. List the rest with
+  `select code, name, status from projects` / `project_requests`. **The office laptop is different**: its
+  company is Demo Company, with its own Projects data (28 projects from 2026-12-10 / 11) and logins in
+  `admin democompany den2d8dw2n.txt`. To get this data there, pick one on purpose: (a) leave that
+  database alone and treat this as a separate copy; (b) `data:export` here and `data:import -- --yes`
+  there (same rows, ids and password hashes, but it **replaces everything** on that laptop, and the audit
+  log isn't exported); (c) re-create it through the API in the order used here: HR people
+  (`POST /hr/employees`, then `POST /hr/employees/:id/credentials` for the logins) → clients
+  (`POST /parameters/counterparties`) → `GET /projects/reasons` → requests (as each manager; the admin moves
+  them to clarifying / rejected / lost with `PATCH`) → projects (`POST /projects/projects`; the approved
+  one with `requestId`) → team members (`POST /projects/projects/:id/members`). The throwaway scripts
+  lived in the session scratchpad and were **not** saved in the repo.
 
 ## Tenant isolation: what is left
 

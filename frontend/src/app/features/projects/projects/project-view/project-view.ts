@@ -114,7 +114,7 @@ export class ProjectView {
   protected readonly savingMember = signal(false);
 
   protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
-  protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'manager'));
+  protected readonly canEdit = computed(() => this.project()?.canEdit ?? false);
   protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'parameters'));
 
   protected readonly target = computed(() => {

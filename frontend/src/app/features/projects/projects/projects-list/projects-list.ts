@@ -428,7 +428,7 @@ export class ProjectsList implements OnInit {
   }
 
   protected onDragStart(event: DragEvent, project: Project): void {
-    if (this.grouping() !== 'status' || !this.canEdit()) {
+    if (this.grouping() !== 'status' || !project.canEdit) {
       event.preventDefault();
       return;
     }
