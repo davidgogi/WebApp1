@@ -132,15 +132,21 @@
                     }
                     @case ('role') {
                       <td>
-                        <span
-                          class="badge"
-                          [class.badge--admin]="employee.role !== null"
-                          [class.badge--staff]="employee.role === null"
-                        >
-                          {{ (employee.role ? roleLabels[employee.role] : 'No role') | t }}
-                        </span>
-                        @if (employee.module && isSystemAdmin()) {
-                          <div class="cell-sub">{{ moduleLabels[employee.module] | t }}</div>
+                        @for (membership of employee.modules; track membership.module) {
+                          <div class="employee-membership">
+                            <span
+                              class="badge"
+                              [class.badge--admin]="membership.role !== null"
+                              [class.badge--staff]="membership.role === null"
+                            >
+                              {{ (membership.role ? roleLabels[membership.role] : 'No role') | t }}
+                            </span>
+                            @if (showModules()) {
+                              <span class="cell-sub">{{ moduleLabels[membership.module] | t }}</span>
+                            }
+                          </div>
+                        } @empty {
+                          <span class="badge badge--staff">{{ 'No role' | t }}</span>
                         }
                       </td>
                     }
@@ -159,7 +165,7 @@
                               {{ 'Reset password' | t }}
                             </button>
                           </div>
-                          @if (employee.module === 'store') {
+                          @if (hasStoreRole(employee)) {
                             <div>
                               <button
                                 type="button"
@@ -219,10 +225,34 @@
                     </button>
                     <button
                       type="button"
-                      class="icon-action icon-action--danger"
+                      class="icon-action"
                       [disabled]="!canManage(employee)"
+                      [title]="(canManage(employee) ? 'Edit' : 'You cannot change this person') | t"
+                      (click)="openEditForm(employee)"
+                    >
+                      <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
+                    </button>
+                    @if (isSystemAdmin()) {
+                      <button
+                        type="button"
+                        class="icon-action"
+                        [title]="'Modules and roles' | t"
+                        (click)="openModules(employee)"
+                      >
+                        <lucide-icon [img]="ModulesIcon" [size]="18"></lucide-icon>
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="icon-action icon-action--danger"
+                      [disabled]="!canRemove(employee)"
                       [title]="
-                        (canManage(employee) ? 'Remove' : 'You cannot remove this person') | t
+                        (canRemove(employee)
+                          ? 'Remove'
+                          : employee.alsoElsewhere
+                            ? 'This person also works in another module. Only the system admin can remove them.'
+                            : 'You cannot remove this person'
+                        ) | t
                       "
                       (click)="deleteEmployee(employee)"
                     >
@@ -250,9 +280,13 @@
         <div>
           <dt>{{ 'Role' | t }}</dt>
           <dd>
-            {{ (person.role ? roleLabels[person.role] : 'No role') | t }}
-            @if (person.module) {
-              · {{ moduleLabels[person.module] | t }}
+            @for (membership of person.modules; track membership.module) {
+              <div>
+                {{ (membership.role ? roleLabels[membership.role] : 'No role') | t }}
+                · {{ moduleLabels[membership.module] | t }}
+              </div>
+            } @empty {
+              {{ 'No role' | t }}
             }
           </dd>
         </div>
@@ -269,21 +303,20 @@
       @if (viewError()) {
         <p class="field-error">{{ viewError() | t }}</p>
       } @else if (viewPlaces(); as places) {
-        @if (places.kind === null) {
-          <p class="page-description">{{ 'This person belongs to no store or warehouse.' | t }}</p>
-        } @else {
-          @if (person.role === 'manager' || places.manages.length > 0) {
+        @for (group of places.groups; track group.kind) {
+          @let groupRole = roleIn(person, group.kind === 'store' ? 'store' : 'wms');
+          @if (groupRole === 'manager' || group.manages.length > 0) {
             <div>
               <h3 class="card-title">
                 {{
-                  (places.kind === 'store' ? 'Manages these stores' : 'Manages these warehouses')
+                  (group.kind === 'store' ? 'Manages these stores' : 'Manages these warehouses')
                     | t
                 }}
               </h3>
-              @if (places.manages.length === 0) {
+              @if (group.manages.length === 0) {
                 <p class="page-description">
                   {{
-                    (places.kind === 'store'
+                    (group.kind === 'store'
                       ? 'No store yet. The Store admin picks the manager on Store → Stores.'
                       : 'No warehouse yet. The WMS admin picks the manager on WMS → Warehouses.'
                     ) | t
@@ -292,7 +325,7 @@
               } @else {
                 <table class="data-table">
                   <tbody>
-                    @for (place of places.manages; track place.id) {
+                    @for (place of group.manages; track place.id) {
                       <tr>
                         <td class="cell-strong">
                           @if (place.code) {
@@ -308,20 +341,20 @@
               }
             </div>
           }
-          @if (places.worksIn.length > 0 || person.role === 'cashier') {
+          @if (group.worksIn.length > 0 || groupRole === 'cashier') {
             <div>
               <h3 class="card-title">
                 {{
-                  (places.kind === 'store' ? 'Works in these stores' : 'Works in these warehouses')
+                  (group.kind === 'store' ? 'Works in these stores' : 'Works in these warehouses')
                     | t
                 }}
               </h3>
-              @if (places.worksIn.length === 0) {
+              @if (group.worksIn.length === 0) {
                 <p class="page-description">{{ 'None.' | t }}</p>
               } @else {
                 <table class="data-table">
                   <tbody>
-                    @for (place of places.worksIn; track place.id) {
+                    @for (place of group.worksIn; track place.id) {
                       <tr>
                         <td class="cell-strong">
                           @if (place.code) {
@@ -337,30 +370,32 @@
               }
             </div>
           }
-          @if (person.role === 'admin') {
+          @if (groupRole === 'admin') {
             <p class="page-description">
               {{
-                (places.kind === 'store'
+                (group.kind === 'store'
                   ? "A module admin works with all of the company's stores."
                   : "A module admin works with all of the company's warehouses."
                 ) | t
               }}
             </p>
           } @else if (
-            places.manages.length === 0 &&
-            places.worksIn.length === 0 &&
-            person.role !== 'manager' &&
-            person.role !== 'cashier'
+            group.manages.length === 0 &&
+            group.worksIn.length === 0 &&
+            groupRole !== 'manager' &&
+            groupRole !== 'cashier'
           ) {
             <p class="page-description">
               {{
-                (places.kind === 'store'
+                (group.kind === 'store'
                   ? 'Not linked to any store.'
                   : 'Not linked to any warehouse.'
                 ) | t
               }}
             </p>
           }
+        } @empty {
+          <p class="page-description">{{ 'This person belongs to no store or warehouse.' | t }}</p>
         }
       } @else {
         <p class="page-description">{{ 'Loading…' | t }}</p>
@@ -374,9 +409,13 @@
   }
 </app-modal>
 
-<app-modal [open]="isAddOpen()" [title]="'Add employee' | t" (closed)="closeAddForm()">
-  <form class="page-stack" [formGroup]="form" (ngSubmit)="addEmployee()" novalidate>
-    @if (quickAdd) {
+<app-modal
+  [open]="isAddOpen()"
+  [title]="(editingEmployee() ? 'Edit employee' : 'Add employee') | t"
+  (closed)="closeAddForm()"
+>
+  <form class="page-stack" [formGroup]="form" (ngSubmit)="submitForm()" novalidate>
+    @if (quickAdd && !editingEmployee()) {
       <p class="field-hint">
         {{
           'Quick add (temporary): fill in first name, position, role and where they work. The greyed-out fields are filled with random data.'
@@ -473,6 +512,7 @@
         }
       </div>
 
+      @if (!editingEmployee()) {
       <div class="field">
         <label for="role"
           >{{ 'Role' | t }}
@@ -486,11 +526,13 @@
         </select>
       </div>
 
-      @if (isSystemAdmin()) {
+      @if (showModules()) {
         <div class="field">
           <label for="module">{{ 'Module' | t }}</label>
           <select id="module" class="text-select" formControlName="module">
-            <option [ngValue]="null">{{ '— None —' | t }}</option>
+            @if (isSystemAdmin()) {
+              <option [ngValue]="null">{{ '— None —' | t }}</option>
+            }
             @for (module of availableModules(); track module) {
               <option [value]="module">{{ moduleLabels[module] | t }}</option>
             }
@@ -531,7 +573,7 @@
               </label>
             } @empty {
               <span class="field-hint">{{
-                (isManager()
+                (managesHere()
                   ? placeKind() === 'store'
                     ? "You don't manage any stores yet."
                     : "You don't manage any warehouses yet."
@@ -543,6 +585,7 @@
             }
           </div>
         </div>
+      }
       }
 
       <div class="field">
@@ -601,7 +644,11 @@
         {{ 'Cancel' | t }}
       </button>
       <button type="submit" class="button button--primary" [disabled]="isSaving()">
-        {{ isSaving() ? ('Adding…' | t) : ('Add employee' | t) }}
+        @if (editingEmployee()) {
+          {{ isSaving() ? ('Saving…' | t) : ('Save' | t) }}
+        } @else {
+          {{ isSaving() ? ('Adding…' | t) : ('Add employee' | t) }}
+        }
       </button>
     </div>
   </form>
@@ -612,3 +659,88 @@
   [title]="'Login ready' | t"
   (closed)="credentials.set(null)"
 />
+
+<app-modal
+  [open]="editingModules() !== null"
+  [title]="'Modules and roles' | t"
+  (closed)="editingModules.set(null)"
+>
+  @if (editingModules(); as person) {
+    <div class="page-stack">
+      <p class="page-description">
+        {{
+          '{name} can work in several modules, with a role in each. A role gives a login and access to that module; a module without a role only lists the person there (for example on project teams).'
+            | t: { name: person.firstName + ' ' + person.lastName }
+        }}
+      </p>
+      @if (modulesLoading()) {
+        <p class="page-description">{{ 'Loading…' | t }}</p>
+      }
+      <div class="em-rows">
+        @for (row of moduleRows(); track row.module) {
+          <div class="em-row" [class.em-row--on]="row.on">
+            <label class="em-row__module">
+              <input
+                type="checkbox"
+                [checked]="row.on"
+                (change)="updateRow(row.module, { on: !row.on })"
+              />
+              {{ moduleLabels[row.module] | t }}
+            </label>
+            <select
+              class="text-select em-row__role"
+              [disabled]="!row.on"
+              [value]="row.role ?? ''"
+              (change)="updateRow(row.module, { role: $any($event.target).value || null })"
+              [attr.aria-label]="'Role' | t"
+            >
+              <option value="">{{ 'No role' | t }}</option>
+              @for (role of rolesFor(row.module); track role) {
+                <option [value]="role" [selected]="row.role === role">{{ roleLabels[role] | t }}</option>
+              }
+            </select>
+            @if (row.on && (row.module === 'store' || row.module === 'wms')) {
+              <div class="em-row__places">
+                <span class="field-label">
+                  {{ (row.module === 'store' ? 'Stores this person works in' : 'Warehouses this person works in') | t }}
+                </span>
+                <div class="chip-list">
+                  @for (place of placesFor(row.module); track place.id) {
+                    <label class="check-chip" [class.check-chip--on]="row.placeIds.includes(place.id)">
+                      <input
+                        type="checkbox"
+                        [checked]="row.placeIds.includes(place.id)"
+                        (change)="toggleRowPlace(row, place.id)"
+                      />
+                      {{ place.name }}
+                    </label>
+                  } @empty {
+                    <span class="field-hint">{{
+                      (row.module === 'store' ? 'The company has no stores yet.' : 'The company has no warehouses yet.') | t
+                    }}</span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+      @if (modulesError()) {
+        <p class="field-error">{{ modulesError() | t }}</p>
+      }
+      <div class="button-row form-actions">
+        <button type="button" class="button button--outline" (click)="editingModules.set(null)">
+          {{ 'Cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          [disabled]="modulesSaving()"
+          (click)="saveModules()"
+        >
+          {{ (modulesSaving() ? 'Saving…' : 'Save') | t }}
+        </button>
+      </div>
+    </div>
+  }
+</app-modal>

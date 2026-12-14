@@ -6,10 +6,8 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { AppModuleName } from '../companies/app-module.enum.js';
 import { Company } from '../companies/company.entity.js';
 import { Employee } from '../hr/employees/employee.entity.js';
-import { UserRole } from './user-role.enum.js';
 
 @Entity({ name: 'users' })
 export class User {
@@ -24,17 +22,6 @@ export class User {
 
   @Column({ name: 'display_name' })
   displayName!: string;
-
-  @Column({ type: 'enum', enum: UserRole, enumName: 'user_role' })
-  role!: UserRole;
-
-  @Column({
-    type: 'enum',
-    enum: AppModuleName,
-    enumName: 'app_module',
-    nullable: true,
-  })
-  module!: AppModuleName | null;
 
   @Column({ name: 'company_id', type: 'uuid' })
   companyId!: string;

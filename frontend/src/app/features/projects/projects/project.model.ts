@@ -88,6 +88,7 @@ export interface ProjectOptions {
   clients: ProjectClient[];
   managers: ProjectPerson[];
   employees: ProjectPerson[];
+  team: ProjectPerson[];
   types: string[];
   memberRoles: string[];
   nextCode: string;

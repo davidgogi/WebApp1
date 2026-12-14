@@ -105,6 +105,7 @@ export interface ProjectOptions {
   clients: ProjectClient[];
   managers: ProjectPerson[];
   employees: ProjectPerson[];
+  team: ProjectPerson[];
   types: string[];
   memberRoles: string[];
   nextCode: string;
@@ -191,6 +192,7 @@ export class ProjectsService {
       clients: clients.map((client) => this.toClient(client)),
       managers: (await this.eligibleManagers(actor)).map((employee) => this.toPerson(employee)),
       employees: employees.map((employee) => this.toPerson(employee, true)),
+      team: (await this.teamPool(actor)).map((employee) => this.toPerson(employee, true)),
       types: [...POPULAR_PROJECT_TYPES, ...own],
       memberRoles: (
         await this.projectsRepository.query(
@@ -439,9 +441,9 @@ export class ProjectsService {
 
   async addMember(actor: AuthUser, id: string, dto: AddMemberDto): Promise<ProjectView> {
     const project = await this.findEditable(actor, id);
-    const employee = await this.employeesRepository.findOneBy({ companyId: actor.companyId!, id: dto.employeeId });
-    if (!employee || employee.status !== EmployeeStatus.ACTIVE) {
-      throw new BadRequestException('Choose an active employee of your company');
+    const employee = (await this.teamPool(actor, dto.employeeId))[0];
+    if (!employee) {
+      throw new BadRequestException('Choose an active employee who works in Projects or in no module');
     }
     const name = this.toPerson(employee).name;
     const onTeam =
@@ -722,11 +724,28 @@ export class ProjectsService {
     }
   }
 
+  private async teamPool(actor: AuthUser, id?: string): Promise<Employee[]> {
+    const query = this.employeesRepository
+      .createQueryBuilder('employee')
+      .where('employee.company_id = :companyId', { companyId: actor.companyId })
+      .andWhere(
+        `(EXISTS (SELECT 1 FROM employee_modules m WHERE m.company_id = employee.company_id AND m.employee_id = employee.id AND m.module = :projects)
+          OR NOT EXISTS (SELECT 1 FROM employee_modules m WHERE m.company_id = employee.company_id AND m.employee_id = employee.id))`,
+        { projects: AppModuleName.PROJECTS },
+      )
+      .orderBy('employee.first_name', 'ASC')
+      .addOrderBy('employee.last_name', 'ASC');
+    if (id) {
+      query.andWhere('employee.id = :id', { id });
+    }
+    return (await query.getMany()).filter((employee) => employee.status === EmployeeStatus.ACTIVE);
+  }
+
   async eligibleManagers(actor: AuthUser): Promise<Employee[]> {
     const employees = await this.employeesRepository.find({
       where: [
-        { companyId: actor.companyId!, role: In([EmployeeRole.ADMIN, EmployeeRole.MANAGER]), module: AppModuleName.PROJECTS },
-        { companyId: actor.companyId!, role: EmployeeRole.SYSTEM_ADMIN },
+        { companyId: actor.companyId!, modules: { module: AppModuleName.PROJECTS, role: In([EmployeeRole.ADMIN, EmployeeRole.MANAGER]) } },
+        { companyId: actor.companyId!, isSystemAdmin: true },
       ],
       order: { firstName: 'ASC', lastName: 'ASC' },
     });

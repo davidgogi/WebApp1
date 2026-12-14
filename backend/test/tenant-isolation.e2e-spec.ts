@@ -757,6 +757,25 @@ describe('tenant isolation', () => {
     );
   });
 
+  it("nobody can change the modules of the other company's people or link theirs to the other company's places", async () => {
+    expectRefused(
+      await call('PUT', `/hr/employees/${b.cashierEmployeeId}/modules`, a.systemAdmin, {
+        modules: [{ module: 'projects', role: 'manager' }],
+      }),
+      b,
+    );
+    expectRefused(
+      await call('PUT', `/hr/employees/${a.cashierEmployeeId}/modules`, a.systemAdmin, {
+        modules: [{ module: 'store', role: 'cashier', workplaceIds: [b.storeId] }],
+      }),
+      b,
+    );
+    const modulesOfB = (await call('GET', `/hr/employees/${b.cashierEmployeeId}`, b.systemAdmin)).body as {
+      modules: { module: string; role: string | null }[];
+    };
+    expect(modulesOfB.modules).toEqual([{ module: 'store', role: 'cashier' }]);
+  });
+
   it("the other company's ids cannot be used in your own data", async () => {
     expectRefused(
       await call('POST', `/wms/categories/${b.categoryId}/groups`, a.wmsAdmin, { name: 'planted' }),
@@ -1068,6 +1087,7 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM sales WHERE id = $1', [b.saleId])).toBe(0);
       expect(await count('SELECT count(*) FROM register_sessions WHERE id = $1', [b.sessionId])).toBe(0);
       expect(await count('SELECT count(*) FROM stores WHERE id = $1', [b.storeId])).toBe(0);
+      expect(await count('SELECT count(*) FROM employee_modules WHERE employee_id = $1', [b.cashierEmployeeId])).toBe(0);
       expect(await count('SELECT count(*) FROM projects WHERE id = $1', [b.projectId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_requests WHERE id = $1', [b.requestId])).toBe(0);
       expect(await count('SELECT count(*) FROM request_reasons WHERE id = $1', [b.reasonId])).toBe(0);

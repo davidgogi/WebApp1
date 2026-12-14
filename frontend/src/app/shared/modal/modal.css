@@ -7,6 +7,12 @@
   background: var(--surface);
   color: var(--ink-strong);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+}
+
+.modal[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .modal::backdrop {
@@ -16,7 +22,8 @@
 .modal__panel {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 32px);
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .modal__header {
@@ -36,6 +43,7 @@
 }
 
 .modal__body {
+  min-height: 0;
   padding: 14px 16px 16px;
   overflow-y: auto;
 }

@@ -74,7 +74,7 @@ export class StoresService {
   ): Promise<{ managers: PersonRef[]; warehouses: WarehouseOption[] }> {
     const [people, warehouses, stores] = await Promise.all([
       this.employeesRepository.find({
-        where: { companyId: actor.companyId!, module: AppModuleName.STORE },
+        where: { companyId: actor.companyId!, modules: { module: AppModuleName.STORE, role: EmployeeRole.MANAGER } },
         order: { firstName: 'ASC', lastName: 'ASC' },
       }),
       this.warehousesRepository.find({
@@ -95,7 +95,6 @@ export class StoresService {
 
     return {
       managers: active
-        .filter((p) => p.role === EmployeeRole.MANAGER)
         .map(toPerson),
       warehouses: warehouses.map((warehouse) => ({
         ...toWarehouseRef(warehouse),
@@ -280,8 +279,7 @@ export class StoresService {
       where: {
         id: managerId,
         companyId: actor.companyId!,
-        module: AppModuleName.STORE,
-        role: EmployeeRole.MANAGER,
+        modules: { module: AppModuleName.STORE, role: EmployeeRole.MANAGER },
       },
     });
     if (!manager) {

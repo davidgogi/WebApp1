@@ -12,6 +12,9 @@ projects-admin.democompany.5283 bcxufunr6p projects admin
 projects-manager.democompany.1935 shpsh8drcu projects manager
 projects-manager.democompany.8307 ghg22fr3gt projects manager
 projects-manager.democompany.6313 3cqk7gbvxd projects manager
+projects-manager.democompany.3455 gvc6w9uah3 projects manager (Giorgi Beridze)
+projects-manager.democompany.7424 ykjmbvjtmx projects manager (Salome Abashidze)
+projects-viewer.democompany.6571 jdqwmh6s8m projects viewer (Tornike Kvaratskhelia)
 
 admin.xxx 42bzuc3dck XXX sys admin
 wms-admin.xxx.4050 e2yfjxupsj wms admin

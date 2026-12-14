@@ -65,3 +65,52 @@
 .employee-form-grid__wide {
   grid-column: 1 / -1;
 }
+
+.employee-membership {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.employee-membership + .employee-membership {
+  margin-top: 4px;
+}
+
+.em-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.em-row {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.em-row + .em-row {
+  border-top: 1px solid var(--line);
+}
+
+.em-row__module {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.em-row:not(.em-row--on) .em-row__module {
+  font-weight: 400;
+}
+
+.em-row__places {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

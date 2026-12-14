@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 import { Credentials } from '../../../core/auth/auth.model';
-import { CreateEmployeePayload, Employee, Workplaces } from './employee.model';
+import { CreateEmployeePayload, Employee, ModuleAssignment, Workplaces } from './employee.model';
 
 const API_URL = `${API_BASE_URL}/hr/employees`;
 
@@ -19,6 +19,14 @@ export class EmployeeService {
 
   create(payload: CreateEmployeePayload): Observable<Employee> {
     return this.http.post<Employee>(API_URL, payload);
+  }
+
+  update(id: string, payload: Partial<CreateEmployeePayload>): Observable<Employee> {
+    return this.http.patch<Employee>(`${API_URL}/${id}`, payload);
+  }
+
+  setModules(id: string, modules: ModuleAssignment[]): Observable<{ employee: Employee; credentials: Credentials | null }> {
+    return this.http.put<{ employee: Employee; credentials: Credentials | null }>(`${API_URL}/${id}/modules`, { modules });
   }
 
   workplaces(id: string): Observable<Workplaces> {

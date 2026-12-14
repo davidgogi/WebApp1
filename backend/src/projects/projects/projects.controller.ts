@@ -29,7 +29,7 @@ export class ProjectsController {
   }
 
   @Post('clients')
-  @Roles(...atLeast(UserRole.MANAGER))
+  @Roles(...ADMIN_ROLES)
   createClient(@CurrentUser() user: AuthUser, @Body() dto: CreateCounterpartyDto): Promise<Counterparty> {
     return this.projectsService.createClient(user, dto);
   }

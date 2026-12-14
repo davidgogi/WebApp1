@@ -293,7 +293,7 @@ export class WarehouseExcelService {
 
   private async wmsManagers(actor: AuthUser): Promise<Employee[]> {
     const managers = await this.employeesRepository.find({
-      where: { companyId: actor.companyId!, role: EmployeeRole.MANAGER, module: AppModuleName.WMS },
+      where: { companyId: actor.companyId!, modules: { module: AppModuleName.WMS, role: EmployeeRole.MANAGER } },
       order: { firstName: 'ASC', lastName: 'ASC' },
     });
     return managers.filter((manager) => manager.status === EmployeeStatus.ACTIVE);

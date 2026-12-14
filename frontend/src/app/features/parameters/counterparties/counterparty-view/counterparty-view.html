@@ -22,10 +22,10 @@
         >
           <lucide-icon [img]="HistoryIcon" [size]="16"></lucide-icon>
         </button>
-        <button type="button" class="button button--primary" (click)="openForm()">
+        @if (canEdit()) {<button type="button" class="button button--primary" (click)="openForm()">
           <lucide-icon [img]="EditIcon" [size]="16"></lucide-icon>
           {{ 'Edit' | t }}
-        </button>
+        </button>}
       </div>
     }
   </div>
@@ -123,9 +123,9 @@
               <header class="cp-section__header">
                 <h2 class="cp-section__title">{{ 'Main details' | t }}</h2>
                 @if (editing() !== 'main') {
-                  <button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('main')">
+                  @if (canEdit()) {<button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('main')">
                     {{ 'Change' | t }}
-                  </button>
+                  </button>}
                 }
               </header>
               @if (editing() === 'main' && draft(); as d) {
@@ -263,7 +263,7 @@
                     <dt>{{ 'Category' | t }}</dt>
                     <dd>{{ counterparty.category ?? '—' }}</dd>
                   </div>
-                  @if (counterparty.isClient) {
+                  @if (counterparty.isClient && canEdit()) {
                     <div>
                       <dt>{{ 'Deferred payment' | t }}</dt>
                       <dd>
@@ -296,9 +296,9 @@
               <header class="cp-section__header">
                 <h2 class="cp-section__title">{{ 'Contact and address' | t }}</h2>
                 @if (editing() !== 'contact') {
-                  <button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('contact')">
+                  @if (canEdit()) {<button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('contact')">
                     {{ 'Change' | t }}
-                  </button>
+                  </button>}
                 }
               </header>
               @if (editing() === 'contact' && draft(); as d) {
@@ -371,6 +371,7 @@
               }
             </section>
 
+@if (canEdit()) {
             <section class="cp-section">
               <header class="cp-section__header">
                 <h2 class="cp-section__title">{{ 'Bank accounts' | t }}</h2>
@@ -453,6 +454,7 @@
                 <p class="field-error cp-accounts__error">{{ accountError() | t }}</p>
               }
             </section>
+}
           }
           @case ('projects') {
             <div class="cp-tab-head">
@@ -628,6 +630,7 @@
             </dl>
           </section>
         }
+@if (canEdit()) {
         <section class="cp-side-card">
           <h2 class="cp-side-card__title">
             {{ 'Files' | t }}
@@ -667,6 +670,7 @@
             }
           </ul>
         </section>
+}
         <section class="cp-side-card">
           <h2 class="cp-side-card__title">{{ 'Activity' | t }}</h2>
           <p class="cp-empty">{{ 'No activity yet.' | t }}</p>

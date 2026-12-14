@@ -27,13 +27,19 @@ submodules are planned, so keep to the structure below.
   [incl. "No role"], "Add employee" modal, remove; a new person appears in the table at once). Fields:
   first name, last name, personal ID [11 digits, unique per company], email, phone, date of
   birth, hire date, optional end date, **position** [free text: developer, worker, ...; its own table
-  column, independent of the role], and an optional **role** [`admin` = module admin / `manager` /
-  `cashier`] with a module [`wms`/`store`/`restaurant`/`projects`, required with a role; cashiers are Store
-  only]. Roles are only about permissions and views: **a person with no role has no access to the
-  app** (no login, no module unless a module admin/manager added them). Anyone with a role gets a
+  column, independent of the role] and **modules with a role in each** (see "Modules and roles per
+  person" under Accounts: one person can be e.g. a Store cashier and a Projects manager). The Add form
+  gives one module + an optional role [`admin` = module admin / `manager` / `cashier` / `viewer`;
+  cashiers are Store only, viewers Projects only]; more modules only through the system admin's
+  **Modules and roles** pop-up on the row. Roles are only about permissions and views: **a person with
+  no role anywhere has no access to the app** (no login). Anyone with a role gets a
   login automatically when added (credentials shown once); "Create login"/"Reset password" on a row
-  covers people who lost the password. The module under the role badge is shown only to the system
-  admin (everyone else only sees their own module, so it would repeat). **Status**
+  covers people who lost the password. **Edit** (pencil on the row, 2026-12-14) opens the Add pop-up in
+  edit mode with the personal fields only (no role / module / workplaces, no quick-add filling;
+  `PATCH /hr/employees/:id`, allowed for whoever may change that person, see `assertCanChange`); the
+  audit entry lists the changed fields (`changes` lines), and an unchanged save writes nothing. An end
+  date today or earlier makes the person former and closes their login. The Role column lists one badge per module; the module name
+  next to it is shown to the system admin and to people who run HR for several modules. **Status**
   (`active`/`former`, Georgian გათავისუფლებული = Former) is NOT stored: it's computed from the end
   date (former once the end date is today or past) in the entity's `@AfterLoad` hook and mirrored
   live in the form. All fields except end date are required for new employees (the backend enforces
@@ -405,8 +411,15 @@ submodules are planned, so keep to the structure below.
   cross-company test.
   **Always included, like RS, and not separated by module** (the user's agreement): the system admin
   and every module admin see and edit all of the company's counterparties (`@Access('parameters')`); hiding
-  them by module would cause duplicates or "already exists" errors about invisible rows. Managers
-  and cashiers have no page; WMS managers get id + name + code from `GET /parameters/counterparties/supplier-options`
+  them by module would cause duplicates or "already exists" errors about invisible rows.
+  **Managers read them** (2026-12-14, the user's decision): Store, WMS and Projects managers get
+  Parameters → Counterparties **read-only** (`inModule` gives `parameters` to any manager role; only the
+  list, `GET :id` and `GET :id/history` are `atLeast(MANAGER)`, everything else stays admin). They see the
+  whole company list (not scoped to their projects), but `forReader` drops the client / supplier terms and
+  the old bank account field, History leaves out bank-account and document entries, and they get no
+  bank accounts, files, categories, Import / Export, Add / Edit / Change / Delete (greyed out with "Only
+  admins can change counterparties"). Clicking a client on a project or request opens this page for them.
+  Reasons stays admin-only. Cashiers and viewers have no page; WMS managers also get id + name + code from `GET /parameters/counterparties/supplier-options`
   (`@Access(WMS)`). Every change is audited. Products and receipts still use `supplier_id` (only
   entries marked supplier can be picked); a counterparty on products or receipts must stay a supplier and
   can't be deleted (set it Inactive). Clients are **only a list so far**: nothing uses them yet.
@@ -628,9 +641,10 @@ submodules are planned, so keep to the structure below.
     - A **manager** sees and changes the projects where he is the manager or an assistant manager. A
       project he adds is his. He can't change the manager (403; the form shows the field locked with a
       lock icon) and can't delete. Someone else's project is a 404.
-    - Managers have no Counterparties page; they add a client only through the form's **"+ New
-      counterparty"**: the shared counterparty form with `clientOnly` + `createWith`, posting to `POST
-      /projects/projects/clients`, which always creates an active client only.
+    - Managers read Counterparties but can't add one (2026-12-14, the user's decision): the form's
+      **"+ New counterparty"** (the shared counterparty form with `clientOnly` + `createWith`, `POST
+      /projects/projects/clients`, always an active client only) is **admins only**; managers pick
+      existing clients.
     - `GET /projects/projects/options` gives clients, eligible managers, active employees, types,
       `nextCode` and `self` (the caller's employee id, the default manager for a manager).
   - **Page** (P1): groups by status in a fixed order (Planned, In progress, Completed, Cancelled;
@@ -787,8 +801,11 @@ submodules are planned, so keep to the structure below.
     assistant managers and **team members** (`project_members`, `project-member.entity.ts`: employee +
     a role typed per project, e.g. Designer, with suggestions from the company's used roles in
     `options.memberRoles`; the user's choice over the HR position). "+" / "×" for whoever may edit the
-    project (`POST /projects/projects/:id/members`, `DELETE .../members/:memberId`); someone already
-    manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
+    project (`POST /projects/projects/:id/members`, `DELETE .../members/:memberId`); the pool is
+    `options.team` (2026-12-14): active people **in the Projects module (any role, or none) or in no
+    module at all**, so a Store cashier only appears once the system admin ticks Projects for them
+    (`ProjectsService.teamPool`, also enforced on add); the initiator list (`options.employees`) still
+    offers every active employee. Someone already manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
     CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
     `projects:tasksView`) and "No tasks on this project yet": tasks, stages, Kanban and timeline come
     later. Timeline, Budget and Files say "Coming soon".
@@ -799,7 +816,8 @@ submodules are planned, so keep to the structure below.
     (`project.status` when only the status changed, else `project.update`; nothing when nothing
     changed); team changes are `project.member_add` / `member_remove` with field `team`. The drawer shows
     "Field: old → new" (labels, enum values and dates translated / formatted in the browser), "Record: —
-    → Created" for `project.create`, and a source badge (form = UI). Entries before 2026-12-10 have no
+    → Created" for `project.create`; the subtitle is "<name> · what, who, when". No source badge (removed
+    2026-12-14 per the P3c remark; requests' drawer too), though `audit_log.source` is still recorded. Entries before 2026-12-10 have no
     lines ("Record: Changed"). The counterparty History is still a pop-up, not this drawer.
   - The **counterparty page** (Projects variant) now uses real projects (P5, 2026-12-10): the Projects
     tab (count in the tab) lists the client's projects (internal ones never: they have no client), with
@@ -857,11 +875,39 @@ Read this before adding any module, endpoint or page.
   migration moved the existing superuser across with the same id and password.
 - **Roles** (`auth/user-role.enum.ts`): `superuser` (a platform admin, see above; no company; own area), `system_admin` (whole
   company: HR + every bought module), `module_admin` (one module + HR limited to that module's people),
-  `manager`, `cashier` and `viewer` (one module only, never HR; `viewer` is Projects-only and read-only). Everyone, the system admin included, is an
+  `manager`, `cashier` and `viewer` (never HR except Store / WMS managers; `viewer` is Projects-only and read-only). Everyone, the system admin included, is an
   `Employee` + a `User` (login) linked by `users.employee_id`. Employees without a login are normal
-  (people without a role). The system admin's employee row (role `system_admin`, no module) is created
+  (people without a role). The system admin's employee row (`employees.is_system_admin`) is created
   with the company (migration `SystemAdminBecomesEmployee` linked the older ones); it exists so he can own
   register shifts, and HR hides it (not listed, 404 on open / change / delete, not counted).
+- **Modules and roles per person** (2026-12-14, the user's decision, "aim for a big company"; migration
+  `EmployeeModules`, which is also in `runDataMigrations`): `employee_modules` (`EmployeeModule`,
+  composite key `(employee_id, module)` + `company_id`, composite FK to the employee, RLS) holds one row
+  per module a person works in, with a **role per module** (enum `employee_role`: admin / manager /
+  cashier / viewer, or null = member only: listed in that module, e.g. for project teams, no access).
+  `employees.role` / `employees.module` and `users.role` / `users.module` were **dropped**: a `User` is
+  only the login, roles come from the memberships (`AuthService.toAuthUser` → `AuthUser.roles`, a map
+  module → `UserRole`, only modules the company still has). `AuthUser.role` / `module` are the
+  **role in the module of the current request**: the guard reads the controller's `@Access(...)` and
+  `inModule(user, module)` (`auth/access.ts`) gives a copy with that module's role, so every service's
+  `actor.role` / `isAtLeast(actor, ...)` / `@Roles` keeps working per module (a Store cashier who is a
+  Projects manager is a cashier in Store and a manager in Projects). HR: the highest admin role, else
+  a Store / WMS manager role; RS / Parameters: any module admin role; no `@Access`: the **primary**
+  role (highest rank, also used for the login name and the landing page). The session sends `roles`;
+  the frontend mirrors it: `AuthService.sessionUser()` is the whole session, `user()` is
+  `inModule(session, module of the current URL)` (set at `GuardsCheckStart`), `accessGuard` checks the
+  target module, and anything about **another** module must ask `inModule(user, 'wms' | ...)` (the
+  sidebar's per-module checks, counterparty and RS pages do). Only the **system admin** changes
+  memberships (`PUT /hr/employees/:id/modules`, the "Modules and roles" pop-up: tick modules, a role
+  each, stores / warehouses for Store / WMS; giving the first role issues the login at once, removing
+  the last deletes it). It refuses dropping the WMS / Store manager role while the person manages
+  warehouses / stores, the Store role while their register is open, and the Projects admin / manager
+  role while they run projects / requests (manager, assistant, responsible). Others add people only
+  to their own modules (a module picker appears when they run HR for several). HR shows a non-system
+  admin only the memberships in their own modules (`alsoElsewhere` / `roleElsewhere` flags); a person
+  with a role in another module can only be changed by the system admin, and one with any other
+  module can't be removed by them. Removing a module from the company drops only that role: a person
+  with another role keeps logging in.
 - **Role hierarchy** (2026-12-03, the user's decision; it overrides older notes in this file that say
   "read-only for the system admin", "WMS / Store admin only", "managers only", "can't sell"):
   `viewer < cashier < manager < module_admin < system_admin`. Each role can do everything the roles below it can,
@@ -875,7 +921,7 @@ Read this before adding any module, endpoint or page.
   the system admin's register PIN (it needs the current one).
 - **Who adds whom**: the superuser creates a company (and its system admin's login) in the superuser
   area. Everyone who has HR can add people **without a role** (no app access). Each role gives only roles
-  **below its own** and changes only people below its own role (`resolveRoleAndModule` /
+  **below its own** and changes only people below its own role, per module (`assertRoleFits` /
   `assertCanChange` by rank): the system admin gives module admin, manager, cashier (any bought module;
   his role-less people may have a module or none); a module admin gives manager or cashier (Store only)
   in his own module; a Store manager gives cashier; a WMS manager no role. Nobody gives `system_admin`.
@@ -885,8 +931,8 @@ Read this before adding any module, endpoint or page.
   Logins: username + one-time password, stored only as a scrypt hash ("Reset password" gets a new
   one). No emails yet: credentials are shown on screen. Manager-scoped HR knows about the Store and
   Warehouse entities (`store_employees`, `warehouse_employees`), a deliberate exception to module
-  independence. There is no edit form
-  for employees yet, so a role can't be changed after creation (remove and re-add).
+  independence. Personal fields change through Edit on the row; modules and roles through the system
+  admin's Modules and roles pop-up.
 - **Scoping rules, enforced in the backend** (the frontend only hides things):
   - `auth/auth.guard.ts` is a global guard. Controllers declare `@Access('hr' | 'rs' | 'parameters' | 'wms' | 'store' |
     'restaurant')` (company must have bought the module and the user must work in it, see
@@ -948,8 +994,8 @@ Read this before adding any module, endpoint or page.
   backend reads the company's modules on every request, and the company shell re-reads the session
   (`AuthService.refresh` → `GET /auth/me`) at start, every 30 s and when the window gets focus, so a
   bought module appears in the sidebar without logging out; a removed one disappears and its page
-  sends the user to their landing page. **Removing a module** closes the logins of everyone whose role is in it
-  (module admin, manager, cashier; `AuthService.moduleRemoved`): login is refused with "<company> no
+  sends the user to their landing page. **Removing a module** closes the logins of everyone whose only role is in it
+  (module admin, manager, cashier, viewer; `AuthService.removedModule`; people with a role in another module just lose that one): login is refused with "<company> no
   longer has the <module> module, so you can't log in. Please contact your system admin." and open
   sessions get 401 at their next request. Their HR rows and data stay; selling the module again
   opens the logins again. The system admin only loses the module's pages. Unticking WMS in the
@@ -989,7 +1035,10 @@ Read this before adding any module, endpoint or page.
   internal (initiator Nino); managers Giorgi / Mariam / Davit; assistants on 001, 002, 003 and 011; team
   members on 003 (Nino, Ana), 004 (Mariam) and 011 (Ana); estimated budgets on all. List the rest with
   `select code, name, status from projects` / `project_requests`. **The office laptop is different**: its
-  company is Demo Company, with its own Projects data (28 projects from 2026-12-10 / 11) and logins in
+  company is Demo Company, with its own Projects data (28 projects from 2026-12-10 / 11; on 2026-12-14 grown through the API to
+  9 Projects people incl. managers Giorgi Beridze / Salome Abashidze, viewer Tornike Kvaratskhelia and
+  two role-less team members, 13 clients, requests REQ-2026-001…011 in every status [001 approved →
+  PRJ-2026-029] and projects up to PRJ-2026-035 with assistants and team members) and logins in
   `admin democompany den2d8dw2n.txt`. To get this data there, pick one on purpose: (a) leave that
   database alone and treat this as a separate copy; (b) `data:export` here and `data:import -- --yes`
   there (same rows, ids and password hashes, but it **replaces everything** on that laptop, and the audit
@@ -1097,7 +1146,7 @@ browser in localStorage). **English text is the key**: there are no message ids.
   by following the hierarchy, call the API as each role, then delete the company. Never use the
   seeded or real test companies (Apple, Demo Company) for that, and clean up anything you add.
   For UI checks, headless Chrome through the DevTools protocol worked well.
-- Not built yet: editing an employee (so a role can't change after creation), voiding a sale (a
+- Not built yet: voiding a sale (a
   wrong scan is undone by a manager's return), real invites / email / auth,
   per-store or per-warehouse editing of members from the admin pages, the empty shells (all Restaurant
   pages), and write-offs / stock counts (see WMS stock → Roadmap). POS: no
@@ -1263,7 +1312,7 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   **Adopting old databases**: a database built by `synchronize` (has `companies`, no rows in
   `migrations`) is brought up to date once more with backfill + `synchronize` and every migration is
   marked done without running (`fake`). Migrations that move data (suppliers → partners → counterparties, group text
-  → `product_groups`, superuser → `platform_admins`) run their `up` first (`runDataMigrations`), because `synchronize` would
+  → `product_groups`, superuser → `platform_admins`, employee role / module → `employee_modules`) run their `up` first (`runDataMigrations`), because `synchronize` would
   otherwise lose that data: **add any new data-moving migration to that list.** This laptop's database was adopted on 2026-11-06 (backup
   before it: `pg_dump` in the session scratchpad); the test cluster's database and other laptops
   adopt themselves at their next startup. Delete that path (and `company-id-backfill.ts`) once every

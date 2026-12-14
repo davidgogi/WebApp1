@@ -3,5 +3,4 @@ export enum EmployeeRole {
   MANAGER = 'manager',
   CASHIER = 'cashier',
   VIEWER = 'viewer',
-  SYSTEM_ADMIN = 'system_admin',
 }

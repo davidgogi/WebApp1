@@ -30,7 +30,7 @@ import {
   vatLabel,
 } from '../../../../shared/counterparties/counterparty.model';
 import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
-import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
+import { canAccessModule, inModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CounterpartyForm } from '../../../../shared/counterparties/counterparty-form/counterparty-form';
 import { Modal } from '../../../../shared/modal/modal';
@@ -183,7 +183,8 @@ export class CounterpartyView implements OnInit {
   protected readonly isClient = computed(() => !!this.counterparty()?.isClient);
   protected readonly projectStatusLabels = COUNTERPARTY_PROJECT_STATUS_LABELS;
   protected readonly hasProjects = computed(() => canAccessModule(this.auth.user(), 'projects'));
-  protected readonly seesBudget = computed(() => this.hasProjects() && isAtLeast(this.auth.user(), 'manager'));
+  protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
+  protected readonly seesBudget = computed(() => this.hasProjects() && isAtLeast(inModule(this.auth.user(), 'projects'), 'manager'));
   protected readonly projects = signal<CounterpartyProject[] | null>(null);
   protected readonly activeProjects = computed(
     () => this.projects()?.filter((p) => p.status === 'planned' || p.status === 'in_progress') ?? [],
@@ -505,8 +506,10 @@ export class CounterpartyView implements OnInit {
       },
       error: () => this.errorMessage.set('Could not load the counterparty.'),
     });
-    this.loadDocuments();
-    this.loadAccounts();
+    if (this.canEdit()) {
+      this.loadDocuments();
+      this.loadAccounts();
+    }
     this.loadHistory();
     if (this.hasProjects()) {
       this.counterpartyService.projects(this.id()).subscribe({

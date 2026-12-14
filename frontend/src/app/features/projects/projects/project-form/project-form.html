@@ -93,7 +93,7 @@
       </div>
 
       @if (draft().isInternal) {
-        <div class="field field--full">
+        <div class="field">
           <label for="projectInitiator">{{ 'Initiator' | t }} <span class="required-mark">*</span></label>
           <select
             id="projectInitiator"
@@ -113,24 +113,24 @@
           }
         </div>
       } @else {
-        <div class="field field--full">
+        <div class="field">
           <label for="projectClient">{{ 'Client' | t }} <span class="required-mark">*</span></label>
-          <div class="project-form__client-row">
-            <div class="client-picker" (click)="$event.stopPropagation()">
-              <lucide-icon class="client-picker__icon" [img]="SearchIcon" [size]="14"></lucide-icon>
-              <input
-                id="projectClient"
-                class="text-input"
-                name="clientQuery"
-                autocomplete="off"
-                [class.invalid]="problem('clientId')"
-                [placeholder]="'Search by name or identification code' | t"
-                [ngModel]="clientText()"
-                (ngModelChange)="typeClient($event)"
-                (focus)="openClients($event)"
-                (click)="openClients($event)"
-              />
-              @if (clientOpen()) {
+          <div class="client-picker" (click)="$event.stopPropagation()">
+            <input
+              id="projectClient"
+              class="text-input"
+              name="clientQuery"
+              autocomplete="off"
+              [class.invalid]="problem('clientId')"
+              [placeholder]="'Search by name or identification code' | t"
+              [ngModel]="clientText()"
+              (ngModelChange)="typeClient($event)"
+              (focus)="openClients($event)"
+              (click)="openClients($event)"
+            />
+            <lucide-icon class="client-picker__chevron" [img]="ChevronIcon" [size]="14"></lucide-icon>
+            @if (clientOpen()) {
+              <div class="client-picker__panel">
                 <ul class="client-picker__list" role="listbox">
                   @for (client of foundClients(); track client.id) {
                     <li>
@@ -140,10 +140,6 @@
                         [class.client-picker__option--active]="client.id === draft().clientId"
                         (click)="pickClient(client)"
                       >
-                        <lucide-icon
-                          [img]="client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
-                          [size]="14"
-                        ></lucide-icon>
                         <span class="client-picker__name">{{ client.name }}</span>
                         <span class="client-picker__code">{{ client.identificationCode }}</span>
                       </button>
@@ -152,11 +148,13 @@
                     <li class="client-picker__empty">{{ 'No clients found' | t }}</li>
                   }
                 </ul>
-              }
-            </div>
-            <button type="button" class="button button--secondary" (click)="newClientOpen.set(true)">
-              {{ '+ New counterparty' | t }}
-            </button>
+                @if (isAdmin()) {
+                  <button type="button" class="client-picker__new" (click)="newClientOpen.set(true); clientOpen.set(false)">
+                    {{ '+ New counterparty' | t }}
+                  </button>
+                }
+              </div>
+            }
           </div>
           @if (problem('clientId'); as message) {
             <span class="field-error">{{ message | t }}</span>
@@ -194,7 +192,7 @@
         }
       </div>
 
-      <div class="field">
+      <div class="field field--full">
         <label for="projectAssistants">{{ 'Assistant managers' | t }}</label>
         <select
           #assistantSelect

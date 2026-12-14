@@ -3,7 +3,7 @@
   <header class="hd-head">
     <div>
       <h2>{{ 'Change history' | t }}</h2>
-      <p>{{ '{p0} · what, who, when, where from' | t: { p0: subtitle() } }}</p>
+      <p>{{ '{p0} · what, who, when' | t: { p0: subtitle() } }}</p>
     </div>
     <button type="button" class="hd-close" [attr.aria-label]="'Close' | t" (click)="closed.emit()">
       <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
@@ -19,9 +19,6 @@
         <article class="hd-entry">
           <div class="hd-meta">
             <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
-            @if (entry.source) {
-              <span class="hd-source">{{ sourceLabels[entry.source] | t }}</span>
-            }
           </div>
           @for (change of entry.changes; track $index) {
             <p class="hd-line">

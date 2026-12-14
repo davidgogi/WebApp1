@@ -10,8 +10,9 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { LucideAngularModule, Package, Plus, Search, Trash2 } from 'lucide-angular';
+import { Blocks, LucideAngularModule, Package, PenLine, Plus, Search, Trash2 } from 'lucide-angular';
 import { AppModule, Credentials, MODULE_LABELS, Role } from '../../../../core/auth/auth.model';
+import { rolesOf } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CredentialsModal } from '../../../../shared/credentials-modal/credentials-modal';
 import { Modal } from '../../../../shared/modal/modal';
@@ -22,7 +23,10 @@ import {
   Employee,
   EmployeeRole,
   EmployeeStatus,
+  ModuleAssignment,
+  ROLE_RANKS,
   Workplaces,
+  rolesForModule,
 } from '../employee.model';
 import { EmployeeService } from '../employee.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -104,48 +108,60 @@ export class EmployeesList implements OnInit {
   private readonly storeService = inject(StoreService);
   private readonly warehouseService = inject(WarehouseService);
 
-  protected readonly isSystemAdmin = computed(() => this.auth.user()?.role === 'system_admin');
+  protected readonly isSystemAdmin = computed(() => this.auth.sessionUser()?.role === 'system_admin');
   protected readonly isManager = computed(() => this.auth.user()?.role === 'manager');
+  private readonly actorRoles = computed(() => {
+    const user = this.auth.sessionUser();
+    return user ? rolesOf(user) : {};
+  });
+  protected readonly hrModules = computed<AppModule[]>(() => {
+    if (this.isSystemAdmin()) {
+      return this.auth.sessionUser()?.companyModules ?? [];
+    }
+    const roles = this.actorRoles();
+    return (Object.keys(MODULE_LABELS) as AppModule[]).filter(
+      (module) =>
+        roles[module] === 'module_admin' ||
+        (roles[module] === 'manager' && (module === 'store' || module === 'wms')),
+    );
+  });
+  protected readonly showModules = computed(() => this.isSystemAdmin() || this.hrModules().length > 1);
 
   protected readonly places = signal<{ id: string; name: string }[]>([]);
   protected readonly placeIds = signal<string[]>([]);
-  protected readonly workModule = signal<AppModule | null>(this.auth.user()?.module ?? null);
+  protected readonly workModule = signal<AppModule | null>(this.isSystemAdmin() ? null : (this.hrModules()[0] ?? null));
+  protected readonly managesHere = computed(() => {
+    const module = this.workModule();
+    return !this.isSystemAdmin() && !!module && this.actorRoles()[module] === 'manager';
+  });
   protected readonly placeKind = computed(() =>
     this.workModule() === 'wms' ? 'warehouse' : 'store',
   );
   protected readonly showPlaces = computed(
     () => this.workModule() === 'store' || this.workModule() === 'wms',
   );
-  protected readonly ownModule = computed(() => this.auth.user()?.module ?? null);
-  protected readonly availableModules = computed<AppModule[]>(
-    () => this.auth.user()?.companyModules ?? [],
-  );
+  protected readonly ownModule = computed(() => this.hrModules()[0] ?? null);
+  protected readonly availableModules = computed<AppModule[]>(() => this.hrModules());
   protected readonly availableRoles = computed<EmployeeRole[]>(() => {
-    const user = this.auth.user();
-    switch (user?.role) {
-      case 'system_admin':
-        return ['admin', 'manager', 'cashier', 'viewer'];
-      case 'module_admin':
-        return user.module === 'store'
-          ? ['manager', 'cashier']
-          : user.module === 'projects'
-            ? ['manager', 'viewer']
-            : ['manager'];
-      default:
-        return user?.module === 'store' ? ['cashier'] : [];
+    if (this.isSystemAdmin()) {
+      return ['admin', 'manager', 'cashier', 'viewer'];
     }
+    const module = this.workModule();
+    return module ? this.rolesGivenIn(module) : [];
   });
 
   protected readonly filterRoles = computed<EmployeeRole[]>(() => {
-    switch (this.auth.user()?.role) {
-      case 'system_admin':
-        return ['admin', 'manager', 'cashier', 'viewer'];
-      case 'module_admin':
-        return this.auth.user()?.module === 'projects' ? ['manager', 'viewer'] : ['manager', 'cashier'];
-      default:
-        return [];
+    if (this.isSystemAdmin()) {
+      return ['admin', 'manager', 'cashier', 'viewer'];
     }
+    const roles = new Set(this.hrModules().flatMap((module) => this.rolesGivenIn(module)));
+    return (['admin', 'manager', 'cashier', 'viewer'] as EmployeeRole[]).filter((role) => roles.has(role));
   });
+
+  private rolesGivenIn(module: AppModule): EmployeeRole[] {
+    const rank = rankOfUser(this.isSystemAdmin() ? 'system_admin' : this.actorRoles()[module]);
+    return rolesForModule(module).filter((role) => ROLE_RANKS[role] + 1 < rank);
+  }
 
   protected readonly credentials = signal<Credentials | null>(null);
   protected readonly loginError = signal('');
@@ -153,6 +169,9 @@ export class EmployeesList implements OnInit {
   protected readonly PlusIcon = Plus;
   protected readonly SearchIcon = Search;
   protected readonly ViewIcon = Package;
+  protected readonly ModulesIcon = Blocks;
+  protected readonly EditIcon = PenLine;
+  protected readonly editingEmployee = signal<Employee | null>(null);
   protected readonly DeleteIcon = Trash2;
   protected readonly viewing = signal<Employee | null>(null);
   protected readonly viewPlaces = signal<Workplaces | null>(null);
@@ -174,7 +193,8 @@ export class EmployeesList implements OnInit {
     const role = this.roleFilter();
 
     return this.employees().filter((employee) => {
-      if (role === 'none' ? employee.role !== null : role !== 'all' && employee.role !== role) {
+      const roles = employee.modules.map((membership) => membership.role);
+      if (role === 'none' ? roles.some((value) => value !== null) : role !== 'all' && !roles.includes(role)) {
         return false;
       }
       if (!query) {
@@ -237,6 +257,10 @@ export class EmployeesList implements OnInit {
         if (module !== this.workModule()) {
           this.placeIds.set([]);
           this.loadPlaces(module);
+          const role = this.form.controls.role.value;
+          if (!this.isSystemAdmin() && role && !this.availableRoles().includes(role)) {
+            this.form.controls.role.setValue('');
+          }
         }
       });
   }
@@ -284,12 +308,13 @@ export class EmployeesList implements OnInit {
   }
 
   openAddForm(): void {
+    this.editingEmployee.set(null);
     this.form.reset();
     this.form.controls.role.setValue(this.isSystemAdmin() ? '' : (this.availableRoles()[0] ?? ''));
     this.onRoleChange();
     this.placeIds.set(this.places().length === 1 ? [this.places()[0].id] : []);
 
-    this.form.controls.module.setValue(this.ownModule() ?? null);
+    this.form.controls.module.setValue(this.isSystemAdmin() ? null : this.ownModule());
     if (QUICK_ADD) {
       this.form.patchValue(randomPersonDetails());
       for (const name of QUICK_ADD_DISABLED) {
@@ -302,6 +327,86 @@ export class EmployeesList implements OnInit {
 
   closeAddForm(): void {
     this.isAddOpen.set(false);
+  }
+
+  openEditForm(employee: Employee): void {
+    this.editingEmployee.set(employee);
+    this.form.reset();
+    this.form.enable();
+    this.form.patchValue({
+      firstName: employee.firstName ?? '',
+      lastName: employee.lastName ?? '',
+      personalId: employee.personalId ?? '',
+      email: employee.email ?? '',
+      phone: employee.phone ?? '',
+      position: employee.position ?? '',
+      birthDate: employee.birthDate ?? '',
+      hireDate: employee.hireDate ?? '',
+      endDate: employee.endDate ?? '',
+      role: '',
+      module: null,
+    });
+    this.serverError.set('');
+    this.isAddOpen.set(true);
+  }
+
+  submitForm(): void {
+    if (this.editingEmployee()) {
+      this.saveEdit();
+    } else {
+      this.addEmployee();
+    }
+  }
+
+  private saveEdit(): void {
+    const employee = this.editingEmployee();
+    if (!employee) {
+      return;
+    }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const value = this.form.getRawValue();
+    this.isSaving.set(true);
+    this.serverError.set('');
+    this.employeeService
+      .update(employee.id, {
+        firstName: value.firstName.trim(),
+        lastName: value.lastName.trim(),
+        personalId: value.personalId.trim(),
+        email: value.email.trim(),
+        phone: value.phone.trim(),
+        position: value.position.trim(),
+        birthDate: value.birthDate,
+        hireDate: value.hireDate,
+        endDate: value.endDate || null,
+      })
+      .subscribe({
+        next: (changed) => {
+          this.isSaving.set(false);
+          this.isAddOpen.set(false);
+          this.editingEmployee.set(null);
+          this.employees.update((list) => list.map((e) => (e.id === changed.id ? changed : e)));
+          this.showNotice(
+            this.i18n.t('Saved {firstName} {lastName}', {
+              firstName: changed.firstName,
+              lastName: changed.lastName,
+            }),
+          );
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isSaving.set(false);
+          const message = error.error?.message;
+          this.serverError.set(
+            Array.isArray(message)
+              ? message.join(', ')
+              : typeof message === 'string'
+                ? message
+                : 'Could not save the employee.',
+          );
+        },
+      });
   }
 
   protected errorFor(name: FieldName): string {
@@ -350,7 +455,32 @@ export class EmployeesList implements OnInit {
   }
 
   protected canManage(employee: Employee): boolean {
-    return employee.role === null || ROLE_RANKS[employee.role] < rankOfUser(this.auth.user()?.role);
+    if (this.isSystemAdmin()) {
+      return true;
+    }
+    const roles = this.actorRoles();
+    return (
+      !employee.roleElsewhere &&
+      employee.modules.every(
+        (membership) => membership.role === null || ROLE_RANKS[membership.role] + 1 < rankOfUser(roles[membership.module]),
+      )
+    );
+  }
+
+  protected canRemove(employee: Employee): boolean {
+    return this.canManage(employee) && (this.isSystemAdmin() || !employee.alsoElsewhere);
+  }
+
+  protected hasRole(employee: Employee): boolean {
+    return employee.modules.some((membership) => membership.role !== null);
+  }
+
+  protected hasStoreRole(employee: Employee): boolean {
+    return employee.modules.some((membership) => membership.module === 'store' && membership.role !== null);
+  }
+
+  protected roleIn(employee: Employee, module: AppModule): EmployeeRole | null {
+    return employee.modules.find((membership) => membership.module === module)?.role ?? null;
   }
 
   addEmployee(): void {
@@ -359,7 +489,7 @@ export class EmployeesList implements OnInit {
       return;
     }
     const needsPlaces =
-      this.showPlaces() && (this.isManager() || this.form.controls.role.value === 'cashier');
+      this.showPlaces() && (this.managesHere() || this.form.controls.role.value === 'cashier');
     if (needsPlaces && this.placeIds().length === 0) {
       this.serverError.set(
         this.i18n.t(
@@ -404,7 +534,7 @@ export class EmployeesList implements OnInit {
               lastName: created.lastName,
             }),
           );
-          if (created.role && created.status === 'active') {
+          if (this.hasRole(created) && created.status === 'active') {
             this.issueLogin(created);
           }
         },
@@ -423,7 +553,7 @@ export class EmployeesList implements OnInit {
   }
 
   protected canHaveLogin(employee: Employee): boolean {
-    return employee.role !== null && employee.status === 'active';
+    return this.hasRole(employee) && employee.status === 'active';
   }
 
   issueLogin(employee: Employee): void {
@@ -488,6 +618,119 @@ export class EmployeesList implements OnInit {
     });
   }
 
+  protected readonly editingModules = signal<Employee | null>(null);
+  protected readonly moduleRows = signal<ModuleRow[]>([]);
+  protected readonly modulesError = signal('');
+  protected readonly modulesSaving = signal(false);
+  protected readonly modulesLoading = signal(false);
+  private readonly allPlaces = signal<Partial<Record<'store' | 'wms', { id: string; name: string }[]>>>({});
+
+  protected placesFor(module: AppModule): { id: string; name: string }[] {
+    return module === 'store' || module === 'wms' ? (this.allPlaces()[module] ?? []) : [];
+  }
+
+  protected rolesFor(module: AppModule): EmployeeRole[] {
+    return rolesForModule(module);
+  }
+
+  openModules(employee: Employee): void {
+    const modules = this.auth.sessionUser()?.companyModules ?? [];
+    this.editingModules.set(employee);
+    this.modulesError.set('');
+    this.moduleRows.set(
+      (Object.keys(MODULE_LABELS) as AppModule[])
+        .filter((module) => modules.includes(module) || employee.modules.some((m) => m.module === module))
+        .map((module) => {
+          const membership = employee.modules.find((m) => m.module === module);
+          return { module, on: !!membership, role: membership?.role ?? null, placeIds: [], touchedPlaces: false };
+        }),
+    );
+    this.modulesLoading.set(true);
+    this.employeeService.workplaces(employee.id).subscribe({
+      next: (places) => {
+        this.modulesLoading.set(false);
+        this.moduleRows.update((rows) =>
+          rows.map((row) => {
+            const group = places.groups.find(
+              (g) => (g.kind === 'store' && row.module === 'store') || (g.kind === 'warehouse' && row.module === 'wms'),
+            );
+            return group ? { ...row, placeIds: group.worksIn.map((place) => place.id) } : row;
+          }),
+        );
+      },
+      error: () => this.modulesLoading.set(false),
+    });
+    if (modules.includes('store') && !this.allPlaces().store) {
+      this.storeService
+        .list()
+        .subscribe((list) => this.allPlaces.update((all) => ({ ...all, store: list.map((p) => ({ id: p.id, name: p.name })) })));
+    }
+    if (modules.includes('wms') && !this.allPlaces().wms) {
+      this.warehouseService
+        .list()
+        .subscribe((list) =>
+          this.allPlaces.update((all) => ({ ...all, wms: list.map((w) => ({ id: w.id, name: `${w.code} ${w.name}` })) })),
+        );
+    }
+  }
+
+  protected updateRow(module: AppModule, change: Partial<ModuleRow>): void {
+    this.modulesError.set('');
+    this.moduleRows.update((rows) => rows.map((row) => (row.module === module ? { ...row, ...change } : row)));
+  }
+
+  protected toggleRowPlace(row: ModuleRow, id: string): void {
+    this.updateRow(row.module, {
+      touchedPlaces: true,
+      placeIds: row.placeIds.includes(id) ? row.placeIds.filter((value) => value !== id) : [...row.placeIds, id],
+    });
+  }
+
+  saveModules(): void {
+    const employee = this.editingModules();
+    if (!employee) {
+      return;
+    }
+    const rows = this.moduleRows().filter((row) => row.on);
+    const cashier = rows.find((row) => row.role === 'cashier' && row.placeIds.length === 0);
+    if (cashier) {
+      this.modulesError.set(this.i18n.t('Choose the stores this person works in.'));
+      return;
+    }
+    const payload: ModuleAssignment[] = rows.map((row) => ({
+      module: row.module,
+      role: row.role,
+      ...((row.module === 'store' || row.module === 'wms') &&
+      (row.touchedPlaces || !employee.modules.some((m) => m.module === row.module))
+        ? { workplaceIds: row.placeIds }
+        : {}),
+    }));
+    this.modulesSaving.set(true);
+    this.employeeService.setModules(employee.id, payload).subscribe({
+      next: ({ employee: changed, credentials }) => {
+        this.modulesSaving.set(false);
+        this.editingModules.set(null);
+        this.employees.update((list) => list.map((e) => (e.id === changed.id ? changed : e)));
+        if (credentials) {
+          this.credentials.set(credentials);
+        }
+        this.showNotice(
+          this.i18n.t('Saved the modules of {firstName} {lastName}', {
+            firstName: changed.firstName,
+            lastName: changed.lastName,
+          }),
+        );
+      },
+      error: (error: HttpErrorResponse) => {
+        this.modulesSaving.set(false);
+        const message = error.error?.message;
+        this.modulesError.set(
+          Array.isArray(message) ? message.join(', ') : typeof message === 'string' ? message : 'Could not save the modules.',
+        );
+      },
+    });
+  }
+
   deleteEmployee(employee: Employee): void {
     if (
       !this.i18n.confirm(
@@ -501,6 +744,14 @@ export class EmployeesList implements OnInit {
     }
     this.employeeService.remove(employee.id).subscribe(() => this.loadEmployees());
   }
+}
+
+interface ModuleRow {
+  module: AppModule;
+  on: boolean;
+  role: EmployeeRole | null;
+  placeIds: string[];
+  touchedPlaces: boolean;
 }
 
 function randomPersonDetails() {
@@ -542,23 +793,18 @@ function uniqueSorted(values: (string | null)[]): string[] {
   return [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
 }
 
-const ROLE_RANKS: Record<EmployeeRole, number> = {
-  viewer: 0,
-  cashier: 1,
-  manager: 2,
-  admin: 3,
-};
-
 function rankOfUser(role: Role | undefined): number {
   switch (role) {
-    case 'cashier':
+    case 'viewer':
       return 1;
-    case 'manager':
+    case 'cashier':
       return 2;
-    case 'module_admin':
+    case 'manager':
       return 3;
-    case 'system_admin':
+    case 'module_admin':
       return 4;
+    case 'system_admin':
+      return 5;
     default:
       return 0;
   }

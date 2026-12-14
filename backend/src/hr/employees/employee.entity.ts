@@ -5,13 +5,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  OneToMany,
   PrimaryGeneratedColumn,
+  type Relation,
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { AppModuleName } from '../../companies/app-module.enum.js';
 import { TenantEntity } from '../../companies/tenant.entity.js';
-import { EmployeeRole } from './employee-role.enum.js';
+import { EmployeeModule } from './employee-module.entity.js';
 import { EmployeeStatus } from './employee-status.enum.js';
 
 @Entity({ name: 'employees' })
@@ -53,16 +54,11 @@ export class Employee extends TenantEntity {
   @Column({ name: 'end_date', type: 'date', nullable: true })
   endDate!: string | null;
 
-  @Column({ type: 'enum', enum: EmployeeRole, nullable: true })
-  role!: EmployeeRole | null;
+  @Column({ name: 'is_system_admin', type: 'boolean', default: false })
+  isSystemAdmin!: boolean;
 
-  @Column({
-    type: 'enum',
-    enum: AppModuleName,
-    enumName: 'app_module',
-    nullable: true,
-  })
-  module!: AppModuleName | null;
+  @OneToMany(() => EmployeeModule, (membership) => membership.employee)
+  modules?: Relation<EmployeeModule>[];
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

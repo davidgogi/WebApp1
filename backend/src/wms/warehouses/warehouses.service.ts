@@ -105,8 +105,7 @@ export class WarehousesService {
     const managers = await this.employeesRepository.find({
       where: {
         companyId: actor.companyId!,
-        role: EmployeeRole.MANAGER,
-        module: AppModuleName.WMS,
+        modules: { module: AppModuleName.WMS, role: EmployeeRole.MANAGER },
       },
       order: { firstName: 'ASC', lastName: 'ASC' },
     });
@@ -275,8 +274,7 @@ export class WarehousesService {
       where: {
         id: managerId,
         companyId: actor.companyId!,
-        role: EmployeeRole.MANAGER,
-        module: AppModuleName.WMS,
+        modules: { module: AppModuleName.WMS, role: EmployeeRole.MANAGER },
       },
     });
     if (!manager) {

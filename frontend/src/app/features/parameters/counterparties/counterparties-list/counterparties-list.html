@@ -1,6 +1,7 @@
 <div class="page-stack">
   <div class="page-header">
     <h1 class="page-title">{{ 'Counterparties' | t }}</h1>
+    @if (canEdit()) {
     <div class="button-row page-header__actions">
       <button type="button" class="button button--outline" (click)="isImportOpen.set(true)">
         <lucide-icon [img]="ImportIcon" [size]="16"></lucide-icon>
@@ -20,6 +21,7 @@
         {{ 'Add' | t }}
       </button>
     </div>
+    }
   </div>
 
   @if (errorMessage()) {
@@ -216,7 +218,8 @@
                     <button
                       type="button"
                       class="icon-action"
-                      [title]="'Edit' | t"
+                      [disabled]="!canEdit()"
+                      [title]="(canEdit() ? 'Edit' : 'Only admins can change counterparties') | t"
                       [attr.aria-label]="'Edit {name}' | t: { name: counterparty.name }"
                       (click)="editCounterparty(counterparty)"
                     >
@@ -225,8 +228,8 @@
                     <button
                       type="button"
                       class="icon-action icon-action--danger"
-                      [disabled]="isUsed(counterparty)"
-                      [title]="deleteTitle(counterparty) | t"
+                      [disabled]="!canEdit() || isUsed(counterparty)"
+                      [title]="(canEdit() ? deleteTitle(counterparty) : 'Only admins can change counterparties') | t"
                       [attr.aria-label]="'Delete {name}' | t: { name: counterparty.name }"
                       (click)="deleteCounterparty(counterparty)"
                     >

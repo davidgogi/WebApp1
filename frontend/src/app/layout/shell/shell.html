@@ -135,7 +135,7 @@
               >
                 {{ 'Warehouses' | t }}
               </a>
-              @if (isAdmin()) {
+              @if (isWmsAdmin()) {
                 <a
                   class="shell-nav__subitem"
                   routerLink="/wms/products"
@@ -190,7 +190,7 @@
 
           @if (isSidebarOpen() && isStoreExpanded()) {
             <div class="shell-nav__submenu">
-              @if (isManagerOrAbove()) {
+              @if (isStoreManager()) {
                 <a
                   class="shell-nav__subitem"
                   routerLink="/store/stores"
@@ -222,7 +222,7 @@
               >
                 {{ 'Sales' | t }}
               </a>
-              @if (isManagerOrAbove()) {
+              @if (isStoreManager()) {
                 <a
                   class="shell-nav__subitem"
                   routerLink="/store/reports"
@@ -404,7 +404,7 @@
               >
                 {{ 'Counterparties' | t }}
               </a>
-              @if (showProjects() && isAdmin()) {
+              @if (showProjects() && isProjectsAdmin()) {
                 <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
                 <a
                   class="shell-nav__subitem"

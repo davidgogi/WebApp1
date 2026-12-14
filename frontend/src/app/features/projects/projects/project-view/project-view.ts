@@ -58,7 +58,6 @@ const FIELD_LABELS: Record<string, string> = {
 
 const TRANSLATED_FIELDS = new Set(['type', 'isInternal', 'status', 'priority']);
 const DATE_FIELDS = new Set(['startDate', 'endDate', 'eventDate']);
-const SOURCE_LABELS: Record<string, string> = { form: 'UI', import: 'Import', rs: 'RS' };
 const DAY_MS = 86_400_000;
 
 @Component({
@@ -89,7 +88,6 @@ export class ProjectView {
   protected readonly statuses = PROJECT_STATUSES;
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
   protected readonly priorityLabels = PROJECT_PRIORITY_LABELS;
-  protected readonly sourceLabels = SOURCE_LABELS;
 
   protected readonly project = signal<Project | null>(null);
   protected readonly loadError = signal('');
@@ -151,7 +149,7 @@ export class ProjectView {
       ...(project?.assistants.map((person) => person.id) ?? []),
       ...(project?.members.map((member) => member.employeeId) ?? []),
     ]);
-    return (this.options()?.employees ?? []).filter((person) => !onTeam.has(person.id));
+    return (this.options()?.team ?? []).filter((person) => !onTeam.has(person.id));
   });
 
   constructor() {

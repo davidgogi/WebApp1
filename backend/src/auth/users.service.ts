@@ -39,8 +39,6 @@ export class UsersService {
         username,
         passwordHash: hashPassword(password),
         displayName: params.displayName,
-        role: params.role,
-        module: params.module,
         companyId: params.companyId,
         employeeId: params.employeeId ?? null,
       }),

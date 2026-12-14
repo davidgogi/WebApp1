@@ -6,15 +6,16 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { Credentials } from '../../auth/users.service.js';
-import { EmployeesService, Workplaces } from './employees.service.js';
+import { EmployeesService, EmployeeView, Workplaces } from './employees.service.js';
+import { SetEmployeeModulesDto } from './dto/employee-modules.dto.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
-import { Employee } from './employee.entity.js';
 
 @Controller('employees')
 @Access('hr')
@@ -23,7 +24,7 @@ export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
 
   @Get()
-  findAll(@CurrentUser() user: AuthUser): Promise<Employee[]> {
+  findAll(@CurrentUser() user: AuthUser): Promise<EmployeeView[]> {
     return this.employeesService.findAll(user);
   }
 
@@ -31,7 +32,7 @@ export class EmployeesController {
   findOne(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
-  ): Promise<Employee> {
+  ): Promise<EmployeeView> {
     return this.employeesService.findOne(user, id);
   }
 
@@ -39,7 +40,7 @@ export class EmployeesController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateEmployeeDto,
-  ): Promise<Employee> {
+  ): Promise<EmployeeView> {
     return this.employeesService.create(user, dto);
   }
 
@@ -48,8 +49,18 @@ export class EmployeesController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateEmployeeDto,
-  ): Promise<Employee> {
+  ): Promise<EmployeeView> {
     return this.employeesService.update(user, id, dto);
+  }
+
+  @Put(':id/modules')
+  @Roles(UserRole.SYSTEM_ADMIN)
+  setModules(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: SetEmployeeModulesDto,
+  ): Promise<{ employee: EmployeeView; credentials: Credentials | null }> {
+    return this.employeesService.setModules(user, id, dto);
   }
 
   @Delete(':id')

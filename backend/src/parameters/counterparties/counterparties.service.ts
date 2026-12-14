@@ -9,6 +9,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditService, AuditSource } from '../../audit/audit.service.js';
 import { AuditLog } from '../../audit/audit-log.entity.js';
 import { AuthUser } from '../../auth/auth-user.js';
+import { isAtLeast, UserRole } from '../../auth/user-role.enum.js';
 import { isUniqueViolation } from '../../common/is-unique-violation.js';
 import { nameKey, nameKeySql } from '../../common/name-key.js';
 import { Product } from '../../wms/products/product.entity.js';
@@ -78,6 +79,15 @@ const contactsKey = (contacts: ContactFields[]) =>
     ]),
   );
 
+const MANAGER_HIDDEN = [
+  'deferredPaymentDays',
+  'discountPercent',
+  'creditLimit',
+  'supplierPaymentDays',
+  'deliveryDays',
+  'bankAccount',
+] as const;
+
 @Injectable()
 export class CounterpartiesService {
   constructor(
@@ -91,6 +101,16 @@ export class CounterpartiesService {
     private readonly projectsRepository: Repository<Project>,
     private readonly audit: AuditService,
   ) {}
+
+  private forReader<T extends Counterparty>(actor: AuthUser, counterparty: T): T {
+    if (isAtLeast(actor, UserRole.MODULE_ADMIN)) {
+      return counterparty;
+    }
+    for (const field of MANAGER_HIDDEN) {
+      delete (counterparty as Partial<Counterparty>)[field];
+    }
+    return counterparty;
+  }
 
   async findAll(actor: AuthUser): Promise<Counterparty[]> {
     const counterparties = await this.counterpartiesRepository.find({
@@ -126,10 +146,13 @@ export class CounterpartiesService {
       receiptCounts.map((row) => [row.counterpartyId, Number(row.count)]),
     );
     return counterparties.map((counterparty) =>
-      Object.assign(counterparty, {
-        productCount: byId.get(counterparty.id) ?? 0,
-        receiptCount: receiptsById.get(counterparty.id) ?? 0,
-      }),
+      this.forReader(
+        actor,
+        Object.assign(counterparty, {
+          productCount: byId.get(counterparty.id) ?? 0,
+          receiptCount: receiptsById.get(counterparty.id) ?? 0,
+        }),
+      ),
     );
   }
 
@@ -142,10 +165,13 @@ export class CounterpartiesService {
     if (!counterparty) {
       throw new NotFoundException(`Counterparty ${id} not found`);
     }
-    return Object.assign(counterparty, {
-      productCount: await this.productCount(actor, id),
-      receiptCount: await this.receiptCount(actor, id),
-    });
+    return this.forReader(
+      actor,
+      Object.assign(counterparty, {
+        productCount: await this.productCount(actor, id),
+        receiptCount: await this.receiptCount(actor, id),
+      }),
+    );
   }
 
   supplierOptions(
@@ -175,7 +201,11 @@ export class CounterpartiesService {
 
   async history(actor: AuthUser, id: string): Promise<CounterpartyHistoryEntry[]> {
     await this.findEntity(actor, id);
-    const entries = await this.audit.history(actor, id, 'counterparty');
+    const entries = (await this.audit.history(actor, id, 'counterparty')).filter(
+      (entry) =>
+        isAtLeast(actor, UserRole.MODULE_ADMIN) ||
+        !(entry.action.startsWith('counterparty.bank_account') || entry.action.startsWith('counterparty.document')),
+    );
     return entries.map(({ id, createdAt, actorName, action, source }) => ({
       id,
       createdAt,

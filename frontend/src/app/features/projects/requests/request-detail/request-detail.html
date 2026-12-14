@@ -188,7 +188,7 @@
         @if (r.client) {
           <span class="rd-value pj-client">
             <lucide-icon [img]="r.client.organizationType === 'individual' ? PersonIcon : CompanyIcon" [size]="13"></lucide-icon>
-            @if (isAdmin()) {
+            @if (canOpenClient()) {
               <a [routerLink]="['/parameters/counterparties', r.client.id]">{{ r.client.name }}</a>
             } @else {
               {{ r.client.name }}

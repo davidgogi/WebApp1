@@ -21,6 +21,8 @@ import { XlsxImport } from '../../../../shared/xlsx-import/xlsx-import';
 import { PreviewColumn, saveFile, today } from '../../../../shared/xlsx-import/xlsx-import.model';
 import { CounterpartyForm } from '../../../../shared/counterparties/counterparty-form/counterparty-form';
 import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { isAtLeast } from '../../../../core/auth/access';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
@@ -115,6 +117,8 @@ export class CounterpartiesList implements OnInit {
   ]);
   protected readonly views = new SavedViews<ViewState>('counterparties');
   protected readonly counterpartyService = inject(CounterpartyService);
+  private readonly auth = inject(AuthService);
+  protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
 
   protected readonly ViewIcon = Eye;
   protected readonly EditIcon = PenLine;

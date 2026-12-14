@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Eye, LucideAngularModule, RefreshCw, Search } from 'lucide-angular';
-import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
+import { canAccessModule, inModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Modal } from '../../../../shared/modal/modal';
 import { Pager } from '../../../../shared/pager/pager';
@@ -57,7 +57,7 @@ export class RsWaybills implements OnInit {
 
   protected readonly isSystemAdmin = computed(() => this.auth.user()?.role === 'system_admin');
   protected readonly canSeeReceipts = computed(
-    () => canAccessModule(this.auth.user(), 'wms') && isAtLeast(this.auth.user(), 'module_admin'),
+    () => canAccessModule(this.auth.user(), 'wms') && isAtLeast(inModule(this.auth.user(), 'wms'), 'module_admin'),
   );
   protected readonly canCreateReceipts = this.canSeeReceipts;
   protected readonly links = signal(new Map<string, RsDocumentLink>());

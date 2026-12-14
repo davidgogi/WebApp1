@@ -2,11 +2,14 @@ export type Role = 'superuser' | 'system_admin' | 'module_admin' | 'manager' | '
 export type AppModule = 'wms' | 'store' | 'restaurant' | 'projects';
 export type AccessModule = 'hr' | 'rs' | 'parameters' | AppModule;
 
+export type ModuleRoles = Partial<Record<AppModule, Role>>;
+
 export interface SessionUser {
   username: string;
   displayName: string;
   role: Role;
   module: AppModule | null;
+  roles?: ModuleRoles;
   companyName: string | null;
   companyModules: AppModule[];
   language?: string;

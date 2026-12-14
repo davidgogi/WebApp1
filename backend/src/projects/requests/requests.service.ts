@@ -464,8 +464,8 @@ export class RequestsService {
   private async responsiblePool(actor: AuthUser): Promise<Employee[]> {
     const employees = await this.employeesRepository.find({
       where: [
-        { companyId: actor.companyId!, module: AppModuleName.PROJECTS, role: In([EmployeeRole.ADMIN, EmployeeRole.MANAGER]) },
-        { companyId: actor.companyId!, role: EmployeeRole.SYSTEM_ADMIN },
+        { companyId: actor.companyId!, modules: { module: AppModuleName.PROJECTS, role: In([EmployeeRole.ADMIN, EmployeeRole.MANAGER]) } },
+        { companyId: actor.companyId!, isSystemAdmin: true },
       ],
       order: { firstName: 'ASC', lastName: 'ASC' },
     });

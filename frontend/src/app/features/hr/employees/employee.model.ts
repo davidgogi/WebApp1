@@ -11,6 +11,17 @@ export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRole, string> = {
 
 export type EmployeeStatus = 'active' | 'former';
 
+export interface EmployeeMembership {
+  module: AppModule;
+  role: EmployeeRole | null;
+}
+
+export interface ModuleAssignment {
+  module: AppModule;
+  role: EmployeeRole | null;
+  workplaceIds?: string[];
+}
+
 export interface Employee {
   id: string;
   firstName: string;
@@ -22,8 +33,9 @@ export interface Employee {
   hireDate: string | null;
   position: string | null;
   endDate: string | null;
-  role: EmployeeRole | null;
-  module: AppModule | null;
+  modules: EmployeeMembership[];
+  alsoElsewhere: boolean;
+  roleElsewhere: boolean;
   username: string | null;
   status: EmployeeStatus;
   createdAt: string;
@@ -52,8 +64,27 @@ export interface Workplace {
   address: string;
 }
 
-export interface Workplaces {
-  kind: 'store' | 'warehouse' | null;
+export interface WorkplaceGroup {
+  kind: 'store' | 'warehouse';
   manages: Workplace[];
   worksIn: Workplace[];
+}
+
+export interface Workplaces {
+  groups: WorkplaceGroup[];
+}
+
+export const ROLE_RANKS: Record<EmployeeRole, number> = {
+  viewer: 0,
+  cashier: 1,
+  manager: 2,
+  admin: 3,
+};
+
+export function rolesForModule(module: AppModule): EmployeeRole[] {
+  return module === 'store'
+    ? ['admin', 'manager', 'cashier']
+    : module === 'projects'
+      ? ['admin', 'manager', 'viewer']
+      : ['admin', 'manager'];
 }

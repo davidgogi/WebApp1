@@ -71,14 +71,6 @@
   font-size: 0.84rem;
 }
 
-.hd-source {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0 5px;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
 .hd-line {
   margin: 0;
   font-size: 0.92rem;

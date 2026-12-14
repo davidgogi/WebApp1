@@ -16,7 +16,7 @@ import {
   User,
   X,
 } from 'lucide-angular';
-import { isAtLeast } from '../../../../core/auth/access';
+import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -127,6 +127,7 @@ export class RequestDetail {
   protected readonly dateFields = ['deadline', 'eventDate'];
 
   protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
+  protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'parameters'));
   protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'manager'));
   protected readonly seesBudget = computed(() => this.canEdit());
   protected readonly isOpen = computed(() => OPEN_REQUEST_STATUSES.includes(this.request().status));

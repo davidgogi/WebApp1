@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { canAccessModule, landingUrl } from './access';
+import { inModule, landingUrl } from './access';
 import { AccessModule, Role } from './auth.model';
 import { AuthService } from './auth.service';
 
@@ -20,15 +20,15 @@ export const superuserGuard: CanActivateFn = () => {
 };
 
 export const landingGuard: CanActivateFn = () => {
-  const user = inject(AuthService).user();
+  const user = inject(AuthService).sessionUser();
   return inject(Router).parseUrl(user ? landingUrl(user) : '/login');
 };
 
 export function accessGuard(module: AccessModule, roles?: Role[]): CanActivateFn {
   return () => {
-    const user = inject(AuthService).user();
-    const allowed =
-      canAccessModule(user, module) && (!roles || (!!user && roles.includes(user.role)));
+    const user = inject(AuthService).sessionUser();
+    const effective = inModule(user, module);
+    const allowed = !!effective && (!roles || roles.includes(effective.role));
     return allowed || inject(Router).parseUrl(user ? landingUrl(user) : '/login');
   };
 }

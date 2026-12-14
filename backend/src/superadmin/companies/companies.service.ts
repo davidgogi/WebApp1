@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Or, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { UserRole } from '../../auth/user-role.enum.js';
@@ -17,7 +17,6 @@ import { Company } from '../../companies/company.entity.js';
 import { CompanyStatus } from '../../companies/company-status.enum.js';
 import { LegalForm } from '../../companies/legal-form.enum.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
-import { EmployeeRole } from '../../hr/employees/employee-role.enum.js';
 import { Billing, billingOf } from './billing.js';
 import { CompanyPayment } from './company-payment.entity.js';
 import { CreateCompanyDto, CreatePaymentDto, UpdateCompanyDto } from './dto/company.dto.js';
@@ -93,8 +92,7 @@ export class CompaniesService {
         companyId: saved.id,
         firstName: adminFirstName,
         lastName: adminLastName,
-        role: EmployeeRole.SYSTEM_ADMIN,
-        module: null,
+        isSystemAdmin: true,
       }),
     );
     const credentials = await this.users.create({
@@ -187,9 +185,8 @@ export class CompaniesService {
 
   async resetAdminPassword(actor: AuthUser, id: string): Promise<Credentials> {
     const company = await this.findEntity(id);
-    const admin = await this.usersRepository.findOneByOrFail({
-      companyId: id,
-      role: UserRole.SYSTEM_ADMIN,
+    const admin = await this.usersRepository.findOneOrFail({
+      where: { companyId: id, employee: { isSystemAdmin: true } },
     });
     const credentials = await this.users.resetPassword(admin);
     await this.audit.record(
@@ -292,9 +289,8 @@ export class CompaniesService {
   }
 
   private async toView(company: Company): Promise<CompanyView> {
-    const admin = await this.usersRepository.findOneBy({
-      companyId: company.id,
-      role: UserRole.SYSTEM_ADMIN,
+    const admin = await this.usersRepository.findOne({
+      where: { companyId: company.id, employee: { isSystemAdmin: true } },
     });
     return {
       id: company.id,
@@ -313,7 +309,7 @@ export class CompaniesService {
       adminUsername: admin?.username ?? null,
       employeeCount: await this.employeesRepository.countBy({
         companyId: company.id,
-        role: Or(IsNull(), Not(EmployeeRole.SYSTEM_ADMIN)),
+        isSystemAdmin: false,
       }),
     };
   }

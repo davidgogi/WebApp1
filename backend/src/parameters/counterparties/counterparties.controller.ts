@@ -48,6 +48,7 @@ export class CounterpartiesController {
   ) {}
 
   @Get()
+  @Roles(...atLeast(UserRole.MANAGER))
   findAll(@CurrentUser() user: AuthUser): Promise<Counterparty[]> {
     return this.counterpartiesService.findAll(user);
   }
@@ -112,6 +113,7 @@ export class CounterpartiesController {
   }
 
   @Get(':id/history')
+  @Roles(...atLeast(UserRole.MANAGER))
   history(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -207,6 +209,7 @@ export class CounterpartiesController {
   }
 
   @Get(':id')
+  @Roles(...atLeast(UserRole.MANAGER))
   findOne(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Building2, Lock, LucideAngularModule, Search, User, X } from 'lucide-angular';
+import { ChevronDown, Lock, LucideAngularModule, X } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -70,9 +70,7 @@ export class ProjectForm implements OnInit {
   private readonly i18n = inject(I18nService);
 
   protected readonly LockIcon = Lock;
-  protected readonly SearchIcon = Search;
-  protected readonly CompanyIcon = Building2;
-  protected readonly PersonIcon = User;
+  protected readonly ChevronIcon = ChevronDown;
   protected readonly RemoveIcon = X;
   protected readonly NEW_TYPE = NEW_TYPE;
   protected readonly statuses = PROJECT_STATUSES;
@@ -322,7 +320,7 @@ export class ProjectForm implements OnInit {
 
   protected clientText(): string {
     const client = this.selectedClient();
-    return client ? `${client.name} · ${client.identificationCode}` : this.clientQuery();
+    return client ? client.name : this.clientQuery();
   }
 
   protected onClientCreated(counterparty: Counterparty): void {

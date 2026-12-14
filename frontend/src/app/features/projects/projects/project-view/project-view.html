@@ -342,7 +342,7 @@
       <header class="pv-drawer__head">
         <div>
           <h2>{{ 'Change history' | t }}</h2>
-          <p>{{ '{p0} · what, who, when, where from' | t: { p0: p.name } }}</p>
+          <p>{{ '{p0} · what, who, when' | t: { p0: p.name } }}</p>
         </div>
         <button type="button" class="pv-mini" [attr.aria-label]="'Close' | t" (click)="historyOpen.set(false)">
           <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
@@ -358,9 +358,6 @@
             <article class="pv-entry">
               <div class="pv-entry__meta">
                 <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
-                @if (entry.source) {
-                  <span class="pv-entry__source">{{ sourceLabels[entry.source] | t }}</span>
-                }
               </div>
               @for (change of entry.changes; track $index) {
                 <p class="pv-entry__line">

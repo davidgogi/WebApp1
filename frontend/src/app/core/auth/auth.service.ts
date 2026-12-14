@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { GuardsCheckStart, NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { API_BASE_URL } from '../api';
 import { I18nService } from '../i18n/i18n.service';
-import { Session, SessionUser } from './auth.model';
+import { inModule, moduleOfUrl } from './access';
+import { AccessModule, Session, SessionUser } from './auth.model';
 
 const STORAGE_KEY = 'webapp1.session';
 
@@ -16,7 +17,25 @@ export class AuthService {
 
   private readonly session = signal<Session | null>(loadSession());
 
-  readonly user = computed<SessionUser | null>(() => this.session()?.user ?? null);
+  private readonly currentModule = signal<AccessModule | null>(moduleOfUrl(location.pathname));
+
+  readonly sessionUser = computed<SessionUser | null>(() => this.session()?.user ?? null);
+  readonly user = computed<SessionUser | null>(() => {
+    const user = this.sessionUser();
+    return inModule(user, this.currentModule()) ?? user;
+  });
+
+  constructor() {
+    this.router.events.subscribe((event) => {
+      if (event instanceof GuardsCheckStart) {
+        this.currentModule.set(moduleOfUrl(event.urlAfterRedirects));
+      } else if (event instanceof NavigationEnd) {
+        this.currentModule.set(moduleOfUrl(event.urlAfterRedirects));
+      } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
+        this.currentModule.set(moduleOfUrl(this.router.url));
+      }
+    });
+  }
   readonly token = computed(() => this.session()?.token ?? null);
 
   login(username: string, password: string): Observable<Session> {

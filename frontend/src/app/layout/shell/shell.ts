@@ -2,8 +2,8 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { canAccessModule, isAtLeast, landingUrl } from '../../core/auth/access';
-import { AccessModule, MODULE_LABELS, ROLE_LABELS } from '../../core/auth/auth.model';
+import { canAccessModule, inModule, isAtLeast, landingUrl, rolesOf } from '../../core/auth/access';
+import { AccessModule, AppModule, MODULE_LABELS, ROLE_LABELS } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   LucideAngularModule,
@@ -58,7 +58,7 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
 
-  protected readonly user = this.auth.user;
+  protected readonly user = this.auth.sessionUser;
   protected readonly showHr = computed(() => canAccessModule(this.user(), 'hr'));
   protected readonly showRs = computed(() => canAccessModule(this.user(), 'rs'));
   protected readonly showParameters = computed(() => canAccessModule(this.user(), 'parameters'));
@@ -67,19 +67,26 @@ export class Shell {
   protected readonly showRestaurant = computed(() => canAccessModule(this.user(), 'restaurant'));
   protected readonly showProjects = computed(() => canAccessModule(this.user(), 'projects'));
   protected readonly isSystemAdmin = computed(() => this.user()?.role === 'system_admin');
-  protected readonly isAdmin = computed(() => isAtLeast(this.user(), 'module_admin'));
-  protected readonly isManagerOrAbove = computed(() => isAtLeast(this.user(), 'manager'));
-  protected readonly worksARegister = computed(() => isAtLeast(this.user(), 'cashier'));
+  protected readonly isWmsAdmin = computed(() => isAtLeast(inModule(this.user(), 'wms'), 'module_admin'));
+  protected readonly isProjectsAdmin = computed(() => isAtLeast(inModule(this.user(), 'projects'), 'module_admin'));
+  protected readonly isStoreManager = computed(() => isAtLeast(inModule(this.user(), 'store'), 'manager'));
+  protected readonly worksARegister = computed(() => isAtLeast(inModule(this.user(), 'store'), 'cashier'));
   protected readonly roleLabel = computed(() => {
     const user = this.user();
     if (!user) {
       return '';
     }
-    return user.module && user.role !== 'system_admin'
-      ? this.i18n.t('{module} {role}', {
-          module: this.i18n.t(MODULE_LABELS[user.module]),
-          role: this.i18n.t(ROLE_LABELS[user.role].toLowerCase()),
-        })
+    const roles = rolesOf(user);
+    const modules = (Object.keys(roles) as AppModule[]).filter((module) => roles[module]);
+    return modules.length > 0 && user.role !== 'system_admin'
+      ? modules
+          .map((module) =>
+            this.i18n.t('{module} {role}', {
+              module: this.i18n.t(MODULE_LABELS[module]),
+              role: this.i18n.t(ROLE_LABELS[roles[module]!].toLowerCase()),
+            }),
+          )
+          .join(' · ')
       : this.i18n.t(ROLE_LABELS[user.role]);
   });
   private readonly currentUrl = toSignal(

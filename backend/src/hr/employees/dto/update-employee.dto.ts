@@ -1,15 +1,12 @@
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
-  IsEnum,
   IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
 } from 'class-validator';
-import { AppModuleName } from '../../../companies/app-module.enum.js';
-import { EmployeeRole } from '../employee-role.enum.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -66,12 +63,4 @@ export class UpdateEmployeeDto {
   @IsISO8601({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'endDate must be YYYY-MM-DD' })
   endDate?: string | null;
-
-  @IsOptional()
-  @IsEnum(EmployeeRole)
-  role?: EmployeeRole | null;
-
-  @IsOptional()
-  @IsEnum(AppModuleName)
-  module?: AppModuleName | null;
 }

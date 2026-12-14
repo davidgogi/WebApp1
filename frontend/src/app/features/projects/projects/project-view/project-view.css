@@ -405,14 +405,6 @@ button.pj-badge:hover {
   font-size: 0.84rem;
 }
 
-.pv-entry__source {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0 5px;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
 .pv-entry__line {
   margin: 0;
   font-size: 0.92rem;

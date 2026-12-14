@@ -14,7 +14,6 @@ export interface HistoryEntry {
   changes: ProjectChange[];
 }
 
-const SOURCE_LABELS: Record<string, string> = { form: 'UI', import: 'Import', rs: 'RS' };
 const MONEY_FIELDS = new Set(['estimatedBudget']);
 
 @Component({
@@ -36,7 +35,6 @@ export class HistoryDrawer {
   private readonly i18n = inject(I18nService);
 
   protected readonly XIcon = X;
-  protected readonly sourceLabels = SOURCE_LABELS;
 
   @HostListener('document:keydown.escape')
   protected escape(): void {
