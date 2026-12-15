@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
-import { TenantEntity } from '../../companies/tenant.entity.js';
+import { TenantEntity } from '../companies/tenant.entity.js';
 import { Counterparty } from './counterparty.entity.js';
 
 @Entity({ name: 'counterparty_contacts' })

@@ -1,3 +1,7 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,7 +12,6 @@ import {
   LucideAngularModule,
   Package,
   PenLine,
-  Search,
   Plus,
   Trash2,
   Upload,
@@ -44,7 +47,7 @@ import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-products-list',
-  imports: [
+  imports: [ListToolbar, ListGroups, ListRows, 
     ColumnHeader,
     ColumnTable,
     ColumnTools,
@@ -75,7 +78,6 @@ export class ProductsList implements OnInit {
   protected readonly EditIcon = PenLine;
   protected readonly DeleteIcon = Trash2;
   protected readonly PlusIcon = Plus;
-  protected readonly SearchIcon = Search;
   protected readonly ImportIcon = Upload;
   protected readonly ExportIcon = Download;
 
@@ -173,6 +175,93 @@ export class ProductsList implements OnInit {
   protected readonly pages = new Pagination(
     () => this.filtered(),
     () => [this.search(), this.filterValues()],
+  );
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Category',
+      value: this.categoryFilter,
+      all: 'all',
+      set: (value) => this.setCategoryFilter(value),
+      choices: () => this.categories().map((c) => ({ value: c.id, label: c.name, raw: true })),
+    },
+    {
+      label: 'Group',
+      value: this.groupFilter,
+      all: 'all',
+      shown: () => this.categoryFilter() !== 'all',
+      choices: () => this.filterGroups().map((g) => ({ value: g.id, label: g.name, raw: true })),
+    },
+    {
+      label: 'Supplier',
+      value: this.supplierFilter,
+      all: 'all',
+      choices: () => this.suppliers().map((s) => ({ value: s.id, label: s.name, raw: true })),
+    },
+    {
+      label: 'Warehouse',
+      value: this.warehouseFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'none', label: 'In no warehouse' },
+        ...this.warehousesInList().map((w) => ({ value: w.id, label: `${w.code} · ${w.name}`, raw: true })),
+      ],
+    },
+    {
+      label: 'Use',
+      value: this.usageFilter,
+      all: 'all',
+      choices: () => (Object.keys(PRODUCT_USAGE_LABELS) as ProductUsage[]).map((u) => ({ value: u, label: PRODUCT_USAGE_LABELS[u] })),
+    },
+    {
+      label: 'POS status',
+      value: this.posStatusFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'pos', label: 'Available at POS' },
+        { value: 'storage', label: 'Storage only' },
+      ],
+    },
+    {
+      label: 'Production status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'active', label: 'Active' },
+        { value: 'inactive', label: 'Not active' },
+      ],
+    },
+    {
+      label: 'Unit',
+      value: this.unitFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'pcs', label: 'pcs' },
+        { value: 'kg', label: 'kg' },
+      ],
+    },
+    {
+      label: 'Stock',
+      value: this.stockFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'in', label: 'In stock' },
+        { value: 'out', label: 'Out of stock' },
+      ],
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<Product>(
+    'products',
+    [
+      { value: 'category', label: 'Category', key: (p) => p.category.name },
+      { value: 'group', label: 'Group', key: (p) => (p.group ? `${p.category.name} · ${p.group.name}` : null), emptyTitle: 'No group' },
+      { value: 'supplier', label: 'Supplier', key: (p) => p.supplier.name },
+      { value: 'unit', label: 'Unit', key: (p) => p.unit, translate: true, order: ['pcs', 'kg'] },
+      { value: 'usage', label: 'Use', key: (p) => p.usage, title: (k) => PRODUCT_USAGE_LABELS[k as ProductUsage], translate: true, order: ['sale', 'ingredient', 'both'] },
+      { value: 'status', label: 'Production status', key: (p) => p.status, title: (k) => (k === 'active' ? 'Active' : 'Not active'), translate: true, order: ['active', 'inactive'] },
+    ],
+    () => this.filtered(),
   );
 
   setCategoryFilter(category: string): void {

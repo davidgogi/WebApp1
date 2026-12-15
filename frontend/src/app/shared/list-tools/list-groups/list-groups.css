@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.lg-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.lg-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-faint);
+  border-radius: var(--radius);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lg-group__head {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+}
+
+.lg-group__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lg-group__title {
+  font-weight: 700;
+}
+
+.lg-group__count {
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.lg-group__body {
+  border-top: 1px solid var(--line-soft);
+}
+
+.lg-group__body ::ng-deep .table-scroll {
+  border: 0;
+  border-radius: 0;
+}
+
+.lg-group__more {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-soft);
+}

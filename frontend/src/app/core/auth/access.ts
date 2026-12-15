@@ -2,7 +2,7 @@ import { AccessModule, AppModule, ModuleRoles, Role, SessionUser } from './auth.
 
 const COMPANY_ROLES: Role[] = ['viewer', 'cashier', 'manager', 'module_admin', 'system_admin'];
 const MODULE_ORDER: AppModule[] = ['wms', 'store', 'restaurant', 'projects'];
-const ACCESS_MODULES: AccessModule[] = ['hr', 'rs', 'parameters', ...MODULE_ORDER];
+const ACCESS_MODULES: AccessModule[] = ['hr', 'rs', 'counterparties', ...MODULE_ORDER];
 
 export function atLeast(role: Role): Role[] {
   return COMPANY_ROLES.slice(COMPANY_ROLES.indexOf(role));
@@ -37,7 +37,7 @@ export function inModule(user: SessionUser | null | undefined, module: AccessMod
   if (!module) {
     return user;
   }
-  const bought = module === 'hr' || module === 'rs' || module === 'parameters' || user.companyModules.includes(module);
+  const bought = module === 'hr' || module === 'rs' || module === 'counterparties' || user.companyModules.includes(module);
   if (!bought) {
     return null;
   }
@@ -46,11 +46,11 @@ export function inModule(user: SessionUser | null | undefined, module: AccessMod
   }
   const roles = rolesOf(user);
   const admin = withRole(roles, 'module_admin')[0];
-  if (module === 'rs' || module === 'parameters') {
+  if (module === 'rs' || module === 'counterparties') {
     if (admin) {
       return { ...user, role: 'module_admin', module: admin };
     }
-    const managed = module === 'parameters' ? withRole(roles, 'manager')[0] : undefined;
+    const managed = module === 'counterparties' ? withRole(roles, 'manager')[0] : undefined;
     return managed ? { ...user, role: 'manager', module: managed } : null;
   }
   if (module === 'hr') {

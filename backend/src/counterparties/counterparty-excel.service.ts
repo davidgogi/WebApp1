@@ -3,9 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { isEmail } from 'class-validator';
 import ExcelJS from 'exceljs';
 import { Repository } from 'typeorm';
-import { AuthUser } from '../../auth/auth-user.js';
-import { Language } from '../../common/i18n/translate.js';
-import { nameKey } from '../../common/name-key.js';
+import { AuthUser } from '../auth/auth-user.js';
+import { Language } from '../common/i18n/translate.js';
+import { nameKey } from '../common/name-key.js';
 import {
   ImportReport,
   SheetColumn,
@@ -17,12 +17,12 @@ import {
   readImportFile,
   rowIssues,
   workbookBuffer,
-} from '../../common/xlsx.js';
+} from '../common/xlsx.js';
 import { Counterparty } from './counterparty.entity.js';
 import { CounterpartyStatus } from './counterparty-status.enum.js';
 import { OrganizationType } from './organization-type.enum.js';
 import { LEGAL_FORMS_BY_TYPE, LegalForm } from './legal-form.enum.js';
-import { isValidIban, normalizeIban } from '../../common/iban.js';
+import { isValidIban, normalizeIban } from '../common/iban.js';
 import { NewCounterparty, CounterpartiesService } from './counterparties.service.js';
 
 type Field =

@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
-import { AuditService } from '../../audit/audit.service.js';
-import { AuthUser } from '../../auth/auth-user.js';
-import { isValidIban, normalizeIban } from '../../common/iban.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AuthUser } from '../auth/auth-user.js';
+import { isValidIban, normalizeIban } from '../common/iban.js';
 import { CounterpartyBankAccount } from './counterparty-bank-account.entity.js';
 import { Counterparty } from './counterparty.entity.js';
 import { BankAccountDto } from './dto/bank-account.dto.js';

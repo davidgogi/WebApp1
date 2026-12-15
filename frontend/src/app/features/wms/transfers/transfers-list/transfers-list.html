@@ -27,139 +27,123 @@
     } @else if (transfers().length === 0) {
       <p class="page-description">{{ 'No transfers yet.' | t }}</p>
     } @else {
-      <div class="table-filters">
-        <div class="search-input table-filters__search">
-          <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-          <input
-            class="text-input"
-            type="search"
-            [aria-label]="'Search transfers' | t"
-            [(ngModel)]="search"
-            [placeholder]="'Number or warehouse' | t"
-          />
-        </div>
-        <select class="text-select" [aria-label]="'Status' | t" [(ngModel)]="statusFilter">
-          <option value="all">{{ 'All statuses' | t }}</option>
-          <option value="draft">{{ 'Draft' | t }}</option>
-          <option value="in_transit">{{ 'In transit' | t }}</option>
-          <option value="received">{{ 'Received' | t }}</option>
-          <option value="cancelled">{{ 'Cancelled' | t }}</option>
-        </select>
-        <select class="text-select" [aria-label]="'Warehouse' | t" [(ngModel)]="warehouseFilter">
-          <option value="all">{{ 'All warehouses' | t }}</option>
-          @for (warehouse of warehousesInList(); track warehouse.id) {
-            <option [value]="warehouse.id">{{ warehouse.code }} · {{ warehouse.name }}</option>
-          }
-        </select>
-        @if (hasFilters()) {
-          <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
-        }
-      </div>
+      <app-list-toolbar
+        [search]="search"
+        placeholder="Number or warehouse"
+        [filters]="filters"
+        [grouping]="grouping"
+      />
 
       <app-column-tools [columnOrder]="columnOrder" [alone]="true" />
-      <div class="table-scroll">
-        <table class="data-table" [appColumns]="columnOrder">
-          <thead>
-            <tr>
-              @for (column of columnOrder.columns(); track column.key) {
-                <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
-              }
-              <th>{{ 'Actions' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (transfer of pages.items(); track transfer.id) {
-              <tr>
-                @for (column of columnOrder.columns(); track column.key) {
-                  @switch (column.key) {
-                    @case ('number') {
-                      <td class="cell-strong">
-                      <a [routerLink]="['/wms/transfers', transfer.id]">{{ transfer.code }}</a>
-                      @if (transfer.rsWaybillId) {
-                        <span class="chip chip--rs" [title]="'Made from an RS waybill' | t">{{ 'RS' | t }}</span>
-                      }
-                    </td>
-                    }
-                    @case ('date') {
-                      <td class="cell-figure">{{ transfer.date | date: 'dd.MM.yyyy' }}</td>
-                    }
-                    @case ('from') {
-                      <td class="cell-nowrap">
-                      <code class="code-tag">{{ transfer.fromWarehouse.code }}</code>
-                      {{ transfer.fromWarehouse.name }}
-                      <lucide-icon class="cell-arrow" [img]="ArrowIcon" [size]="14"></lucide-icon>
-                    </td>
-                    }
-                    @case ('to') {
-                      <td class="cell-nowrap">
-                      <code class="code-tag">{{ transfer.toWarehouse.code }}</code>
-                      {{ transfer.toWarehouse.name }}
-                    </td>
-                    }
-                    @case ('lines') {
-                      <td class="cell-figure">{{ transfer.lineCount }}</td>
-                    }
-                    @case ('status') {
-                      <td>
-                      <span
-                        class="badge"
-                        [class.badge--draft]="transfer.status === 'draft'"
-                        [class.badge--transit]="transfer.status === 'in_transit'"
-                        [class.badge--done]="transfer.status === 'received'"
-                        [class.badge--cancelled]="transfer.status === 'cancelled'"
-                      >
-                        {{ statusLabels[transfer.status] | t }}
-                      </span>
-                    </td>
-                    }
-                    @case ('createdBy') {
-                      <td class="cell-nowrap">{{ transfer.createdByName }}</td>
-                    }
+      <app-list-groups [grouping]="grouping" [rows]="pages.items()">
+        <ng-template let-rows [listRows]="pages.items()">
+          <div class="table-scroll">
+            <table class="data-table" [appColumns]="columnOrder">
+              <thead>
+                <tr>
+                  @for (column of columnOrder.columns(); track column.key) {
+                    <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
                   }
-                }
-                <td>
-                  <div class="icon-actions">
-                    <a class="icon-action" [routerLink]="['/wms/transfers', transfer.id]" [title]="'View' | t">
-                      <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
-                    </a>
-                    @if (canWrite() && transfer.status === 'draft') {
-                      <button
-                        type="button"
-                        class="icon-action icon-action--go"
-                        [title]="'Send' | t"
-                        [disabled]="busyId() !== null"
-                        (click)="sendDraft(transfer)"
-                      >
-                        <lucide-icon [img]="SendIcon" [size]="18"></lucide-icon>
-                      </button>
-                      <a
-                        class="icon-action"
-                        [routerLink]="['/wms/transfers', transfer.id, 'edit']"
-                        [title]="'Edit draft' | t"
-                      >
-                        <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
-                      </a>
-                      <button
-                        type="button"
-                        class="icon-action icon-action--danger"
-                        [title]="'Delete draft' | t"
-                        (click)="deleteDraft(transfer)"
-                      >
-                        <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
-                      </button>
+                  <th>{{ 'Actions' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (transfer of rows; track transfer.id) {
+                  <tr>
+                    @for (column of columnOrder.columns(); track column.key) {
+                      @switch (column.key) {
+                        @case ('number') {
+                          <td class="cell-strong">
+                          <a [routerLink]="['/wms/transfers', transfer.id]">{{ transfer.code }}</a>
+                          @if (transfer.rsWaybillId) {
+                            <span class="chip chip--rs" [title]="'Made from an RS waybill' | t">{{ 'RS' | t }}</span>
+                          }
+                        </td>
+                        }
+                        @case ('date') {
+                          <td class="cell-figure">{{ transfer.date | date: 'dd.MM.yyyy' }}</td>
+                        }
+                        @case ('from') {
+                          <td class="cell-nowrap">
+                          <code class="code-tag">{{ transfer.fromWarehouse.code }}</code>
+                          {{ transfer.fromWarehouse.name }}
+                          <lucide-icon class="cell-arrow" [img]="ArrowIcon" [size]="14"></lucide-icon>
+                        </td>
+                        }
+                        @case ('to') {
+                          <td class="cell-nowrap">
+                          <code class="code-tag">{{ transfer.toWarehouse.code }}</code>
+                          {{ transfer.toWarehouse.name }}
+                        </td>
+                        }
+                        @case ('lines') {
+                          <td class="cell-figure">{{ transfer.lineCount }}</td>
+                        }
+                        @case ('status') {
+                          <td>
+                          <span
+                            class="badge"
+                            [class.badge--draft]="transfer.status === 'draft'"
+                            [class.badge--transit]="transfer.status === 'in_transit'"
+                            [class.badge--done]="transfer.status === 'received'"
+                            [class.badge--cancelled]="transfer.status === 'cancelled'"
+                          >
+                            {{ statusLabels[transfer.status] | t }}
+                          </span>
+                        </td>
+                        }
+                        @case ('createdBy') {
+                          <td class="cell-nowrap">{{ transfer.createdByName }}</td>
+                        }
+                      }
                     }
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td class="muted" colspan="9">{{ 'No transfers match the search and filters.' | t }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <app-pager [pagination]="pages" />
+                    <td>
+                      <div class="icon-actions">
+                        <a class="icon-action" [routerLink]="['/wms/transfers', transfer.id]" [title]="'View' | t">
+                          <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
+                        </a>
+                        @if (canWrite() && transfer.status === 'draft') {
+                          <button
+                            type="button"
+                            class="icon-action icon-action--go"
+                            [title]="'Send' | t"
+                            [disabled]="busyId() !== null"
+                            (click)="sendDraft(transfer)"
+                          >
+                            <lucide-icon [img]="SendIcon" [size]="18"></lucide-icon>
+                          </button>
+                          <a
+                            class="icon-action"
+                            [routerLink]="['/wms/transfers', transfer.id, 'edit']"
+                            [title]="'Edit draft' | t"
+                          >
+                            <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
+                          </a>
+                          <button
+                            type="button"
+                            class="icon-action icon-action--danger"
+                            [title]="'Delete draft' | t"
+                            (click)="deleteDraft(transfer)"
+                          >
+                            <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td class="muted" colspan="9">{{ 'No transfers match the search and filters.' | t }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
+      @if (!grouping.active()) {
+        <app-pager [pagination]="pages" />
+      }
     }
   </div>
 </div>

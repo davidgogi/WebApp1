@@ -10,7 +10,7 @@ import {
   UpdateDateColumn,
   type Relation,
 } from 'typeorm';
-import { TenantEntity } from '../../companies/tenant.entity.js';
+import { TenantEntity } from '../companies/tenant.entity.js';
 import { Counterparty } from './counterparty.entity.js';
 
 export const ACCOUNT_CURRENCIES = ['GEL', 'USD', 'EUR', 'GBP'] as const;

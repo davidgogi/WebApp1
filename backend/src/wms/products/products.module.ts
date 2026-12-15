@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { StockModule } from '../stock/stock.module.js';
 import { Category } from '../categories/category.entity.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { ProductGroup } from '../categories/product-group.entity.js';
 import { Product } from './product.entity.js';
 import { ProductsService } from './products.service.js';

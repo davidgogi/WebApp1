@@ -156,7 +156,7 @@
                   <dt>{{ 'Client' | t }}</dt>
                   <dd>
                     @if (canOpenClient()) {
-                      <a [routerLink]="['/parameters/counterparties', p.client.id]">{{ p.client.name }}</a>
+                      <a [routerLink]="['/counterparties', p.client.id]">{{ p.client.name }}</a>
                     } @else {
                       {{ p.client.name }}
                     }

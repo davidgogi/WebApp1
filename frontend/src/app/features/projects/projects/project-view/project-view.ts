@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Building2, Check, Flag, History, House, LucideAngularModule, Pencil, Plus, User, X } from 'lucide-angular';
+import { Check, Flag, History, LucideAngularModule, Pencil, Plus, X } from 'lucide-angular';
 import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -80,9 +80,6 @@ export class ProjectView {
   protected readonly PlusIcon = Plus;
   protected readonly XIcon = X;
   protected readonly CheckIcon = Check;
-  protected readonly CompanyIcon = Building2;
-  protected readonly PersonIcon = User;
-  protected readonly InternalIcon = House;
 
   protected readonly tabs = TABS;
   protected readonly statuses = PROJECT_STATUSES;
@@ -113,7 +110,7 @@ export class ProjectView {
 
   protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
   protected readonly canEdit = computed(() => this.project()?.canEdit ?? false);
-  protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'parameters'));
+  protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'counterparties'));
 
   protected readonly target = computed(() => {
     const project = this.project();

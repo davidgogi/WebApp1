@@ -15,13 +15,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AuthUser } from '../../auth/auth-user.js';
-import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
-import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
-import { AppModuleName } from '../../companies/app-module.enum.js';
-import { Lang } from '../../common/i18n/translate.js';
-import type { Language } from '../../common/i18n/translate.js';
-import { XLSX_TYPE, XLSX_UPLOAD } from '../../common/xlsx.js';
+import { AuthUser } from '../auth/auth-user.js';
+import { Access, CurrentUser, Roles } from '../auth/decorators.js';
+import { ADMIN_ROLES, atLeast, UserRole } from '../auth/user-role.enum.js';
+import { AppModuleName } from '../companies/app-module.enum.js';
+import { Lang } from '../common/i18n/translate.js';
+import type { Language } from '../common/i18n/translate.js';
+import { XLSX_TYPE, XLSX_UPLOAD } from '../common/xlsx.js';
 import { CounterpartyExcelService, CounterpartyImportReport } from './counterparty-excel.service.js';
 import { CounterpartyHistoryEntry, CounterpartiesService } from './counterparties.service.js';
 import { Counterparty } from './counterparty.entity.js';
@@ -37,7 +37,7 @@ import {
 } from './counterparty-documents.service.js';
 
 @Controller('counterparties')
-@Access('parameters')
+@Access('counterparties')
 @Roles(...ADMIN_ROLES)
 export class CounterpartiesController {
   constructor(

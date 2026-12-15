@@ -1,10 +1,10 @@
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
-import { CreateCounterpartyDto } from '../../parameters/counterparties/dto/counterparty.dto.js';
+import { CreateCounterpartyDto } from '../../counterparties/dto/counterparty.dto.js';
 import { AddMemberDto, CreateProjectDto, UpdateProjectDto } from './dto/project.dto.js';
 import { ProjectHistoryEntry, ProjectOptions, ProjectView, ProjectsService } from './projects.service.js';
 

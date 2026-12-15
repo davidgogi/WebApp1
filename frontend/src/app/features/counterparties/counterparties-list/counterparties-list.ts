@@ -1,11 +1,15 @@
+import { ListToolbar } from '../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping } from '../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Download, Eye, LucideAngularModule, PenLine, Plus, Search, Trash2, Upload } from 'lucide-angular';
-import { Modal } from '../../../../shared/modal/modal';
-import { Pager } from '../../../../shared/pager/pager';
-import { Pagination } from '../../../../shared/pager/pagination';
+import { Download, Eye, LucideAngularModule, PenLine, Plus, Trash2, Upload } from 'lucide-angular';
+import { Modal } from '../../../shared/modal/modal';
+import { Pager } from '../../../shared/pager/pager';
+import { Pagination } from '../../../shared/pager/pagination';
 import {
   COUNTERPARTY_TYPE_LABELS,
   COUNTERPARTY_STATUS_LABELS,
@@ -16,20 +20,20 @@ import {
   OrganizationType,
   counterpartyTypeOf,
   vatLabel,
-} from '../../../../shared/counterparties/counterparty.model';
-import { XlsxImport } from '../../../../shared/xlsx-import/xlsx-import';
-import { PreviewColumn, saveFile, today } from '../../../../shared/xlsx-import/xlsx-import.model';
-import { CounterpartyForm } from '../../../../shared/counterparties/counterparty-form/counterparty-form';
-import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { isAtLeast } from '../../../../core/auth/access';
-import { TranslatePipe } from '../../../../core/i18n/t.pipe';
-import { I18nService } from '../../../../core/i18n/i18n.service';
-import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
-import { ColumnLayout, ColumnOrder } from '../../../../shared/column-order/column-order';
-import { ColumnFilter, FilterOption } from '../../../../shared/column-order/column-filter';
-import { ColumnPicker } from '../../../../shared/column-order/column-picker';
-import { SavedViews, SavedViewsMenu } from '../../../../shared/column-order/saved-views';
+} from '../../../shared/counterparties/counterparty.model';
+import { XlsxImport } from '../../../shared/xlsx-import/xlsx-import';
+import { PreviewColumn, saveFile, today } from '../../../shared/xlsx-import/xlsx-import.model';
+import { CounterpartyForm } from '../../../shared/counterparties/counterparty-form/counterparty-form';
+import { CounterpartyService } from '../../../shared/counterparties/counterparty.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { isAtLeast } from '../../../core/auth/access';
+import { TranslatePipe } from '../../../core/i18n/t.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { ColumnHeader, ColumnTable } from '../../../shared/column-order/column-header';
+import { ColumnLayout, ColumnOrder } from '../../../shared/column-order/column-order';
+import { ColumnFilter, FilterOption } from '../../../shared/column-order/column-filter';
+import { ColumnPicker } from '../../../shared/column-order/column-picker';
+import { SavedViews, SavedViewsMenu } from '../../../shared/column-order/saved-views';
 
 type ColumnKey =
   | 'name'
@@ -53,7 +57,6 @@ interface ViewState {
   vat: 'all' | 'yes' | 'no';
   category: string;
   columnFilters: Partial<Record<string, string[]>>;
-  showMore: boolean;
   columns: ColumnLayout;
 }
 
@@ -84,7 +87,7 @@ function cell(counterparty: Counterparty, key: string): string {
 
 @Component({
   selector: 'app-counterparties-list',
-  imports: [
+  imports: [ListToolbar, ListGroups, ListRows, 
     ColumnFilter,
     ColumnHeader,
     ColumnPicker,
@@ -124,7 +127,6 @@ export class CounterpartiesList implements OnInit {
   protected readonly EditIcon = PenLine;
   protected readonly DeleteIcon = Trash2;
   protected readonly PlusIcon = Plus;
-  protected readonly SearchIcon = Search;
   protected readonly ImportIcon = Upload;
   protected readonly ExportIcon = Download;
 
@@ -139,7 +141,6 @@ export class CounterpartiesList implements OnInit {
   protected readonly vatFilter = signal<'all' | 'yes' | 'no'>('all');
   protected readonly categoryFilter = signal('all');
   protected readonly columnFilters = signal<Partial<Record<string, string[]>>>({});
-  protected readonly showMore = signal(false);
 
   protected readonly categories = computed(() =>
     [...new Set(this.counterparties().flatMap((p) => (p.category ? [p.category] : [])))].sort((a, b) => a.localeCompare(b)),
@@ -156,6 +157,93 @@ export class CounterpartiesList implements OnInit {
       this.moreFilterCount() > 0 ||
       Object.keys(this.columnFilters()).length > 0,
   );
+  protected readonly hasColumnFilters = computed(() => Object.keys(this.columnFilters()).length > 0);
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Counterparty type',
+      value: this.counterpartyTypeFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'supplier', label: 'Supplier' },
+        { value: 'client', label: 'Client' },
+      ],
+    },
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'active', label: 'Active' },
+        { value: 'inactive', label: 'Inactive' },
+      ],
+    },
+    {
+      label: 'Organization type',
+      value: this.organizationTypeFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'company', label: 'Company' },
+        { value: 'individual', label: 'Individual' },
+      ],
+    },
+    {
+      label: 'VAT status',
+      value: this.vatFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'yes', label: 'VAT payer' },
+        { value: 'no', label: 'Not a VAT payer' },
+      ],
+    },
+    {
+      label: 'Category',
+      value: this.categoryFilter,
+      all: 'all',
+      choices: () => this.categories().map((category) => ({ value: category, label: category, raw: true })),
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<Counterparty>(
+    'counterparties',
+    [
+      {
+        value: 'type',
+        label: 'Counterparty type',
+        key: (p) => counterpartyTypeOf(p),
+        title: (key) => COUNTERPARTY_TYPE_LABELS[key as keyof typeof COUNTERPARTY_TYPE_LABELS],
+        translate: true,
+        order: Object.keys(COUNTERPARTY_TYPE_LABELS),
+      },
+      { value: 'category', label: 'Category', key: (p) => p.category, emptyTitle: 'No category' },
+      {
+        value: 'organization',
+        label: 'Organization type',
+        key: (p) => p.organizationType,
+        title: (key) => ORGANIZATION_TYPE_LABELS[key as keyof typeof ORGANIZATION_TYPE_LABELS],
+        translate: true,
+        order: Object.keys(ORGANIZATION_TYPE_LABELS),
+      },
+      {
+        value: 'vat',
+        label: 'VAT status',
+        key: (p) => (p.vatPayer ? 'yes' : 'no'),
+        title: (key) => vatLabel(key === 'yes'),
+        translate: true,
+        order: ['yes', 'no'],
+      },
+      {
+        value: 'status',
+        label: 'Status',
+        key: (p) => p.status,
+        title: (key) => COUNTERPARTY_STATUS_LABELS[key as keyof typeof COUNTERPARTY_STATUS_LABELS],
+        translate: true,
+        order: Object.keys(COUNTERPARTY_STATUS_LABELS),
+      },
+    ],
+    () => this.filtered(),
+  );
+
   protected readonly filterOptions = computed(() => {
     this.i18n.language();
     const options: Partial<Record<string, FilterOption[]>> = {};
@@ -226,7 +314,6 @@ export class CounterpartiesList implements OnInit {
     vat: this.vatFilter(),
     category: this.categoryFilter(),
     columnFilters: this.columnFilters(),
-    showMore: this.showMore(),
     columns: this.columnOrder.layout(),
   });
 
@@ -294,7 +381,6 @@ export class CounterpartiesList implements OnInit {
   applyView(state: unknown): void {
     if (!state) {
       this.clearFilters();
-      this.showMore.set(false);
       this.columnOrder.reset();
       return;
     }
@@ -306,7 +392,6 @@ export class CounterpartiesList implements OnInit {
     this.vatFilter.set(view.vat ?? 'all');
     this.categoryFilter.set(view.category ?? 'all');
     this.columnFilters.set(view.columnFilters ?? {});
-    this.showMore.set(!!view.showMore);
     if (view.columns) {
       this.columnOrder.restore(view.columns);
     }

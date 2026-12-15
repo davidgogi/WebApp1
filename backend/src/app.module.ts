@@ -16,7 +16,7 @@ import { StoreModule } from './store/store.module.js';
 import { SuperadminModule } from './superadmin/superadmin.module.js';
 import { WmsModule } from './wms/wms.module.js';
 import { RsModule } from './rs/rs.module.js';
-import { ParametersModule } from './parameters/parameters.module.js';
+import { CounterpartiesModule } from './counterparties/counterparties.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 
 @Module({
@@ -57,7 +57,7 @@ import { ProjectsModule } from './projects/projects.module.js';
     SuperadminModule,
     HrModule,
     RsModule,
-    ParametersModule,
+    CounterpartiesModule,
     ProjectsModule,
     WmsModule,
     StoreModule,

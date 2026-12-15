@@ -12,7 +12,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { TenantEntity } from '../../companies/tenant.entity.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { Warehouse } from '../warehouses/warehouse.entity.js';
 import { ReceiptLine } from './receipt-line.entity.js';
 import { ReceiptStatus } from './receipt-status.enum.js';

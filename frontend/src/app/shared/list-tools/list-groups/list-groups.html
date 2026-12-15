@@ -1,0 +1,34 @@
+@if (grouping().active()) {
+  <div class="lg-list">
+    @for (group of grouping().groups(); track group.key) {
+      <section class="lg-group">
+        <header class="lg-group__head">
+          <button type="button" class="lg-group__toggle" (click)="grouping().toggle(group.key)">
+            <lucide-icon
+              [img]="grouping().isCollapsed(group.key) ? ChevronRightIcon : ChevronDownIcon"
+              [size]="15"
+            ></lucide-icon>
+            <span class="lg-group__title">{{ group.translate ? (group.title | t) : group.title }}</span>
+            <span class="lg-group__count">{{ group.rows.length }}</span>
+          </button>
+        </header>
+        @if (!grouping().isCollapsed(group.key)) {
+          <div class="lg-group__body">
+            <ng-container *ngTemplateOutlet="table(); context: { $implicit: group.shown }" />
+          </div>
+          @if (group.hidden > 0) {
+            <div class="lg-group__more">
+              <button type="button" class="link-button" (click)="grouping().showAll(group.key)">
+                {{ 'Show {p0} more' | t: { p0: group.hidden } }}
+              </button>
+            </div>
+          }
+        }
+      </section>
+    } @empty {
+      <p class="page-description">{{ 'No search results' | t }}</p>
+    }
+  </div>
+} @else {
+  <ng-container *ngTemplateOutlet="table(); context: { $implicit: rows() }" />
+}

@@ -28,15 +28,15 @@ import {
   DOCUMENT_TYPE_LABELS,
   ORGANIZATION_TYPE_LABELS,
   vatLabel,
-} from '../../../../shared/counterparties/counterparty.model';
-import { CounterpartyService } from '../../../../shared/counterparties/counterparty.service';
-import { canAccessModule, inModule, isAtLeast } from '../../../../core/auth/access';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { CounterpartyForm } from '../../../../shared/counterparties/counterparty-form/counterparty-form';
-import { Modal } from '../../../../shared/modal/modal';
-import { TranslatePipe } from '../../../../core/i18n/t.pipe';
-import { I18nService } from '../../../../core/i18n/i18n.service';
-import { saveFile } from '../../../../shared/xlsx-import/xlsx-import.model';
+} from '../../../shared/counterparties/counterparty.model';
+import { CounterpartyService } from '../../../shared/counterparties/counterparty.service';
+import { canAccessModule, inModule, isAtLeast } from '../../../core/auth/access';
+import { AuthService } from '../../../core/auth/auth.service';
+import { CounterpartyForm } from '../../../shared/counterparties/counterparty-form/counterparty-form';
+import { Modal } from '../../../shared/modal/modal';
+import { TranslatePipe } from '../../../core/i18n/t.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { saveFile } from '../../../shared/xlsx-import/xlsx-import.model';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 const DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';

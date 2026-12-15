@@ -30,38 +30,12 @@
     </button>
   </div>
 
-  <div class="page-card employee-filters">
-    <div class="field employee-filters__search">
-      <label for="employeeSearch">{{ 'Search' | t }}</label>
-      <div class="search-input">
-        <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-        <input
-          id="employeeSearch"
-          class="text-input"
-          type="search"
-          [(ngModel)]="search"
-          [placeholder]="'Name, personal ID, phone or email' | t"
-        />
-      </div>
-    </div>
-
-    <div class="field employee-filters__role">
-      <label for="employeeRoleFilter">{{ 'Role' | t }}</label>
-      <select id="employeeRoleFilter" class="text-select" [(ngModel)]="roleFilter">
-        <option value="all">{{ 'All roles' | t }}</option>
-        @for (role of filterRoles(); track role) {
-          <option [value]="role">{{ roleLabels[role] | t }}</option>
-        }
-        <option value="none">{{ 'No role' | t }}</option>
-      </select>
-    </div>
-
-    @if (hasActiveFilters()) {
-      <button type="button" class="button button--secondary" (click)="clearFilters()">
-        {{ 'Clear' | t }}
-      </button>
-    }
-  </div>
+  <app-list-toolbar
+    [search]="search"
+    placeholder="Name, personal ID, phone or email"
+    [filters]="filters"
+    [grouping]="grouping"
+  />
 
   @if (notice()) {
     <p class="notice-success">{{ notice() | t }}</p>
@@ -90,181 +64,185 @@
         </p>
       }
       <app-column-tools [columnOrder]="columnOrder" [alone]="true" />
-      <div class="table-scroll">
-        <table class="data-table" [appColumns]="columnOrder">
-          <thead>
-            <tr>
-              @for (column of columnOrder.columns(); track column.key) {
-                <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
-              }
-              <th>{{ 'Actions' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (employee of filteredEmployees(); track employee.id) {
-              <tr>
-                @for (column of columnOrder.columns(); track column.key) {
-                  @switch (column.key) {
-                    @case ('employee') {
-                      <td>
-                        <div class="cell-strong">
-                          {{ employee.firstName }} {{ employee.lastName }}
-                        </div>
-                      </td>
-                    }
-                    @case ('position') {
-                      <td>{{ employee.position ?? '–' }}</td>
-                    }
-                    @case ('personalId') {
-                      <td>
-                        @if (employee.personalId) {
-                          <code class="code-tag">{{ employee.personalId }}</code>
-                        } @else {
-                          <span class="muted">–</span>
+      <app-list-groups [grouping]="grouping" [rows]="filteredEmployees()">
+        <ng-template let-rows [listRows]="filteredEmployees()">
+          <div class="table-scroll">
+            <table class="data-table" [appColumns]="columnOrder">
+              <thead>
+                <tr>
+                  @for (column of columnOrder.columns(); track column.key) {
+                    <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
+                  }
+                  <th>{{ 'Actions' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (employee of rows; track employee.id) {
+                  <tr>
+                    @for (column of columnOrder.columns(); track column.key) {
+                      @switch (column.key) {
+                        @case ('employee') {
+                          <td>
+                            <div class="cell-strong">
+                              {{ employee.firstName }} {{ employee.lastName }}
+                            </div>
+                          </td>
                         }
-                      </td>
-                    }
-                    @case ('email') {
-                      <td>{{ employee.email ?? '–' }}</td>
-                    }
-                    @case ('phone') {
-                      <td class="nowrap">{{ employee.phone ?? '–' }}</td>
-                    }
-                    @case ('role') {
-                      <td>
-                        @for (membership of employee.modules; track membership.module) {
-                          <div class="employee-membership">
-                            <span
-                              class="badge"
-                              [class.badge--admin]="membership.role !== null"
-                              [class.badge--staff]="membership.role === null"
-                            >
-                              {{ (membership.role ? roleLabels[membership.role] : 'No role') | t }}
-                            </span>
-                            @if (showModules()) {
-                              <span class="cell-sub">{{ moduleLabels[membership.module] | t }}</span>
+                        @case ('position') {
+                          <td>{{ employee.position ?? '–' }}</td>
+                        }
+                        @case ('personalId') {
+                          <td>
+                            @if (employee.personalId) {
+                              <code class="code-tag">{{ employee.personalId }}</code>
+                            } @else {
+                              <span class="muted">–</span>
                             }
-                          </div>
-                        } @empty {
-                          <span class="badge badge--staff">{{ 'No role' | t }}</span>
+                          </td>
                         }
-                      </td>
-                    }
-                    @case ('login') {
-                      <td>
-                        @if (!canManage(employee)) {
-                          <span class="muted">{{ employee.username ?? '–' }}</span>
-                        } @else if (employee.username) {
-                          <code class="code-tag">{{ employee.username }}</code>
-                          <div>
-                            <button
-                              type="button"
-                              class="link-button"
-                              (click)="issueLogin(employee)"
-                            >
-                              {{ 'Reset password' | t }}
-                            </button>
-                          </div>
-                          @if (hasStoreRole(employee)) {
-                            <div>
+                        @case ('email') {
+                          <td>{{ employee.email ?? '–' }}</td>
+                        }
+                        @case ('phone') {
+                          <td class="nowrap">{{ employee.phone ?? '–' }}</td>
+                        }
+                        @case ('role') {
+                          <td>
+                            @for (membership of employee.modules; track membership.module) {
+                              <div class="employee-membership">
+                                <span
+                                  class="badge"
+                                  [class.badge--admin]="membership.role !== null"
+                                  [class.badge--staff]="membership.role === null"
+                                >
+                                  {{ (membership.role ? roleLabels[membership.role] : 'No role') | t }}
+                                </span>
+                                @if (showModules()) {
+                                  <span class="cell-sub">{{ moduleLabels[membership.module] | t }}</span>
+                                }
+                              </div>
+                            } @empty {
+                              <span class="badge badge--staff">{{ 'No role' | t }}</span>
+                            }
+                          </td>
+                        }
+                        @case ('login') {
+                          <td>
+                            @if (!canManage(employee)) {
+                              <span class="muted">{{ employee.username ?? '–' }}</span>
+                            } @else if (employee.username) {
+                              <code class="code-tag">{{ employee.username }}</code>
+                              <div>
+                                <button
+                                  type="button"
+                                  class="link-button"
+                                  (click)="issueLogin(employee)"
+                                >
+                                  {{ 'Reset password' | t }}
+                                </button>
+                              </div>
+                              @if (hasStoreRole(employee)) {
+                                <div>
+                                  <button
+                                    type="button"
+                                    class="link-button"
+                                    (click)="resetPin(employee)"
+                                  >
+                                    {{ 'Reset PIN' | t }}
+                                  </button>
+                                </div>
+                              }
+                            } @else if (canHaveLogin(employee)) {
                               <button
                                 type="button"
-                                class="link-button"
-                                (click)="resetPin(employee)"
+                                class="button button--secondary button--sm"
+                                (click)="issueLogin(employee)"
                               >
-                                {{ 'Reset PIN' | t }}
+                                {{ 'Create login' | t }}
                               </button>
-                            </div>
-                          }
-                        } @else if (canHaveLogin(employee)) {
+                            } @else {
+                              <span class="muted">–</span>
+                            }
+                          </td>
+                        }
+                        @case ('status') {
+                          <td class="nowrap">
+                            <span
+                              class="badge"
+                              [class.badge--active]="employee.status === 'active'"
+                              [class.badge--inactive]="employee.status === 'former'"
+                            >
+                              {{ employee.status === 'active' ? ('Active' | t) : ('Former' | t) }}
+                            </span>
+                            @if (employee.endDate) {
+                              <div class="cell-sub">
+                                {{ (employee.status === 'former' ? 'since' : 'until') | t }}
+                                {{ employee.endDate | date: 'dd.MM.yyyy' }}
+                              </div>
+                            }
+                          </td>
+                        }
+                        @case ('hireDate') {
+                          <td class="nowrap">
+                            {{ employee.hireDate ? (employee.hireDate | date: 'dd.MM.yyyy') : '–' }}
+                          </td>
+                        }
+                      }
+                    }
+                    <td>
+                      <div class="icon-actions">
+                        <button
+                          type="button"
+                          class="icon-action"
+                          [title]="'View' | t"
+                          (click)="viewEmployee(employee)"
+                        >
+                          <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-action"
+                          [disabled]="!canManage(employee)"
+                          [title]="(canManage(employee) ? 'Edit' : 'You cannot change this person') | t"
+                          (click)="openEditForm(employee)"
+                        >
+                          <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
+                        </button>
+                        @if (isSystemAdmin()) {
                           <button
                             type="button"
-                            class="button button--secondary button--sm"
-                            (click)="issueLogin(employee)"
+                            class="icon-action"
+                            [title]="'Modules and roles' | t"
+                            (click)="openModules(employee)"
                           >
-                            {{ 'Create login' | t }}
+                            <lucide-icon [img]="ModulesIcon" [size]="18"></lucide-icon>
                           </button>
-                        } @else {
-                          <span class="muted">–</span>
                         }
-                      </td>
-                    }
-                    @case ('status') {
-                      <td class="nowrap">
-                        <span
-                          class="badge"
-                          [class.badge--active]="employee.status === 'active'"
-                          [class.badge--inactive]="employee.status === 'former'"
+                        <button
+                          type="button"
+                          class="icon-action icon-action--danger"
+                          [disabled]="!canRemove(employee)"
+                          [title]="
+                            (canRemove(employee)
+                              ? 'Remove'
+                              : employee.alsoElsewhere
+                                ? 'This person also works in another module. Only the system admin can remove them.'
+                                : 'You cannot remove this person'
+                            ) | t
+                          "
+                          (click)="deleteEmployee(employee)"
                         >
-                          {{ employee.status === 'active' ? ('Active' | t) : ('Former' | t) }}
-                        </span>
-                        @if (employee.endDate) {
-                          <div class="cell-sub">
-                            {{ (employee.status === 'former' ? 'since' : 'until') | t }}
-                            {{ employee.endDate | date: 'dd.MM.yyyy' }}
-                          </div>
-                        }
-                      </td>
-                    }
-                    @case ('hireDate') {
-                      <td class="nowrap">
-                        {{ employee.hireDate ? (employee.hireDate | date: 'dd.MM.yyyy') : '–' }}
-                      </td>
-                    }
-                  }
+                          <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 }
-                <td>
-                  <div class="icon-actions">
-                    <button
-                      type="button"
-                      class="icon-action"
-                      [title]="'View' | t"
-                      (click)="viewEmployee(employee)"
-                    >
-                      <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="icon-action"
-                      [disabled]="!canManage(employee)"
-                      [title]="(canManage(employee) ? 'Edit' : 'You cannot change this person') | t"
-                      (click)="openEditForm(employee)"
-                    >
-                      <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
-                    </button>
-                    @if (isSystemAdmin()) {
-                      <button
-                        type="button"
-                        class="icon-action"
-                        [title]="'Modules and roles' | t"
-                        (click)="openModules(employee)"
-                      >
-                        <lucide-icon [img]="ModulesIcon" [size]="18"></lucide-icon>
-                      </button>
-                    }
-                    <button
-                      type="button"
-                      class="icon-action icon-action--danger"
-                      [disabled]="!canRemove(employee)"
-                      [title]="
-                        (canRemove(employee)
-                          ? 'Remove'
-                          : employee.alsoElsewhere
-                            ? 'This person also works in another module. Only the system admin can remove them.'
-                            : 'You cannot remove this person'
-                        ) | t
-                      "
-                      (click)="deleteEmployee(employee)"
-                    >
-                      <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
     }
   </div>
 </div>

@@ -187,16 +187,14 @@
         <span class="pv-label">{{ (r.isInternal ? 'Initiator' : 'Client') | t }}</span>
         @if (r.client) {
           <span class="rd-value pj-client">
-            <lucide-icon [img]="r.client.organizationType === 'individual' ? PersonIcon : CompanyIcon" [size]="13"></lucide-icon>
             @if (canOpenClient()) {
-              <a [routerLink]="['/parameters/counterparties', r.client.id]">{{ r.client.name }}</a>
+              <a [routerLink]="['/counterparties', r.client.id]">{{ r.client.name }}</a>
             } @else {
               {{ r.client.name }}
             }
           </span>
         } @else if (r.isInternal) {
           <span class="rd-value pj-client">
-            <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
             {{ r.initiator?.name ?? ('Internal' | t) }}
           </span>
         } @else {

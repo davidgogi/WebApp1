@@ -102,45 +102,12 @@
         </div>
 
         <div class="page-card" [class.is-refreshing]="isLoading()">
-          <div class="table-filters">
-            <div class="search-input table-filters__search">
-              <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-              <input
-                class="text-input"
-                type="search"
-                [aria-label]="'Search waybills' | t"
-                [(ngModel)]="search"
-                [placeholder]="'Number, seller, code, address, car or driver' | t"
-              />
-            </div>
-            <select class="text-select" [aria-label]="'Type' | t" [(ngModel)]="typeFilter">
-              <option value="all">{{ 'All types' | t }}</option>
-              @for (type of types(); track type) {
-                <option [value]="type">{{ type }}</option>
-              }
-            </select>
-            <select class="text-select" [aria-label]="'Status' | t" [(ngModel)]="statusFilter">
-              <option value="all">{{ 'All statuses' | t }}</option>
-              @for (status of statuses(); track status) {
-                <option [value]="status">{{ statusLabel(+status) | t }}</option>
-              }
-            </select>
-            <select
-              class="text-select"
-              [aria-label]="'Your confirmation' | t"
-              [(ngModel)]="confirmationFilter"
-            >
-              <option value="all">{{ 'Any confirmation' | t }}</option>
-              <option value="pending">{{ 'Waiting for you' | t }}</option>
-              <option value="accepted">{{ 'Accepted' | t }}</option>
-              <option value="rejected">{{ 'Rejected' | t }}</option>
-            </select>
-            @if (hasFilters()) {
-              <button type="button" class="link-button" (click)="clearFilters()">
-                {{ 'Clear' | t }}
-              </button>
-            }
-          </div>
+          <app-list-toolbar
+            [search]="search"
+            placeholder="Number, seller, code, address, car or driver"
+            [filters]="filters"
+            [grouping]="grouping"
+          />
           <div class="table-toolbar">
             <span>
               {{ period.from | date: 'dd.MM.yyyy' }} – {{ period.to | date: 'dd.MM.yyyy' }}:
@@ -163,109 +130,115 @@
               </button>
             </span>
           </div>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>{{ 'Waybill' | t }}</th>
-                  <th>{{ 'Seller' | t }}</th>
-                  <th>{{ 'From → To' | t }}</th>
-                  <th>{{ 'Amount' | t }}</th>
-                  <th>{{ 'Status' | t }}</th>
-                  <th>{{ 'Your confirmation' | t }}</th>
-                  <th>{{ 'Created' | t }}</th>
-                  @if (canSeeReceipts()) {
-                    <th>{{ 'Document' | t }}</th>
-                  }
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (waybill of pages.items(); track waybill.id) {
-                  <tr class="clickable" (click)="open(waybill)">
-                    <td class="cell-nowrap">
-                      <code class="code-tag">{{ waybill.number }}</code>
-                      <div class="muted small">
-                        {{ waybill.typeName ?? ('Type {id}' | t: { id: waybill.typeId }) }}
-                      </div>
-                    </td>
-                    <td>
-                      <div class="cell-strong">{{ waybill.sellerName ?? '—' }}</div>
-                      <div class="muted small">{{ waybill.sellerTin }}</div>
-                    </td>
-                    <td class="route">
-                      <div [title]="waybill.startAddress ?? ''">
-                        {{ waybill.startAddress ?? '—' }}
-                      </div>
-                      <div class="muted" [title]="waybill.endAddress ?? ''">
-                        → {{ waybill.endAddress ?? '—' }}
-                      </div>
-                    </td>
-                    <td class="cell-figure cell-strong">₾{{ waybill.amount | number: '1.2-2' }}</td>
-                    <td>
-                      <span class="badge" [class]="statusBadge(waybill.status)">{{
-                        statusLabel(waybill.status) | t
-                      }}</span>
-                    </td>
-                    <td>
-                      <span class="badge" [class]="confirmationBadges[waybill.confirmation]">
-                        {{ confirmationLabels[waybill.confirmation] | t }}
-                      </span>
-                    </td>
-                    <td class="cell-nowrap">{{ waybill.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-                    @if (canSeeReceipts()) {
-                      <td class="cell-nowrap" (click)="$event.stopPropagation()">
-                        @if (linkFor(waybill); as link) {
-                          <a [routerLink]="linkRoute(link)">{{ link.code }}</a>
-                          <div class="muted small">{{ link.statusLabel | t }}</div>
-                        } @else if (canReceive(waybill)) {
-                          <button
-                            type="button"
-                            class="button button--outline button--sm"
-                            (click)="startReceipt(waybill)"
-                          >
-                            {{ 'Create receipt' | t }}
-                          </button>
-                        } @else if (canTransfer(waybill)) {
-                          <button
-                            type="button"
-                            class="button button--outline button--sm"
-                            (click)="startTransfer(waybill)"
-                          >
-                            {{ 'Create transfer' | t }}
-                          </button>
-                        } @else {
-                          <span class="muted">—</span>
+          <app-list-groups [grouping]="grouping" [rows]="pages.items()">
+            <ng-template let-rows [listRows]="pages.items()">
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>{{ 'Waybill' | t }}</th>
+                      <th>{{ 'Seller' | t }}</th>
+                      <th>{{ 'From → To' | t }}</th>
+                      <th>{{ 'Amount' | t }}</th>
+                      <th>{{ 'Status' | t }}</th>
+                      <th>{{ 'Your confirmation' | t }}</th>
+                      <th>{{ 'Created' | t }}</th>
+                      @if (canSeeReceipts()) {
+                        <th>{{ 'Document' | t }}</th>
+                      }
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (waybill of rows; track waybill.id) {
+                      <tr class="clickable" (click)="open(waybill)">
+                        <td class="cell-nowrap">
+                          <code class="code-tag">{{ waybill.number }}</code>
+                          <div class="muted small">
+                            {{ waybill.typeName ?? ('Type {id}' | t: { id: waybill.typeId }) }}
+                          </div>
+                        </td>
+                        <td>
+                          <div class="cell-strong">{{ waybill.sellerName ?? '—' }}</div>
+                          <div class="muted small">{{ waybill.sellerTin }}</div>
+                        </td>
+                        <td class="route">
+                          <div [title]="waybill.startAddress ?? ''">
+                            {{ waybill.startAddress ?? '—' }}
+                          </div>
+                          <div class="muted" [title]="waybill.endAddress ?? ''">
+                            → {{ waybill.endAddress ?? '—' }}
+                          </div>
+                        </td>
+                        <td class="cell-figure cell-strong">₾{{ waybill.amount | number: '1.2-2' }}</td>
+                        <td>
+                          <span class="badge" [class]="statusBadge(waybill.status)">{{
+                            statusLabel(waybill.status) | t
+                          }}</span>
+                        </td>
+                        <td>
+                          <span class="badge" [class]="confirmationBadges[waybill.confirmation]">
+                            {{ confirmationLabels[waybill.confirmation] | t }}
+                          </span>
+                        </td>
+                        <td class="cell-nowrap">{{ waybill.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                        @if (canSeeReceipts()) {
+                          <td class="cell-nowrap" (click)="$event.stopPropagation()">
+                            @if (linkFor(waybill); as link) {
+                              <a [routerLink]="linkRoute(link)">{{ link.code }}</a>
+                              <div class="muted small">{{ link.statusLabel | t }}</div>
+                            } @else if (canReceive(waybill)) {
+                              <button
+                                type="button"
+                                class="button button--outline button--sm"
+                                (click)="startReceipt(waybill)"
+                              >
+                                {{ 'Create receipt' | t }}
+                              </button>
+                            } @else if (canTransfer(waybill)) {
+                              <button
+                                type="button"
+                                class="button button--outline button--sm"
+                                (click)="startTransfer(waybill)"
+                              >
+                                {{ 'Create transfer' | t }}
+                              </button>
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
                         }
-                      </td>
+                        <td>
+                          <button
+                            type="button"
+                            class="icon-action"
+                            [title]="'View' | t"
+                            [attr.aria-label]="'View waybill {number}' | t: { number: waybill.number }"
+                            (click)="open(waybill); $event.stopPropagation()"
+                          >
+                            <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td class="muted" [attr.colspan]="canSeeReceipts() ? 9 : 8">
+                          {{
+                            waybills().length
+                              ? ('No waybills match the search and filters.' | t)
+                              : ('No waybills were issued to you in this period.' | t)
+                          }}
+                        </td>
+                      </tr>
                     }
-                    <td>
-                      <button
-                        type="button"
-                        class="icon-action"
-                        [title]="'View' | t"
-                        [attr.aria-label]="'View waybill {number}' | t: { number: waybill.number }"
-                        (click)="open(waybill); $event.stopPropagation()"
-                      >
-                        <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
-                      </button>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td class="muted" [attr.colspan]="canSeeReceipts() ? 9 : 8">
-                      {{
-                        waybills().length
-                          ? ('No waybills match the search and filters.' | t)
-                          : ('No waybills were issued to you in this period.' | t)
-                      }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <app-pager [pagination]="pages" />
+                  </tbody>
+                </table>
+              </div>
+            </ng-template>
+          </app-list-groups>
+          @if (!grouping.active()) {
+            <app-pager [pagination]="pages" />
+          }
         </div>
       }
     }

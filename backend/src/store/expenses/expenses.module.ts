@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { CashRegisterModule } from '../cash-register/cash-register.module.js';
 import { Store } from '../stores/store.entity.js';
 import { BankAccount } from './bank-account.entity.js';

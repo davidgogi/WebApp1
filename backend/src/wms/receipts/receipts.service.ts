@@ -33,9 +33,9 @@ import {
   rsUnitProblem,
 } from '../stock/rs-matching.js';
 import { StockService } from '../stock/stock.service.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
-import { CounterpartyStatus } from '../../parameters/counterparties/counterparty-status.enum.js';
-import { CounterpartiesService } from '../../parameters/counterparties/counterparties.service.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
+import { CounterpartyStatus } from '../../counterparties/counterparty-status.enum.js';
+import { CounterpartiesService } from '../../counterparties/counterparties.service.js';
 import { Warehouse } from '../warehouses/warehouse.entity.js';
 import { WarehouseStatus } from '../warehouses/warehouse-status.enum.js';
 import { CreateReceiptFromRsDto, SaveReceiptDto } from './dto/receipt.dto.js';

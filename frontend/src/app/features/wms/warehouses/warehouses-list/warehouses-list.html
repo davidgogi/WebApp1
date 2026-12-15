@@ -56,47 +56,12 @@
         }
       </p>
     } @else {
-      <div class="table-filters">
-        <div class="search-input table-filters__search">
-          <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-          <input
-            class="text-input"
-            type="search"
-            [aria-label]="'Search warehouses' | t"
-            [(ngModel)]="search"
-            [placeholder]="'Warehouse, code, branch, address or manager' | t"
-          />
-        </div>
-        <select class="text-select" [aria-label]="'Type' | t" [(ngModel)]="typeFilter">
-          <option value="all">{{ 'All types' | t }}</option>
-          <option value="main">{{ 'Main' | t }}</option>
-          <option value="sales">{{ 'Sales' | t }}</option>
-        </select>
-        <select class="text-select" [aria-label]="'Status' | t" [(ngModel)]="statusFilter">
-          <option value="all">{{ 'All statuses' | t }}</option>
-          <option value="active">{{ 'Active' | t }}</option>
-          <option value="inactive">{{ 'Inactive' | t }}</option>
-        </select>
-        @if (isAdmin()) {
-          <select class="text-select" [aria-label]="'Manager' | t" [(ngModel)]="managerFilter">
-            <option value="all">{{ 'All managers' | t }}</option>
-            <option value="none">{{ 'No manager' | t }}</option>
-            @for (manager of managersInList(); track manager.id) {
-              <option [value]="manager.id">{{ manager.name }}</option>
-            }
-          </select>
-        }
-        <select class="text-select" [aria-label]="'Stock' | t" [(ngModel)]="stockFilter">
-          <option value="all">{{ 'Any stock' | t }}</option>
-          <option value="stocked">{{ 'Has products' | t }}</option>
-          <option value="empty">{{ 'Empty' | t }}</option>
-        </select>
-        @if (hasFilters()) {
-          <button type="button" class="link-button" (click)="clearFilters()">
-            {{ 'Clear' | t }}
-          </button>
-        }
-      </div>
+      <app-list-toolbar
+        [search]="search"
+        placeholder="Warehouse, code, branch, address or manager"
+        [filters]="filters"
+        [grouping]="grouping"
+      />
 
       <div class="table-toolbar">
         <span>
@@ -108,133 +73,139 @@
         </span>
         <app-column-tools [columnOrder]="columnOrder" />
       </div>
-      <div class="table-scroll">
-        <table class="data-table" [appColumns]="columnOrder">
-          <thead>
-            <tr>
-              @for (column of columnOrder.columns(); track column.key) {
-                <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
-              }
-              <th>{{ 'Actions' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (warehouse of pages.items(); track warehouse.id) {
-              <tr [class.row-editing]="editingId() === warehouse.id">
-                @for (column of columnOrder.columns(); track column.key) {
-                  @switch (column.key) {
-                    @case ('name') {
-                      <td class="cell-strong">{{ warehouse.name }}</td>
-                    }
-                    @case ('code') {
-                      <td>
-                        <code class="code-tag">{{ warehouse.code }}</code>
-                      </td>
-                    }
-                    @case ('branch') {
-                      <td>
-                        @if (warehouse.type === 'main') {
-                          <span class="muted">{{ 'All branches' | t }}</span>
-                        } @else if (warehouse.branch) {
-                          {{ warehouse.branch }}
-                        } @else {
-                          <span class="muted">–</span>
-                        }
-                      </td>
-                    }
-                    @case ('type') {
-                      <td>
-                        <span
-                          class="badge"
-                          [class.badge--main]="warehouse.type === 'main'"
-                          [class.badge--sales]="warehouse.type === 'sales'"
-                        >
-                          {{ warehouse.type === 'main' ? ('Main' | t) : ('Sales' | t) }}
-                        </span>
-                      </td>
-                    }
-                    @case ('address') {
-                      <td>{{ warehouse.address }}</td>
-                    }
-                    @case ('manager') {
-                      <td>
-                        @if (warehouse.manager) {
-                          {{ warehouse.manager.firstName }} {{ warehouse.manager.lastName }}
-                        } @else {
-                          <span class="muted">–</span>
-                        }
-                      </td>
-                    }
-                    @case ('products') {
-                      <td class="cell-figure">{{ warehouse.productCount }}</td>
-                    }
-                    @case ('stock') {
-                      <td class="cell-figure">
-                        {{ warehouse.stockPcs + warehouse.stockKg | number: '1.0-3' }}
-                      </td>
-                    }
-                    @case ('totalPrice') {
-                      <td class="cell-figure" [title]="'Quantity × cost price' | t">
-                        ₾{{ warehouse.totalCost | number: '1.2-2' }}
-                      </td>
-                    }
-                    @case ('status') {
-                      <td>
-                        <span
-                          class="badge"
-                          [class.badge--active]="warehouse.status === 'active'"
-                          [class.badge--inactive]="warehouse.status === 'inactive'"
-                        >
-                          {{ warehouse.status === 'active' ? ('Active' | t) : ('Inactive' | t) }}
-                        </span>
-                      </td>
-                    }
+      <app-list-groups [grouping]="grouping" [rows]="pages.items()">
+        <ng-template let-rows [listRows]="pages.items()">
+          <div class="table-scroll">
+            <table class="data-table" [appColumns]="columnOrder">
+              <thead>
+                <tr>
+                  @for (column of columnOrder.columns(); track column.key) {
+                    <th [appColumn]="column.key" [columnOrder]="columnOrder">{{ column.label | t }}</th>
                   }
+                  <th>{{ 'Actions' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (warehouse of rows; track warehouse.id) {
+                  <tr [class.row-editing]="editingId() === warehouse.id">
+                    @for (column of columnOrder.columns(); track column.key) {
+                      @switch (column.key) {
+                        @case ('name') {
+                          <td class="cell-strong">{{ warehouse.name }}</td>
+                        }
+                        @case ('code') {
+                          <td>
+                            <code class="code-tag">{{ warehouse.code }}</code>
+                          </td>
+                        }
+                        @case ('branch') {
+                          <td>
+                            @if (warehouse.type === 'main') {
+                              <span class="muted">{{ 'All branches' | t }}</span>
+                            } @else if (warehouse.branch) {
+                              {{ warehouse.branch }}
+                            } @else {
+                              <span class="muted">–</span>
+                            }
+                          </td>
+                        }
+                        @case ('type') {
+                          <td>
+                            <span
+                              class="badge"
+                              [class.badge--main]="warehouse.type === 'main'"
+                              [class.badge--sales]="warehouse.type === 'sales'"
+                            >
+                              {{ warehouse.type === 'main' ? ('Main' | t) : ('Sales' | t) }}
+                            </span>
+                          </td>
+                        }
+                        @case ('address') {
+                          <td>{{ warehouse.address }}</td>
+                        }
+                        @case ('manager') {
+                          <td>
+                            @if (warehouse.manager) {
+                              {{ warehouse.manager.firstName }} {{ warehouse.manager.lastName }}
+                            } @else {
+                              <span class="muted">–</span>
+                            }
+                          </td>
+                        }
+                        @case ('products') {
+                          <td class="cell-figure">{{ warehouse.productCount }}</td>
+                        }
+                        @case ('stock') {
+                          <td class="cell-figure">
+                            {{ warehouse.stockPcs + warehouse.stockKg | number: '1.0-3' }}
+                          </td>
+                        }
+                        @case ('totalPrice') {
+                          <td class="cell-figure" [title]="'Quantity × cost price' | t">
+                            ₾{{ warehouse.totalCost | number: '1.2-2' }}
+                          </td>
+                        }
+                        @case ('status') {
+                          <td>
+                            <span
+                              class="badge"
+                              [class.badge--active]="warehouse.status === 'active'"
+                              [class.badge--inactive]="warehouse.status === 'inactive'"
+                            >
+                              {{ warehouse.status === 'active' ? ('Active' | t) : ('Inactive' | t) }}
+                            </span>
+                          </td>
+                        }
+                      }
+                    }
+                    <td>
+                      <div class="icon-actions">
+                        <a
+                          class="icon-action"
+                          [routerLink]="['/wms/warehouses', warehouse.id]"
+                          [title]="'View' | t"
+                          [attr.aria-label]="'View {name}' | t: { name: warehouse.name }"
+                        >
+                          <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
+                        </a>
+                        <button
+                          type="button"
+                          class="icon-action"
+                          [disabled]="!canManage()"
+                          [title]="canManage() ? ('Edit' | t) : ('Only the WMS admin can edit' | t)"
+                          [attr.aria-label]="'Edit {name}' | t: { name: warehouse.name }"
+                          (click)="editWarehouse(warehouse)"
+                        >
+                          <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-action icon-action--danger"
+                          [disabled]="!canManage()"
+                          [title]="canManage() ? ('Delete' | t) : ('Only the WMS admin can delete' | t)"
+                          [attr.aria-label]="'Delete {name}' | t: { name: warehouse.name }"
+                          (click)="deleteWarehouse(warehouse)"
+                        >
+                          <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td class="muted" [attr.colspan]="columnOrder.columns().length + 1">
+                      {{ 'No warehouses match the search and filters.' | t }}
+                    </td>
+                  </tr>
                 }
-                <td>
-                  <div class="icon-actions">
-                    <a
-                      class="icon-action"
-                      [routerLink]="['/wms/warehouses', warehouse.id]"
-                      [title]="'View' | t"
-                      [attr.aria-label]="'View {name}' | t: { name: warehouse.name }"
-                    >
-                      <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
-                    </a>
-                    <button
-                      type="button"
-                      class="icon-action"
-                      [disabled]="!canManage()"
-                      [title]="canManage() ? ('Edit' | t) : ('Only the WMS admin can edit' | t)"
-                      [attr.aria-label]="'Edit {name}' | t: { name: warehouse.name }"
-                      (click)="editWarehouse(warehouse)"
-                    >
-                      <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="icon-action icon-action--danger"
-                      [disabled]="!canManage()"
-                      [title]="canManage() ? ('Delete' | t) : ('Only the WMS admin can delete' | t)"
-                      [attr.aria-label]="'Delete {name}' | t: { name: warehouse.name }"
-                      (click)="deleteWarehouse(warehouse)"
-                    >
-                      <lucide-icon [img]="DeleteIcon" [size]="18"></lucide-icon>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td class="muted" [attr.colspan]="columnOrder.columns().length + 1">
-                  {{ 'No warehouses match the search and filters.' | t }}
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <app-pager [pagination]="pages" />
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
+      @if (!grouping.active()) {
+        <app-pager [pagination]="pages" />
+      }
     }
   </div>
 </div>

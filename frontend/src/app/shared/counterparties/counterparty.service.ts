@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../../core/api';
 import { ImportReport, ImportSource } from '../xlsx-import/xlsx-import.model';
 import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyProject, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
 
-const API_URL = `${API_BASE_URL}/parameters/counterparties`;
+const API_URL = `${API_BASE_URL}/counterparties`;
 
 @Injectable({
   providedIn: 'root',

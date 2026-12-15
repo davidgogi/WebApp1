@@ -1,6 +1,6 @@
 export type Role = 'superuser' | 'system_admin' | 'module_admin' | 'manager' | 'cashier' | 'viewer';
 export type AppModule = 'wms' | 'store' | 'restaurant' | 'projects';
-export type AccessModule = 'hr' | 'rs' | 'parameters' | AppModule;
+export type AccessModule = 'hr' | 'rs' | 'counterparties' | AppModule;
 
 export type ModuleRoles = Partial<Record<AppModule, Role>>;
 

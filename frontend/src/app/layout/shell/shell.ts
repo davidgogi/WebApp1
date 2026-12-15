@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -18,13 +18,14 @@ import {
   LogOut,
   FileText,
   Settings,
+  Handshake,
 } from 'lucide-angular';
 import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 const SESSION_REFRESH_MS = 30_000;
-const MODULE_PATHS: AccessModule[] = ['hr', 'rs', 'parameters', 'wms', 'store', 'restaurant', 'projects'];
+const MODULE_PATHS: AccessModule[] = ['hr', 'rs', 'counterparties', 'wms', 'store', 'restaurant', 'projects'];
 
 @Component({
   selector: 'app-shell',
@@ -44,15 +45,25 @@ export class Shell {
   protected readonly LogOutIcon = LogOut;
   protected readonly RsIcon = FileText;
   protected readonly ParametersIcon = Settings;
+  protected readonly CounterpartiesIcon = Handshake;
 
   protected readonly isSidebarOpen = signal(true);
-  protected readonly isHrExpanded = signal(true);
-  protected readonly isRsExpanded = signal(true);
-  protected readonly isParametersExpanded = signal(true);
-  protected readonly isWmsExpanded = signal(true);
-  protected readonly isStoreExpanded = signal(true);
-  protected readonly isRestaurantExpanded = signal(true);
-  protected readonly isProjectsExpanded = signal(true);
+  protected readonly isHrExpanded = signal(false);
+  protected readonly isRsExpanded = signal(false);
+  protected readonly isParametersExpanded = signal(false);
+  protected readonly isWmsExpanded = signal(false);
+  protected readonly isStoreExpanded = signal(false);
+  protected readonly isRestaurantExpanded = signal(false);
+  protected readonly isProjectsExpanded = signal(false);
+  private readonly expandedByPath: Record<string, WritableSignal<boolean>> = {
+    hr: this.isHrExpanded,
+    rs: this.isRsExpanded,
+    parameters: this.isParametersExpanded,
+    wms: this.isWmsExpanded,
+    store: this.isStoreExpanded,
+    restaurant: this.isRestaurantExpanded,
+    projects: this.isProjectsExpanded,
+  };
 
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -61,7 +72,8 @@ export class Shell {
   protected readonly user = this.auth.sessionUser;
   protected readonly showHr = computed(() => canAccessModule(this.user(), 'hr'));
   protected readonly showRs = computed(() => canAccessModule(this.user(), 'rs'));
-  protected readonly showParameters = computed(() => canAccessModule(this.user(), 'parameters'));
+  protected readonly showCounterparties = computed(() => canAccessModule(this.user(), 'counterparties'));
+  protected readonly showParameters = computed(() => this.showProjects() && this.isProjectsAdmin());
   protected readonly showWms = computed(() => canAccessModule(this.user(), 'wms'));
   protected readonly showStore = computed(() => canAccessModule(this.user(), 'store'));
   protected readonly showRestaurant = computed(() => canAccessModule(this.user(), 'restaurant'));
@@ -121,6 +133,11 @@ export class Shell {
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
+    });
+
+    effect(() => {
+      const path = this.currentUrl().split(/[/?#]/)[1];
+      untracked(() => this.expandedByPath[path]?.set(true));
     });
 
     effect(() => {

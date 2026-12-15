@@ -3,17 +3,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
-  Building2,
   Check,
   ChevronDown,
   ChevronUp,
   Ellipsis,
   History,
-  House,
   LucideAngularModule,
   Maximize2,
   PenLine,
-  User,
   X,
 } from 'lucide-angular';
 import { canAccessModule, isAtLeast } from '../../../../core/auth/access';
@@ -117,9 +114,6 @@ export class RequestDetail {
   protected readonly ExpandIcon = Maximize2;
   protected readonly EditIcon = PenLine;
   protected readonly XIcon = X;
-  protected readonly CompanyIcon = Building2;
-  protected readonly PersonIcon = User;
-  protected readonly InternalIcon = House;
 
   protected readonly statusLabels = REQUEST_STATUS_LABELS;
   protected readonly fieldLabels = FIELD_LABELS;
@@ -127,7 +121,7 @@ export class RequestDetail {
   protected readonly dateFields = ['deadline', 'eventDate'];
 
   protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
-  protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'parameters'));
+  protected readonly canOpenClient = computed(() => canAccessModule(this.auth.user(), 'counterparties'));
   protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'manager'));
   protected readonly seesBudget = computed(() => this.canEdit());
   protected readonly isOpen = computed(() => OPEN_REQUEST_STATUSES.includes(this.request().status));

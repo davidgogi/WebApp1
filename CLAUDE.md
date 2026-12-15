@@ -168,7 +168,7 @@ submodules are planned, so keep to the structure below.
   list, `supplier_id`, required; until 2026-10-22 it was free text, the old texts were linked to
   suppliers and Demo Company got a supplier named "xxx" for its four test receipts), waybill /
   invoice no., date, note; lines: product, quantity, price per unit. The editor's supplier dropdown
-  uses `GET /parameters/counterparties/supplier-options` (active suppliers, WMS managers allowed).
+  uses `GET /counterparties/supplier-options` (active suppliers, WMS managers allowed).
   **Receipt from an RS waybill** (2026-10-22): on RS → RS waybills the **WMS admin** clicks "Create
   receipt" on a purchase waybill (RS types 2 / 3 / 6, status active or closed, not rejected; not
   4 = distribution: that is the seller's own document for a loaded van, the buyer receives its
@@ -254,14 +254,15 @@ submodules are planned, so keep to the structure below.
   scan a barcode + Enter); if saving a new draft works but posting / sending fails, the editor moves
   to that draft's edit page instead of creating a second one. Stock history rows link to their
   document. Demo Company has REC-000001 and TR-000001 from the UI test.
-- **Parameters** → **Counterparties** (კონტრაგენტები / Контрагенты; called Partners until 2026-11-11
+- **Counterparties** (its own top-level module since 2026-12-14; under Parameters until then) (კონტრაგენტები / Контрагенты; called Partners until 2026-11-11
   in the UI and until 2026-11-18 in the code: the migration `PartnersBecomeCounterparties` renamed
   the tables (`counterparties`, `counterparty_contacts.counterparty_id`), the enums, the constraints
   and the audit action codes `partner.*` → `counterparty.*`. Use "counterparty" everywhere, never
   "partner". The old frontend URL
-  `/parameters/partners` redirects) (`/parameters/counterparties`; Parameters is the module for
-  company-wide lists, always included; backend `parameters/counterparties/`, API
-  `/parameters/counterparties`; frontend page `features/parameters/counterparties/`, and
+  `/parameters/partners` and `/parameters/counterparties[/:id]` redirect) (`/counterparties`, a sidebar
+  link with no submenu; always included like HR and RS; backend `counterparties/` (registered in
+  `app.module.ts`, no URL prefix), API `/counterparties`, access key `@Access('counterparties')`
+  (was `'parameters'`); frontend `features/counterparties/` (`counterparties.routes.ts`), and
   `shared/counterparties/` for the model, service and form because WMS uses them; 2026-11-09,
   renamed from WMS Suppliers). The businesses and people **a tenant** buys from or sells
   to (not `companies`, which already means the tenants). One list, each entry a
@@ -271,7 +272,7 @@ submodules are planned, so keep to the structure below.
   enum `OrganizationType`; "type" until 2026-11-18), identification code (9 digits, or the 11-digit personal ID;
   unique per company), VAT payer, contact person, phone, email, address, **category** (free text,
   e.g. Groceries / Dishware; the form suggests the company's existing ones from `GET
-  /parameters/counterparties/categories`), optional **note** (multi-line), status.
+  /counterparties/categories`), optional **note** (multi-line), status.
   **Deferred payment** (2026-11-18, ka კონსიგნაცია, ru Отсрочка платежа: the client pays later, not
   consignment stock): `deferred_payment_days`, null = pays at once, else 1–365 calendar days from the
   sale. Clients and "both" only: the form shows the checkbox + days only for them, and the backend
@@ -316,7 +317,7 @@ submodules are planned, so keep to the structure below.
   counterparty changes record their id (`counterparty.create`, `counterparty.update`, `counterparty.status` when
   the status changed, `counterparty.supplier` when an RS receipt marks a client as supplier,
   `counterparty.import` one row per imported counterparty plus the old summary row, `counterparty.delete`).
-  `GET /parameters/counterparties/:id/history` (date, user, action, source). The company audit log hides
+  `GET /counterparties/:id/history` (date, user, action, source). The company audit log hides
   the per-row import entries (`AuditService.find`). Changes before 2026-11-13 have no link, so older
   counterparties start with an empty history. The RS "+ New supplier" form sends `source: 'rs'`. The RS "+ New supplier" form is the
   same form, so a seller can be saved with just the mandatory fields.
@@ -362,14 +363,14 @@ submodules are planned, so keep to the structure below.
   main clears the other). As many as you like; the same IBAN twice on one counterparty is refused,
   on **another** counterparty it's only an orange warning (`GET :id/bank-accounts/used-elsewhere?iban=`).
   Inline add / edit row (✓ / ✕), delete with a confirmation. Endpoints `GET|POST
-  /parameters/counterparties/:id/bank-accounts`, `PUT|DELETE .../:accountId`; audited as
+  /counterparties/:id/bank-accounts`, `PUT|DELETE .../:accountId`; audited as
   `counterparty.bank_account_add|update|delete` (History). The mockup's note about separate "view /
   edit bank details" permissions is **not** built (there are no per-field permissions; everyone who
   sees the page may edit). The older single `counterparties.bank_account` column (supplier terms,
   Excel column "Bank account", old WMS page) is left as it was: it was empty everywhere on
   2026-12-08; remove or merge it when Projects + WMS is done. Not in the cross-company test yet.
-  **Old (WMS) view page** (2026-11-18, `/parameters/counterparties/:id`, now `counterparty-view-wms/`, `GET
-  /parameters/counterparties/:id`; was a pop-up), from the reviewer's mockup: back arrow + name,
+  **Old (WMS) view page** (2026-11-18, `/counterparties/:id`, now `counterparty-view-wms/`, `GET
+  /counterparties/:id`; was a pop-up), from the reviewer's mockup: back arrow + name,
   History button (pop-up) and Edit; an identity card (initial, Client / Supplier chips, status,
   code · organization type · legal form · ID · VAT); four stat cards (Balance, Sales / receipts, Last operation, Average
   sale); tabs Main information / Contacts / Documents / Sales receipts / Receipts and sales /
@@ -404,22 +405,22 @@ submodules are planned, so keep to the structure below.
   backed up and exported with the database, `data:export` handles it). At most 10 MB
   (`DOCUMENT_UPLOAD`), PDF / JPG / PNG / Word / Excel by extension; multer's latin1 file names are
   turned back into UTF-8 (Georgian names). Downloads are always `attachment` with `nosniff`.
-  Endpoints `GET|POST /parameters/counterparties/:id/documents`, `GET .../:documentId/file`,
+  Endpoints `GET|POST /counterparties/:id/documents`, `GET .../:documentId/file`,
   `DELETE .../:documentId` (same access as the page). Audited as `counterparty.document_add` /
   `counterparty.document_delete`, so they show in the counterparty's History. If files ever get
   big or many, move the content to object storage and keep the table. Covered by the
   cross-company test.
   **Always included, like RS, and not separated by module** (the user's agreement): the system admin
-  and every module admin see and edit all of the company's counterparties (`@Access('parameters')`); hiding
+  and every module admin see and edit all of the company's counterparties (`@Access('counterparties')`); hiding
   them by module would cause duplicates or "already exists" errors about invisible rows.
   **Managers read them** (2026-12-14, the user's decision): Store, WMS and Projects managers get
-  Parameters → Counterparties **read-only** (`inModule` gives `parameters` to any manager role; only the
+  Counterparties **read-only** (`inModule` gives `counterparties` to any manager role; only the
   list, `GET :id` and `GET :id/history` are `atLeast(MANAGER)`, everything else stays admin). They see the
   whole company list (not scoped to their projects), but `forReader` drops the client / supplier terms and
   the old bank account field, History leaves out bank-account and document entries, and they get no
   bank accounts, files, categories, Import / Export, Add / Edit / Change / Delete (greyed out with "Only
   admins can change counterparties"). Clicking a client on a project or request opens this page for them.
-  Reasons stays admin-only. Cashiers and viewers have no page; WMS managers also get id + name + code from `GET /parameters/counterparties/supplier-options`
+  Reasons stays admin-only. Cashiers and viewers have no page; WMS managers also get id + name + code from `GET /counterparties/supplier-options`
   (`@Access(WMS)`). Every change is audited. Products and receipts still use `supplier_id` (only
   entries marked supplier can be picked); a counterparty on products or receipts must stay a supplier and
   can't be deleted (set it Inactive). Clients are **only a list so far**: nothing uses them yet.
@@ -650,8 +651,8 @@ submodules are planned, so keep to the structure below.
   - **Page** (P1): groups by status in a fixed order (Planned, In progress, Completed, Cancelled;
     Completed and Cancelled start collapsed), each a card with a coloured left edge, count, header info
     (Events: first – last / Last event / Cancelled: N in YEAR, from the event dates), the table (Code,
-    Project, Client with a company / person icon or "Internal" with a house icon + the initiator's name,
-    Type, Manager with initials, Status, Event date or "—"; rows sort by event date, else start date), "Show N more" after
+    Project, Client (name only; the company / person / house icons were removed 2026-12-14, also on Requests) or "Internal" + the initiator's name,
+    Type, Manager (name only; the initials badge was removed 2026-12-14), Status, Event date or "—"; rows sort by event date, else start date), "Show N more" after
     20 rows, "+ Add" (opens the form with that status) and a footer (N projects, date range). Search
     (code, name, client, initiator, type, manager, assistants), Filters (Type, Manager, Client) with removable chips, Clear,
     **Group by** (P1e/P1f, 2026-12-10): Status (fixed order, coloured edges, all four groups even when
@@ -675,7 +676,7 @@ submodules are planned, so keep to the structure below.
     changes nothing. Stored as `projects.cancel_reason` (migration `ProjectCancelReason`), required by the
     API whenever a project *enters* Cancelled (or the reason is sent), cleared when it leaves Cancelled
     (older cancelled projects have none and stay editable), shown in the page's Details and in History.
-    Other moves don't ask. Clicking the name opens the **project page** (below; the user's choice once it existed), which
+    Other moves don't ask. Clicking the name, or anywhere on the row except its buttons / links / status badge (2026-12-14, like Requests; Ctrl / ⌘ + click opens a new tab), opens the **project page** (below; the user's choice once it existed), which
     has the Edit pop-up (`project-form/`, also used for Add; Delete in it for admins). **Pinned** (the user's choice): the checkboxes + bulk bar (P1c), other groupings, the
     footer progress bar, Export (button disabled), more filters, the mockup's top bar.
   - **Columns** (P1h, 2026-12-11): the list's "Columns" button opens a list of every column with a
@@ -730,7 +731,9 @@ submodules are planned, so keep to the structure below.
     - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
       migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
       `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
-      Parameters → "Project management" → Reasons, for admins of a company with Projects;
+      Parameters → "Project management" → Reasons, for admins of a company with Projects (since
+      Counterparties moved out on 2026-12-14 Parameters holds only this, so the sidebar shows Parameters
+      only to them; the `/parameters` route has no guard of its own);
       `/projects/reasons` redirects): tabs **Rejection reasons** / **Reasons for loss** with counts
       (incl. Other), "+ Add" = an editable row above Other (✓ / ✕, Enter / Esc), columns Name / Active
       (a switch that saves at once, toast "Reason … deactivated") / Used / pencil + trash (trash only on
@@ -892,7 +895,7 @@ Read this before adding any module, endpoint or page.
   `inModule(user, module)` (`auth/access.ts`) gives a copy with that module's role, so every service's
   `actor.role` / `isAtLeast(actor, ...)` / `@Roles` keeps working per module (a Store cashier who is a
   Projects manager is a cashier in Store and a manager in Projects). HR: the highest admin role, else
-  a Store / WMS manager role; RS / Parameters: any module admin role; no `@Access`: the **primary**
+  a Store / WMS manager role; RS / Counterparties: any module admin role (Counterparties: else any manager role); no `@Access`: the **primary**
   role (highest rank, also used for the login name and the landing page). The session sends `roles`;
   the frontend mirrors it: `AuthService.sessionUser()` is the whole session, `user()` is
   `inModule(session, module of the current URL)` (set at `GuardsCheckStart`), `accessGuard` checks the
@@ -934,7 +937,7 @@ Read this before adding any module, endpoint or page.
   independence. Personal fields change through Edit on the row; modules and roles through the system
   admin's Modules and roles pop-up.
 - **Scoping rules, enforced in the backend** (the frontend only hides things):
-  - `auth/auth.guard.ts` is a global guard. Controllers declare `@Access('hr' | 'rs' | 'parameters' | 'wms' | 'store' |
+  - `auth/auth.guard.ts` is a global guard. Controllers declare `@Access('hr' | 'rs' | 'counterparties' | 'wms' | 'store' |
     'restaurant')` (company must have bought the module and the user must work in it, see
     `auth/access.ts`) and optionally `@Roles(...)` (class or method). `@Public()` skips login.
     `@CurrentUser() user: AuthUser` gives the logged-in user.
@@ -1002,6 +1005,8 @@ Read this before adding any module, endpoint or page.
   company form asks before it also unticks Store (Store requires WMS). Status changes (Suspend / Cancel / Reactivate) don't check
   module prices (`checkProfile` checks them only when modules or prices are sent), because older
   companies like Demo Company have none.
+- **Sidebar** (`layout/shell/`): modules start **collapsed** (2026-12-14, the user's request); a click
+  opens one, and the module of the current page opens by itself on load / navigation (`expandedByPath`).
 - **Frontend**: `core/auth/` (session in localStorage, interceptor adds the token and logs out on 401,
   guards, `access.ts` mirrors the backend rules for what to show). `/login` for company users,
   `/superadmin/login` + `/superadmin/*` (own dark layout, `layout/superadmin-shell/`) for the
@@ -1044,7 +1049,7 @@ Read this before adding any module, endpoint or page.
   there (same rows, ids and password hashes, but it **replaces everything** on that laptop, and the audit
   log isn't exported); (c) re-create it through the API in the order used here: HR people
   (`POST /hr/employees`, then `POST /hr/employees/:id/credentials` for the logins) → clients
-  (`POST /parameters/counterparties`) → `GET /projects/reasons` → requests (as each manager; the admin moves
+  (`POST /counterparties`) → `GET /projects/reasons` → requests (as each manager; the admin moves
   them to clarifying / rejected / lost with `PATCH`) → projects (`POST /projects/projects`; the approved
   one with `requestId`) → team members (`POST /projects/projects/:id/members`). The throwaway scripts
   lived in the session scratchpad and were **not** saved in the repo.
@@ -1182,14 +1187,14 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   `audit/` (audit log), `superadmin/` (the superuser's `/superadmin/companies` API). HR employees are
   the shared core: other modules may reference the `Employee` entity (managers, cashiers).
 - `rs/` has `waybills/` (RS connection + received waybills; `rs-client.ts` talks SOAP to RS).
-- `parameters/` has `counterparties/` (company-wide lists, always included like HR and RS).
+- `counterparties/` (company-wide list of suppliers / clients, always included like HR and RS).
 - `wms/` has `warehouses/`, `products/`, `categories/`, `stock/` (balances, movement history, `StockService`, document
   numbers), `receipts/`, `transfers/` (documents that post through `StockService`).
 - `store/` has `stores/`, `cash-register/` (shifts, PIN, cash moves, coverage; also holds the `Sale` /
   `SaleLine` entities), `pos/` (catalogue + checkout), `sales/` (list, view, returns; `SalesService.record`
   writes every sale / return and posts its stock), `reports/`, `expenses/` (expenses + their catalogue),
   `transactions/` (read-only lists over sales, expenses and coverages), and `store-scope.ts` (periods, Tbilisi days).
-  Expenses read `Counterparty` (Parameters is always included).
+  Expenses read `Counterparty` (Counterparties is always included).
   Store reads WMS `Product`, `Warehouse` and `StockService`: a deliberate exception, Store requires WMS.
 - `data-snapshot.ts` — export/import of the whole database (see Running It). (`seed.ts` was
   deleted; its `npm run seed` script in package.json is now dead.)
@@ -1239,6 +1244,31 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   snapshots of search, filters and `ColumnOrder.layout()`, per browser in `views:<table>`), and the
   `data-table--grips` / `data-table--compact` table classes (grip dots before draggable headers,
   tighter rows).
+  **List toolbar + Group by on every list** (2026-12-15, the user asked for the Projects list's format on
+  all lists): `shared/list-tools/`. `<app-list-toolbar [search] placeholder [filters] [grouping]
+  [extraActive] (cleared)>` = search, an optional `[listStart]` slot (date periods, checkboxes), a
+  **Filters** button with a panel of dropdowns and removable chips, Clear, and **Group by** on the right
+  (content projected after it: Columns, etc.). Filters are `ListFilter[]` (`label`, `value` = the page's
+  own signal, `all` value, `choices()`, optional `shown()` and `set()` when changing it must reload or reset
+  something). `new ListGrouping<T>(id, options, () => rows)` (options: `key(row)`, `title`, `translate`,
+  `emptyTitle` [default "Not set", always last], `order` 'alpha' | 'newest' | fixed list) remembers the
+  choice and the collapsed groups per browser (`groupBy:<id>`, `groupBy:<id>:collapsed:<value>`).
+  `<app-list-groups [grouping] [rows]><ng-template let-rows [listRows]="rows">…table…</ng-template>`
+  renders one grey-edged card per group (20 rows, then "Show N more") or the plain table; the pager is
+  hidden while grouped (`@if (!grouping.active())`). Pages and their filters / groupings: Warehouses
+  (type, status, manager, stock / type, branch, manager, status), Products (category, group, supplier,
+  warehouse, use, POS, production status, unit, stock / category, group, supplier, unit, use, production
+  status), Receipts (status, warehouse, supplier / + month), Transfers (status, warehouse, from, to /
+  status, from, to, month), Sales (store, type, payment / store, type, payment, day, cashier), Cash register
+  history (store, person, status, coverage / + day), Transactions (store, type, payment / type, store,
+  payment, day, who; one grouping per tab), Stores (manager, sales warehouse / manager), RS waybills (type,
+  status, confirmation / + seller, day), Counterparties (its five filters, replacing the mockup's filter
+  card; Clear also clears column filters / counterparty type, category, organization type, VAT, status),
+  HR Employees (role, module, position, status / module, role, position, status; a person in several
+  modules or roles is one group like "Store + Projects"), superuser Companies (status, billing, module /
+  status, billing, legal form). **Projects and Requests keep their own richer code** (coloured edges,
+  drag and drop, "+ Add" per group): Projects gained the Priority filter and Client / Priority groupings,
+  Requests the Responsible / Type / Client / Month groupings.
   `.search-input` lives in `styles.css`; style its icon as `lucide-icon.search-input__icon`, because
   Lucide copies the class onto the inner `<svg>` and a bare class selector moves the icon twice.
 - New pages: `npx ng g c features/<module>/<submodule>/<page> --skip-tests`, then add a route in

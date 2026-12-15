@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Employee } from '../../hr/employees/employee.entity.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { ProjectsSubmodule } from '../projects/projects.module.js';
 import { ReasonsSubmodule } from '../reasons/reasons.module.js';
 import { ProjectRequest } from './project-request.entity.js';

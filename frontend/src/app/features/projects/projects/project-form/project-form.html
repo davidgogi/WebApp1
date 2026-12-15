@@ -118,7 +118,7 @@
           <div class="client-picker" (click)="$event.stopPropagation()">
             <input
               id="projectClient"
-              class="text-input"
+              class="text-input text-input--dropdown"
               name="clientQuery"
               autocomplete="off"
               [class.invalid]="problem('clientId')"
@@ -128,7 +128,6 @@
               (focus)="openClients($event)"
               (click)="openClients($event)"
             />
-            <lucide-icon class="client-picker__chevron" [img]="ChevronIcon" [size]="14"></lucide-icon>
             @if (clientOpen()) {
               <div class="client-picker__panel">
                 <ul class="client-picker__list" role="listbox">

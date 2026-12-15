@@ -10,10 +10,10 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { TenantEntity } from '../../companies/tenant.entity.js';
+import { TenantEntity } from '../companies/tenant.entity.js';
 import { CounterpartyContact } from './counterparty-contact.entity.js';
-import { formatDocumentNumber } from '../../common/document-number.js';
-import { decimalTransformer } from '../../common/decimal.transformer.js';
+import { formatDocumentNumber } from '../common/document-number.js';
+import { decimalTransformer } from '../common/decimal.transformer.js';
 import { CounterpartyStatus } from './counterparty-status.enum.js';
 import { LegalForm } from './legal-form.enum.js';
 import { OrganizationType } from './organization-type.enum.js';

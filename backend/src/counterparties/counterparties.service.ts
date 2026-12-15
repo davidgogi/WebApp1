@@ -6,15 +6,15 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { AuditService, AuditSource } from '../../audit/audit.service.js';
-import { AuditLog } from '../../audit/audit-log.entity.js';
-import { AuthUser } from '../../auth/auth-user.js';
-import { isAtLeast, UserRole } from '../../auth/user-role.enum.js';
-import { isUniqueViolation } from '../../common/is-unique-violation.js';
-import { nameKey, nameKeySql } from '../../common/name-key.js';
-import { Product } from '../../wms/products/product.entity.js';
-import { Receipt } from '../../wms/receipts/receipt.entity.js';
-import { Project } from '../../projects/projects/project.entity.js';
+import { AuditService, AuditSource } from '../audit/audit.service.js';
+import { AuditLog } from '../audit/audit-log.entity.js';
+import { AuthUser } from '../auth/auth-user.js';
+import { isAtLeast, UserRole } from '../auth/user-role.enum.js';
+import { isUniqueViolation } from '../common/is-unique-violation.js';
+import { nameKey, nameKeySql } from '../common/name-key.js';
+import { Product } from '../wms/products/product.entity.js';
+import { Receipt } from '../wms/receipts/receipt.entity.js';
+import { Project } from '../projects/projects/project.entity.js';
 import {
   CreateCounterpartyDto,
   CounterpartyContactDto,
@@ -25,8 +25,8 @@ import { Counterparty } from './counterparty.entity.js';
 import { CounterpartyStatus } from './counterparty-status.enum.js';
 import { OrganizationType } from './organization-type.enum.js';
 import { LEGAL_FORMS_BY_TYPE } from './legal-form.enum.js';
-import { nextDocumentNumber } from '../../common/document-number.js';
-import { isValidIban, normalizeIban } from '../../common/iban.js';
+import { nextDocumentNumber } from '../common/document-number.js';
+import { isValidIban, normalizeIban } from '../common/iban.js';
 
 export type NewCounterparty = Pick<
   Counterparty,

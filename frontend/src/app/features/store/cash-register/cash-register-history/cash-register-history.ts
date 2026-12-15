@@ -1,3 +1,7 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +17,7 @@ import { Store } from '../../stores/store.model';
 import { StoreService } from '../../stores/store.service';
 import {
   COVERAGE_LABELS,
+  CoverageStatus,
   RegisterAvailability,
   RegisterSession,
   RegisterSessionDetail,
@@ -25,7 +30,7 @@ import { RegisterDialog, RegisterDialogMode } from '../register-dialog/register-
 
 @Component({
   selector: 'app-cash-register-history',
-  imports: [
+  imports: [ListToolbar, ListGroups, ListRows, 
     TranslatePipe,
     DatePipe,
     DecimalPipe,
@@ -86,9 +91,67 @@ export class CashRegisterHistoryPage implements OnInit {
   protected readonly from = signal(daysAgo(29));
   protected readonly to = signal(localDate(new Date()));
   protected readonly storeFilter = signal('');
+  protected readonly personFilter = signal('');
+  protected readonly statusFilter = signal('');
+  protected readonly coverageFilter = signal('');
+  protected readonly filteredSessions = computed(() =>
+    this.sessions().filter(
+      (s) =>
+        (!this.personFilter() || s.cashierName === this.personFilter()) &&
+        (!this.statusFilter() || s.status === this.statusFilter()) &&
+        (!this.coverageFilter() || (s.coverageStatus ?? 'none') === this.coverageFilter()),
+    ),
+  );
   protected readonly pages = new Pagination(
-    () => this.sessions(),
-    () => [this.sessions()],
+    () => this.filteredSessions(),
+    () => [this.sessions(), this.personFilter(), this.statusFilter(), this.coverageFilter()],
+  );
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Store',
+      value: this.storeFilter,
+      shown: () => this.stores().length > 1,
+      set: (value) => {
+        this.storeFilter.set(value);
+        this.loadHistory();
+      },
+      choices: () => this.stores().map((s) => ({ value: s.id, label: s.name, raw: true })),
+    },
+    {
+      label: 'Person',
+      value: this.personFilter,
+      choices: () =>
+        [...new Set(this.sessions().map((s) => s.cashierName))].sort().map((name) => ({ value: name, label: name, raw: true })),
+    },
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      choices: () => [
+        { value: 'open', label: 'Open' },
+        { value: 'closed', label: 'Closed' },
+      ],
+    },
+    {
+      label: 'Coverage',
+      value: this.coverageFilter,
+      choices: () => [
+        { value: 'none', label: 'No shortage' },
+        ...(Object.keys(COVERAGE_LABELS) as CoverageStatus[]).map((c) => ({ value: c, label: COVERAGE_LABELS[c] })),
+      ],
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<RegisterSession>(
+    'register-history',
+    [
+      { value: 'store', label: 'Store', key: (s) => s.storeName },
+      { value: 'person', label: 'Person', key: (s) => s.cashierName },
+      { value: 'day', label: 'Day', key: (s) => dayKey(s.openedAt), title: dayTitle, order: 'newest' },
+      { value: 'status', label: 'Status', key: (s) => s.status, title: (k) => (k === 'open' ? 'Open' : 'Closed'), translate: true, order: ['open', 'closed'] },
+      { value: 'coverage', label: 'Coverage', key: (s) => s.coverageStatus, title: (k) => COVERAGE_LABELS[k as CoverageStatus], translate: true, emptyTitle: 'No shortage', order: Object.keys(COVERAGE_LABELS) },
+    ],
+    () => this.filteredSessions(),
   );
 
   protected readonly chosenStore = computed(
@@ -189,6 +252,9 @@ export class CashRegisterHistoryPage implements OnInit {
     this.from.set(daysAgo(29));
     this.to.set(localDate(new Date()));
     this.storeFilter.set('');
+    this.personFilter.set('');
+    this.statusFilter.set('');
+    this.coverageFilter.set('');
     this.loadHistory();
   }
 

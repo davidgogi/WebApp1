@@ -1,9 +1,13 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping, monthKey, monthTitle } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { CircleCheck, LucideAngularModule, Package, PenLine, Plus, Search, Trash2 } from 'lucide-angular';
+import { CircleCheck, LucideAngularModule, Package, PenLine, Plus, Trash2 } from 'lucide-angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Pager } from '../../../../shared/pager/pager';
 import { Pagination } from '../../../../shared/pager/pagination';
@@ -18,7 +22,7 @@ import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-receipts-list',
-  imports: [ColumnHeader, ColumnTable, ColumnTools, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Pager],
+  imports: [ListToolbar, ListGroups, ListRows, ColumnHeader, ColumnTable, ColumnTools, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Pager],
   templateUrl: './receipts-list.html',
 })
 export class ReceiptsList implements OnInit {
@@ -43,7 +47,6 @@ export class ReceiptsList implements OnInit {
   protected readonly PostIcon = CircleCheck;
   protected readonly busyId = signal<string | null>(null);
   protected readonly PlusIcon = Plus;
-  protected readonly SearchIcon = Search;
   protected readonly statusLabels = RECEIPT_STATUS_LABELS;
 
   protected readonly canWrite = computed(() => isAtLeast(this.auth.user(), 'manager'));
@@ -55,15 +58,13 @@ export class ReceiptsList implements OnInit {
   protected readonly search = signal('');
   protected readonly statusFilter = signal<'all' | ReceiptStatus>('all');
   protected readonly warehouseFilter = signal('all');
+  protected readonly supplierFilter = signal('all');
 
   protected readonly warehousesInList = computed(() => {
     const byId = new Map(this.receipts().map((r) => [r.warehouse.id, r.warehouse]));
     return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code));
   });
 
-  protected readonly hasFilters = computed(
-    () => this.search().trim() !== '' || this.statusFilter() !== 'all' || this.warehouseFilter() !== 'all',
-  );
 
   protected readonly filtered = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -71,6 +72,7 @@ export class ReceiptsList implements OnInit {
       (r) =>
         (this.statusFilter() === 'all' || r.status === this.statusFilter()) &&
         (this.warehouseFilter() === 'all' || r.warehouseId === this.warehouseFilter()) &&
+        (this.supplierFilter() === 'all' || this.supplierKey(r) === this.supplierFilter()) &&
         (!query ||
           [r.code, r.supplier?.name ?? r.rsSellerName ?? '', r.waybillNumber ?? '', r.warehouse.code, r.warehouse.name].some((value) =>
             value.toLowerCase().includes(query),
@@ -80,7 +82,50 @@ export class ReceiptsList implements OnInit {
 
   protected readonly pages = new Pagination(
     () => this.filtered(),
-    () => [this.search(), this.statusFilter(), this.warehouseFilter()],
+    () => [this.search(), this.statusFilter(), this.warehouseFilter(), this.supplierFilter()],
+  );
+
+  private supplierKey(r: Receipt): string {
+    return r.supplierId ?? `rs:${r.rsSellerName ?? ''}`;
+  }
+
+  private supplierName(r: Receipt): string | null {
+    return r.supplier?.name ?? r.rsSellerName ?? null;
+  }
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => (Object.keys(RECEIPT_STATUS_LABELS) as ReceiptStatus[]).map((s) => ({ value: s, label: RECEIPT_STATUS_LABELS[s] })),
+    },
+    {
+      label: 'Warehouse',
+      value: this.warehouseFilter,
+      all: 'all',
+      choices: () => this.warehousesInList().map((w) => ({ value: w.id, label: `${w.code} · ${w.name}`, raw: true })),
+    },
+    {
+      label: 'Supplier',
+      value: this.supplierFilter,
+      all: 'all',
+      choices: () =>
+        [...new Map(this.receipts().map((r) => [this.supplierKey(r), this.supplierName(r) ?? '—'])).entries()]
+          .map(([value, label]) => ({ value, label, raw: true }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<Receipt>(
+    'receipts',
+    [
+      { value: 'status', label: 'Status', key: (r) => r.status, title: (k) => RECEIPT_STATUS_LABELS[k as ReceiptStatus], translate: true, order: Object.keys(RECEIPT_STATUS_LABELS) },
+      { value: 'warehouse', label: 'Warehouse', key: (r) => `${r.warehouse.code} · ${r.warehouse.name}` },
+      { value: 'supplier', label: 'Supplier', key: (r) => this.supplierName(r), emptyTitle: 'No supplier' },
+      { value: 'month', label: 'Month', key: (r) => monthKey(r.date), title: monthTitle, order: 'newest' },
+    ],
+    () => this.filtered(),
   );
 
   ngOnInit(): void {
@@ -140,5 +185,6 @@ export class ReceiptsList implements OnInit {
     this.search.set('');
     this.statusFilter.set('all');
     this.warehouseFilter.set('all');
+    this.supplierFilter.set('all');
   }
 }

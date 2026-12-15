@@ -1,9 +1,13 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Download, LucideAngularModule, Package, PenLine, Plus, Search, Trash2, Upload } from 'lucide-angular';
+import { Download, LucideAngularModule, Package, PenLine, Plus, Trash2, Upload } from 'lucide-angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
 import { Modal } from '../../../../shared/modal/modal';
@@ -27,7 +31,7 @@ import { isAtLeast } from '../../../../core/auth/access';
 
 @Component({
   selector: 'app-warehouses-list',
-  imports: [ColumnHeader, ColumnTable, ColumnTools, TranslatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager, XlsxImport],
+  imports: [ListToolbar, ListGroups, ListRows, ColumnHeader, ColumnTable, ColumnTools, TranslatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager, XlsxImport],
   templateUrl: './warehouses-list.html',
   styleUrl: './warehouses-list.css',
 })
@@ -44,7 +48,6 @@ export class WarehousesList implements OnInit {
   protected readonly EditIcon = PenLine;
   protected readonly DeleteIcon = Trash2;
   protected readonly PlusIcon = Plus;
-  protected readonly SearchIcon = Search;
   protected readonly ImportIcon = Upload;
   protected readonly ExportIcon = Download;
 
@@ -109,6 +112,59 @@ export class WarehousesList implements OnInit {
   protected readonly pages = new Pagination(
     () => this.filtered(),
     () => [this.search(), this.typeFilter(), this.statusFilter(), this.managerFilter(), this.stockFilter()],
+  );
+
+  private readonly managerName = (w: Warehouse) => (w.manager ? `${w.manager.firstName} ${w.manager.lastName}` : null);
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Type',
+      value: this.typeFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'main', label: 'Main' },
+        { value: 'sales', label: 'Sales' },
+      ],
+    },
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'active', label: 'Active' },
+        { value: 'inactive', label: 'Inactive' },
+      ],
+    },
+    {
+      label: 'Manager',
+      value: this.managerFilter,
+      all: 'all',
+      shown: () => this.isAdmin(),
+      choices: () => [
+        { value: 'none', label: 'No manager' },
+        ...this.managersInList().map((m) => ({ value: m.id, label: m.name, raw: true })),
+      ],
+    },
+    {
+      label: 'Stock',
+      value: this.stockFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'stocked', label: 'Has products' },
+        { value: 'empty', label: 'Empty' },
+      ],
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<Warehouse>(
+    'warehouses',
+    [
+      { value: 'type', label: 'Type', key: (w) => w.type, title: (k) => (k === 'main' ? 'Main' : 'Sales'), translate: true, order: ['main', 'sales'] },
+      { value: 'branch', label: 'Branch', key: (w) => (w.type === 'main' ? '*' : w.branch), title: (k) => (k === '*' ? 'All branches' : k), translate: (k) => k === '*' },
+      { value: 'manager', label: 'Manager', key: this.managerName, emptyTitle: 'No manager', shown: () => this.isAdmin() },
+      { value: 'status', label: 'Status', key: (w) => w.status, title: (k) => (k === 'active' ? 'Active' : 'Inactive'), translate: true, order: ['active', 'inactive'] },
+    ],
+    () => this.filtered(),
   );
 
   clearFilters(): void {

@@ -370,6 +370,24 @@
         </div>
       }
 
+      @if (showCounterparties()) {
+        <div class="shell-nav__group">
+          <a
+            class="shell-nav__link"
+            routerLink="/counterparties"
+            routerLinkActive="shell-nav__link--active"
+            [title]="isSidebarOpen() ? '' : ('Counterparties' | t)"
+          >
+            <span class="shell-nav__main">
+              <lucide-icon [img]="CounterpartiesIcon" class="shell-nav__icon" [size]="18"></lucide-icon>
+              @if (isSidebarOpen()) {
+                <span class="shell-nav__label">{{ 'Counterparties' | t }}</span>
+              }
+            </span>
+          </a>
+        </div>
+      }
+
       @if (showParameters()) {
         <div class="shell-nav__group">
           <button
@@ -397,23 +415,14 @@
 
           @if (isSidebarOpen() && isParametersExpanded()) {
             <div class="shell-nav__submenu">
+              <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
               <a
                 class="shell-nav__subitem"
-                routerLink="/parameters/counterparties"
+                routerLink="/parameters/reasons"
                 routerLinkActive="shell-nav__subitem--active"
               >
-                {{ 'Counterparties' | t }}
+                {{ 'Reasons' | t }}
               </a>
-              @if (showProjects() && isProjectsAdmin()) {
-                <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
-                <a
-                  class="shell-nav__subitem"
-                  routerLink="/parameters/reasons"
-                  routerLinkActive="shell-nav__subitem--active"
-                >
-                  {{ 'Reasons' | t }}
-                </a>
-              }
             </div>
           }
         </div>

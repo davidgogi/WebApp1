@@ -38,47 +38,22 @@
   }
 
   <div class="page-card">
-    <div class="table-filters">
-      <div class="search-input table-filters__search">
-        <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-        <input
-          class="text-input"
-          type="search"
-          [attr.aria-label]="'Search' | t"
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
-          [placeholder]="(activeTab() === 'transactions' ? 'Number, store, who, description' : 'Product, expense, document, store') | t"
-        />
-      </div>
-      <input class="text-input" type="date" [attr.aria-label]="'From' | t" [ngModel]="from()" (ngModelChange)="from.set($event)" (change)="load()" />
-      <input class="text-input" type="date" [attr.aria-label]="'To' | t" [ngModel]="to()" (ngModelChange)="to.set($event)" (change)="load()" />
-      @if (stores().length > 1) {
-        <select class="text-select" [attr.aria-label]="'Store' | t" [ngModel]="storeFilter()" (ngModelChange)="storeFilter.set($event); load()">
-          <option value="">{{ 'All stores' | t }}</option>
-          @for (store of stores(); track store.id) {
-            <option [value]="store.id">{{ store.name }}</option>
-          }
-        </select>
-      }
-      <select class="text-select" [attr.aria-label]="'Type' | t" [ngModel]="kindFilter()" (ngModelChange)="kindFilter.set($event)">
-        <option value="all">{{ 'All types' | t }}</option>
-        <option value="sale">{{ 'Sales' | t }}</option>
-        <option value="return">{{ 'Returns' | t }}</option>
-        <option value="expense">{{ 'Expenses' | t }}</option>
-        <option value="coverage">{{ 'Shortage coverage' | t }}</option>
-      </select>
-      <select class="text-select" [attr.aria-label]="'Payment' | t" [ngModel]="methodFilter()" (ngModelChange)="methodFilter.set($event)">
-        <option value="all">{{ 'Any payment' | t }}</option>
-        <option value="cash">{{ 'Cash' | t }}</option>
-        <option value="card">{{ 'Card' | t }}</option>
-        <option value="bank">{{ 'Bank' | t }}</option>
-      </select>
-      <label class="checkbox-row">
-        <input type="checkbox" [checked]="showVoided()" (change)="showVoided.set(!showVoided())" />
-        {{ 'Show deleted' | t }}
-      </label>
-      <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
-    </div>
+    <app-list-toolbar
+      [search]="search"
+      [placeholder]="activeTab() === 'transactions' ? 'Number, store, who, description' : 'Product, expense, document, store'"
+      [filters]="filters"
+      [grouping]="activeTab() === 'transactions' ? transactionGrouping : operationGrouping"
+      (cleared)="clearFilters()"
+    >
+      <span listStart>
+        <input class="text-input" type="date" [attr.aria-label]="'From' | t" [ngModel]="from()" (ngModelChange)="from.set($event)" (change)="load()" />
+        <input class="text-input" type="date" [attr.aria-label]="'To' | t" [ngModel]="to()" (ngModelChange)="to.set($event)" (change)="load()" />
+        <label class="checkbox-row">
+          <input type="checkbox" [checked]="showVoided()" (change)="showVoided.set(!showVoided())" />
+          {{ 'Show deleted' | t }}
+        </label>
+      </span>
+    </app-list-toolbar>
 
     @if (isLoading()) {
       <p class="page-description">{{ 'Loading…' | t }}</p>
@@ -86,181 +61,189 @@
       @if (filteredTransactions().length === 0) {
         <p class="page-description">{{ 'Nothing in this period.' | t }}</p>
       } @else {
-        <div class="table-scroll">
-          <table class="data-table data-table--compact">
-            <thead>
-              <tr>
-                <th>{{ 'Document' | t }}</th>
-                <th>{{ 'Type' | t }}</th>
-                <th>{{ 'Date' | t }}</th>
-                <th>{{ 'Store' | t }}</th>
-                <th>{{ 'Register' | t }}</th>
-                <th>{{ 'Payment' | t }}</th>
-                <th>{{ 'Amount' | t }}</th>
-                <th>{{ 'Description' | t }}</th>
-                <th>{{ 'By' | t }}</th>
-                <th>{{ 'Status' | t }}</th>
-                <th>{{ 'Actions' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of transactionPages.items(); track row.kind + row.id) {
-                <tr [class.row--voided]="row.status === 'voided'">
-                  <td class="cell-strong cell-nowrap">
-                    @switch (row.kind) {
-                      @case ('expense') {
-                        <button type="button" class="link-button" (click)="detail.set(row.expense)">{{ row.code }}</button>
-                      }
-                      @case ('coverage') {
-                        <a [routerLink]="['/store/cash-register', row.sessionId]">{{ row.code }}</a>
-                      }
-                      @default {
-                        <a [routerLink]="['/store/sales', row.id]">{{ row.code }}</a>
-                      }
-                    }
-                  </td>
-                  <td>
-                    <span
-                      class="badge"
-                      [class.badge--done]="row.kind === 'sale'"
-                      [class.badge--cancelled]="row.kind === 'return'"
-                      [class.badge--inactive]="row.kind === 'expense'"
-                      [class.badge--active]="row.kind === 'coverage'"
-                    >
-                      {{ kindLabels[row.kind] | t }}
-                    </span>
-                  </td>
-                  <td class="cell-nowrap">{{ row.at | date: 'dd.MM.yyyy HH:mm' }}</td>
-                  <td>{{ row.storeName }}</td>
-                  <td class="cell-figure">
-                    @if (row.sessionId) {
-                      <a [routerLink]="['/store/cash-register', row.sessionId]">#{{ row.registerNo }}</a>
-                    } @else {
-                      –
-                    }
-                  </td>
-                  <td>{{ methodLabels[row.method] | t }}</td>
-                  <td class="cell-figure cell-nowrap" [class.change-in]="row.direction === 'in'" [class.change-out]="row.direction === 'out'">
-                    {{ row.direction === 'out' ? '−' : '+' }}₾{{ row.amount | number: '1.2-2' }}
-                  </td>
-                  <td>
-                    @switch (row.kind) {
-                      @case ('sale') {
-                        {{ '{count} lines' | t: { count: row.lineCount } }}
-                      }
-                      @case ('return') {
-                        @if (row.original; as original) {
-                          {{ 'Return of' | t }} <a [routerLink]="['/store/sales', original.id]">{{ original.code }}</a>
+        <app-list-groups [grouping]="transactionGrouping" [rows]="transactionPages.items()">
+          <ng-template let-rows [listRows]="transactionPages.items()">
+            <div class="table-scroll">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>{{ 'Document' | t }}</th>
+                    <th>{{ 'Type' | t }}</th>
+                    <th>{{ 'Date' | t }}</th>
+                    <th>{{ 'Store' | t }}</th>
+                    <th>{{ 'Register' | t }}</th>
+                    <th>{{ 'Payment' | t }}</th>
+                    <th>{{ 'Amount' | t }}</th>
+                    <th>{{ 'Description' | t }}</th>
+                    <th>{{ 'By' | t }}</th>
+                    <th>{{ 'Status' | t }}</th>
+                    <th>{{ 'Actions' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of rows; track row.kind + row.id) {
+                    <tr [class.row--voided]="row.status === 'voided'">
+                      <td class="cell-strong cell-nowrap">
+                        @switch (row.kind) {
+                          @case ('expense') {
+                            <button type="button" class="link-button" (click)="detail.set(row.expense)">{{ row.code }}</button>
+                          }
+                          @case ('coverage') {
+                            <a [routerLink]="['/store/cash-register', row.sessionId]">{{ row.code }}</a>
+                          }
+                          @default {
+                            <a [routerLink]="['/store/sales', row.id]">{{ row.code }}</a>
+                          }
                         }
-                      }
-                      @default {
-                        {{ row.description ?? '' }}
-                      }
-                    }
-                  </td>
-                  <td class="cell-nowrap">{{ row.by }}</td>
-                  <td>
-                    @if (row.status === 'voided') {
-                      <span class="badge badge--cancelled" [title]="row.expense?.voidReason ?? ''">{{ 'Deleted' | t }}</span>
-                    } @else {
-                      <span class="badge badge--active">{{ 'Active' | t }}</span>
-                    }
-                  </td>
-                  <td>
-                    @if (row.expense) {
-                      <div class="icon-actions">
-                        <button
-                          type="button"
-                          class="icon-action icon-action--danger"
-                          [disabled]="!row.canVoid"
-                          [title]="
-                            (row.canVoid
-                              ? 'Delete'
-                              : row.status === 'voided'
-                                ? 'Already deleted'
-                                : 'Only the Store admin or the store manager can delete it, and a cash expense only while its register is open'
-                            ) | t
-                          "
-                          [attr.aria-label]="'Delete' | t"
-                          (click)="askVoid(row)"
+                      </td>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.badge--done]="row.kind === 'sale'"
+                          [class.badge--cancelled]="row.kind === 'return'"
+                          [class.badge--inactive]="row.kind === 'expense'"
+                          [class.badge--active]="row.kind === 'coverage'"
                         >
-                          <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
-                        </button>
-                      </div>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+                          {{ kindLabels[row.kind] | t }}
+                        </span>
+                      </td>
+                      <td class="cell-nowrap">{{ row.at | date: 'dd.MM.yyyy HH:mm' }}</td>
+                      <td>{{ row.storeName }}</td>
+                      <td class="cell-figure">
+                        @if (row.sessionId) {
+                          <a [routerLink]="['/store/cash-register', row.sessionId]">#{{ row.registerNo }}</a>
+                        } @else {
+                          –
+                        }
+                      </td>
+                      <td>{{ methodLabels[row.method] | t }}</td>
+                      <td class="cell-figure cell-nowrap" [class.change-in]="row.direction === 'in'" [class.change-out]="row.direction === 'out'">
+                        {{ row.direction === 'out' ? '−' : '+' }}₾{{ row.amount | number: '1.2-2' }}
+                      </td>
+                      <td>
+                        @switch (row.kind) {
+                          @case ('sale') {
+                            {{ '{count} lines' | t: { count: row.lineCount } }}
+                          }
+                          @case ('return') {
+                            @if (row.original; as original) {
+                              {{ 'Return of' | t }} <a [routerLink]="['/store/sales', original.id]">{{ original.code }}</a>
+                            }
+                          }
+                          @default {
+                            {{ row.description ?? '' }}
+                          }
+                        }
+                      </td>
+                      <td class="cell-nowrap">{{ row.by }}</td>
+                      <td>
+                        @if (row.status === 'voided') {
+                          <span class="badge badge--cancelled" [title]="row.expense?.voidReason ?? ''">{{ 'Deleted' | t }}</span>
+                        } @else {
+                          <span class="badge badge--active">{{ 'Active' | t }}</span>
+                        }
+                      </td>
+                      <td>
+                        @if (row.expense) {
+                          <div class="icon-actions">
+                            <button
+                              type="button"
+                              class="icon-action icon-action--danger"
+                              [disabled]="!row.canVoid"
+                              [title]="
+                                (row.canVoid
+                                  ? 'Delete'
+                                  : row.status === 'voided'
+                                    ? 'Already deleted'
+                                    : 'Only the Store admin or the store manager can delete it, and a cash expense only while its register is open'
+                                ) | t
+                              "
+                              [attr.aria-label]="'Delete' | t"
+                              (click)="askVoid(row)"
+                            >
+                              <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                            </button>
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ng-template>
+        </app-list-groups>
       }
     } @else {
       @if (filteredOperations().length === 0) {
         <p class="page-description">{{ 'Nothing in this period.' | t }}</p>
       } @else {
-        <div class="table-scroll">
-          <table class="data-table data-table--compact">
-            <thead>
-              <tr>
-                <th>{{ 'Name' | t }}</th>
-                <th>{{ 'Details' | t }}</th>
-                <th>{{ 'Type' | t }}</th>
-                <th>{{ 'Quantity' | t }}</th>
-                <th>{{ 'Price' | t }}</th>
-                <th>{{ 'Amount' | t }}</th>
-                <th>{{ 'Document' | t }}</th>
-                <th>{{ 'Date' | t }}</th>
-                <th>{{ 'Store' | t }}</th>
-                <th>{{ 'Payment' | t }}</th>
-                <th>{{ 'By' | t }}</th>
-                <th>{{ 'Status' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of operationPages.items(); track row.kind + row.id) {
-                <tr [class.row--voided]="row.status === 'voided'">
-                  <td class="cell-strong">
-                    <button type="button" class="link-button" (click)="openOperation(row)">
-                      {{ row.kind === 'coverage' ? (row.name | t) : row.name }}
-                    </button>
-                  </td>
-                  <td class="muted">{{ row.detail ?? '' }}</td>
-                  <td>
-                    <span
-                      class="badge"
-                      [class.badge--done]="row.kind === 'sale'"
-                      [class.badge--cancelled]="row.kind === 'return'"
-                      [class.badge--inactive]="row.kind === 'expense'"
-                      [class.badge--active]="row.kind === 'coverage'"
-                    >
-                      {{ kindLabels[row.kind] | t }}
-                    </span>
-                  </td>
-                  <td class="cell-figure cell-nowrap">
-                    {{ row.quantity === null ? '–' : (row.quantity | number: '1.0-3') + ' ' + (row.unit! | t) }}
-                  </td>
-                  <td class="cell-figure">{{ row.unitPrice === null ? '–' : '₾' + (row.unitPrice | number: '1.2-2') }}</td>
-                  <td class="cell-figure cell-nowrap" [class.change-in]="row.direction === 'in'" [class.change-out]="row.direction === 'out'">
-                    {{ row.direction === 'out' ? '−' : '+' }}₾{{ row.amount | number: '1.2-2' }}
-                  </td>
-                  <td class="cell-nowrap">{{ row.documentCode }}</td>
-                  <td class="cell-nowrap">{{ row.at | date: 'dd.MM.yyyy HH:mm' }}</td>
-                  <td>{{ row.storeName }}</td>
-                  <td>{{ methodLabels[row.method] | t }}</td>
-                  <td class="cell-nowrap">{{ row.by }}</td>
-                  <td>
-                    @if (row.status === 'voided') {
-                      <span class="badge badge--cancelled">{{ 'Deleted' | t }}</span>
-                    } @else {
-                      <span class="badge badge--active">{{ 'Active' | t }}</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <app-list-groups [grouping]="operationGrouping" [rows]="operationPages.items()">
+  <ng-template let-rows [listRows]="operationPages.items()">
+    <div class="table-scroll">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>{{ 'Name' | t }}</th>
+                    <th>{{ 'Details' | t }}</th>
+                    <th>{{ 'Type' | t }}</th>
+                    <th>{{ 'Quantity' | t }}</th>
+                    <th>{{ 'Price' | t }}</th>
+                    <th>{{ 'Amount' | t }}</th>
+                    <th>{{ 'Document' | t }}</th>
+                    <th>{{ 'Date' | t }}</th>
+                    <th>{{ 'Store' | t }}</th>
+                    <th>{{ 'Payment' | t }}</th>
+                    <th>{{ 'By' | t }}</th>
+                    <th>{{ 'Status' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of rows; track row.kind + row.id) {
+                    <tr [class.row--voided]="row.status === 'voided'">
+                      <td class="cell-strong">
+                        <button type="button" class="link-button" (click)="openOperation(row)">
+                          {{ row.kind === 'coverage' ? (row.name | t) : row.name }}
+                        </button>
+                      </td>
+                      <td class="muted">{{ row.detail ?? '' }}</td>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.badge--done]="row.kind === 'sale'"
+                          [class.badge--cancelled]="row.kind === 'return'"
+                          [class.badge--inactive]="row.kind === 'expense'"
+                          [class.badge--active]="row.kind === 'coverage'"
+                        >
+                          {{ kindLabels[row.kind] | t }}
+                        </span>
+                      </td>
+                      <td class="cell-figure cell-nowrap">
+                        {{ row.quantity === null ? '–' : (row.quantity | number: '1.0-3') + ' ' + (row.unit! | t) }}
+                      </td>
+                      <td class="cell-figure">{{ row.unitPrice === null ? '–' : '₾' + (row.unitPrice | number: '1.2-2') }}</td>
+                      <td class="cell-figure cell-nowrap" [class.change-in]="row.direction === 'in'" [class.change-out]="row.direction === 'out'">
+                        {{ row.direction === 'out' ? '−' : '+' }}₾{{ row.amount | number: '1.2-2' }}
+                      </td>
+                      <td class="cell-nowrap">{{ row.documentCode }}</td>
+                      <td class="cell-nowrap">{{ row.at | date: 'dd.MM.yyyy HH:mm' }}</td>
+                      <td>{{ row.storeName }}</td>
+                      <td>{{ methodLabels[row.method] | t }}</td>
+                      <td class="cell-nowrap">{{ row.by }}</td>
+                      <td>
+                        @if (row.status === 'voided') {
+                          <span class="badge badge--cancelled">{{ 'Deleted' | t }}</span>
+                        } @else {
+                          <span class="badge badge--active">{{ 'Active' | t }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+  </ng-template>
+</app-list-groups>
       }
     }
 
@@ -271,9 +254,13 @@
         <span>{{ 'Net' | t }}: <strong>₾{{ totals().in - totals().out | number: '1.2-2' }}</strong></span>
       </div>
       @if (activeTab() === 'transactions') {
-        <app-pager [pagination]="transactionPages" />
+        @if (!transactionGrouping.active()) {
+          <app-pager [pagination]="transactionPages" />
+        }
       } @else {
-        <app-pager [pagination]="operationPages" />
+        @if (!operationGrouping.active()) {
+          <app-pager [pagination]="operationPages" />
+        }
       }
     }
   </div>

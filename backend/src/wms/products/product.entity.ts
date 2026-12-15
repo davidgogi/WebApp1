@@ -16,7 +16,7 @@ import { decimalTransformer } from '../../common/decimal.transformer.js';
 import { Category } from '../categories/category.entity.js';
 import { ProductGroup } from '../categories/product-group.entity.js';
 import { ProductWarehouse } from '../stock/product-warehouse.entity.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { ProductPosStatus } from './product-pos-status.enum.js';
 import { ProductStatus } from './product-status.enum.js';
 import { ProductUnit } from './product-unit.enum.js';

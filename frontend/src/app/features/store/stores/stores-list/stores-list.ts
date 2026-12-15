@@ -1,3 +1,7 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +14,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-stores-list',
-  imports: [TranslatePipe, FormsModule],
+  imports: [ListToolbar, ListGroups, ListRows, TranslatePipe, FormsModule],
   templateUrl: './stores-list.html',
 })
 export class StoresList implements OnInit {
@@ -42,6 +46,56 @@ export class StoresList implements OnInit {
         (warehouse.status === 'active' &&
           (!warehouse.storeId || warehouse.storeId === this.editingId())),
     ),
+  );
+
+  protected readonly search = signal('');
+  protected readonly managerFilter = signal('');
+  protected readonly warehouseFilter = signal('');
+
+  protected readonly filteredStores = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const manager = this.managerFilter();
+    const warehouse = this.warehouseFilter();
+    return this.stores().filter(
+      (store) =>
+        (!term ||
+          [store.name, store.address, store.manager?.name ?? ''].some((text) =>
+            text.toLowerCase().includes(term),
+          )) &&
+        (!manager || (manager === 'none' ? !store.manager : store.manager?.id === manager)) &&
+        (!warehouse || (warehouse === 'chosen') === !!store.warehouse),
+    );
+  });
+
+  private readonly managerChoices = computed(() => {
+    const byId = new Map<string, string>();
+    for (const store of this.stores()) {
+      if (store.manager) byId.set(store.manager.id, store.manager.name);
+    }
+    return [
+      { value: 'none', label: 'No manager' },
+      ...[...byId].map(([value, label]) => ({ value, label, raw: true })),
+    ];
+  });
+
+  protected readonly filters: ListFilter[] = [
+    { label: 'Manager', value: this.managerFilter, choices: () => this.managerChoices() },
+    {
+      label: 'Sales warehouse',
+      value: this.warehouseFilter,
+      choices: () => [
+        { value: 'chosen', label: 'Chosen' },
+        { value: 'missing', label: 'Not chosen' },
+      ],
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<Store>(
+    'stores',
+    [
+      { value: 'manager', label: 'Manager', key: (store) => store.manager?.name, emptyTitle: 'No manager' },
+    ],
+    () => this.filteredStores(),
   );
 
   ngOnInit(): void {

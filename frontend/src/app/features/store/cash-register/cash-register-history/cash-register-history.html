@@ -181,115 +181,88 @@
 
   <div class="page-card">
     <h2 class="card-title">{{ 'Register history' | t }}</h2>
-    <div class="history-filters">
-      <div class="field">
-        <label for="historyFrom">{{ 'From' | t }}</label>
-        <input
-          id="historyFrom"
-          class="text-input"
-          type="date"
-          [(ngModel)]="from"
-          (change)="loadHistory()"
-        />
-      </div>
-      <div class="field">
-        <label for="historyTo">{{ 'To' | t }}</label>
-        <input
-          id="historyTo"
-          class="text-input"
-          type="date"
-          [(ngModel)]="to"
-          (change)="loadHistory()"
-        />
-      </div>
-      @if (stores().length > 1) {
-        <div class="field">
-          <label for="historyStore">{{ 'Store' | t }}</label>
-          <select
-            id="historyStore"
-            class="text-select"
-            [(ngModel)]="storeFilter"
-            (ngModelChange)="loadHistory()"
-          >
-            <option value="">{{ 'All stores' | t }}</option>
-            @for (store of stores(); track store.id) {
-              <option [value]="store.id">{{ store.name }}</option>
-            }
-          </select>
-        </div>
-      }
-      <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
-    </div>
+    <app-list-toolbar [filters]="filters" [grouping]="grouping" [extraActive]="true" (cleared)="clearFilters()">
+      <span listStart>
+        <input class="text-input" type="date" [aria-label]="'From' | t" [(ngModel)]="from" (change)="loadHistory()" />
+        <input class="text-input" type="date" [aria-label]="'To' | t" [(ngModel)]="to" (change)="loadHistory()" />
+      </span>
+    </app-list-toolbar>
 
     @if (isLoading()) {
       <p class="page-description">{{ 'Loading…' | t }}</p>
     } @else if (sessions().length === 0) {
       <p class="page-description">{{ 'No registers were opened in this period.' | t }}</p>
     } @else {
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>{{ 'Store' | t }}</th>
-              <th>{{ 'Register' | t }}</th>
-              <th>{{ 'Cashier' | t }}</th>
-              <th>{{ 'Opened' | t }}</th>
-              <th>{{ 'Closed' | t }}</th>
-              <th>{{ 'Sales' | t }}</th>
-              <th>{{ 'Net sales' | t }}</th>
-              <th>{{ 'Expected cash' | t }}</th>
-              <th>{{ 'Counted cash' | t }}</th>
-              <th>{{ 'Difference' | t }}</th>
-              <th>{{ 'Status' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (session of pages.items(); track session.id) {
-              <tr class="session-row" [routerLink]="['/store/cash-register', session.id]">
-                <td class="cell-strong">
-                  <a [routerLink]="['/store/cash-register', session.id]">{{ session.storeName }}</a>
-                </td>
-                <td class="cell-figure">#{{ session.registerNo }}</td>
-                <td class="cell-nowrap">{{ session.cashierName }}</td>
-                <td class="cell-nowrap">{{ session.openedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-                <td class="cell-nowrap">
-                  {{ session.closedAt ? (session.closedAt | date: 'dd.MM.yyyy HH:mm') : '–' }}
-                </td>
-                <td class="cell-figure">{{ session.metrics.salesCount }}</td>
-                <td class="cell-figure">₾{{ session.metrics.netSales | number: '1.2-2' }}</td>
-                <td class="cell-figure">₾{{ session.expectedCash | number: '1.2-2' }}</td>
-                <td class="cell-figure">
-                  {{
-                    session.countedCash === null
-                      ? '–'
-                      : '₾' + (session.countedCash | number: '1.2-2')
-                  }}
-                </td>
-                <td
-                  class="cell-figure"
-                  [class.change-in]="(session.variance ?? 0) > 0"
-                  [class.change-out]="(session.variance ?? 0) < 0"
-                >
-                  {{ session.variance === null ? '–' : '₾' + (session.variance | number: '1.2-2') }}
-                  @if (session.coverageStatus) {
-                    <div class="muted">{{ coverageLabels[session.coverageStatus] | t }}</div>
-                  }
-                </td>
-                <td>
-                  <span
-                    class="badge"
-                    [class.badge--active]="session.status === 'open'"
-                    [class.badge--inactive]="session.status === 'closed'"
-                  >
-                    {{ (session.status === 'open' ? 'Open' : 'Closed') | t }}
-                  </span>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <app-pager [pagination]="pages" />
+      <app-list-groups [grouping]="grouping" [rows]="pages.items()">
+        <ng-template let-rows [listRows]="pages.items()">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ 'Store' | t }}</th>
+                  <th>{{ 'Register' | t }}</th>
+                  <th>{{ 'Cashier' | t }}</th>
+                  <th>{{ 'Opened' | t }}</th>
+                  <th>{{ 'Closed' | t }}</th>
+                  <th>{{ 'Sales' | t }}</th>
+                  <th>{{ 'Net sales' | t }}</th>
+                  <th>{{ 'Expected cash' | t }}</th>
+                  <th>{{ 'Counted cash' | t }}</th>
+                  <th>{{ 'Difference' | t }}</th>
+                  <th>{{ 'Status' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (session of rows; track session.id) {
+                  <tr class="session-row" [routerLink]="['/store/cash-register', session.id]">
+                    <td class="cell-strong">
+                      <a [routerLink]="['/store/cash-register', session.id]">{{ session.storeName }}</a>
+                    </td>
+                    <td class="cell-figure">#{{ session.registerNo }}</td>
+                    <td class="cell-nowrap">{{ session.cashierName }}</td>
+                    <td class="cell-nowrap">{{ session.openedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                    <td class="cell-nowrap">
+                      {{ session.closedAt ? (session.closedAt | date: 'dd.MM.yyyy HH:mm') : '–' }}
+                    </td>
+                    <td class="cell-figure">{{ session.metrics.salesCount }}</td>
+                    <td class="cell-figure">₾{{ session.metrics.netSales | number: '1.2-2' }}</td>
+                    <td class="cell-figure">₾{{ session.expectedCash | number: '1.2-2' }}</td>
+                    <td class="cell-figure">
+                      {{
+                        session.countedCash === null
+                          ? '–'
+                          : '₾' + (session.countedCash | number: '1.2-2')
+                      }}
+                    </td>
+                    <td
+                      class="cell-figure"
+                      [class.change-in]="(session.variance ?? 0) > 0"
+                      [class.change-out]="(session.variance ?? 0) < 0"
+                    >
+                      {{ session.variance === null ? '–' : '₾' + (session.variance | number: '1.2-2') }}
+                      @if (session.coverageStatus) {
+                        <div class="muted">{{ coverageLabels[session.coverageStatus] | t }}</div>
+                      }
+                    </td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.badge--active]="session.status === 'open'"
+                        [class.badge--inactive]="session.status === 'closed'"
+                      >
+                        {{ (session.status === 'open' ? 'Open' : 'Closed') | t }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
+      @if (!grouping.active()) {
+        <app-pager [pagination]="pages" />
+      }
     }
   </div>
 </div>

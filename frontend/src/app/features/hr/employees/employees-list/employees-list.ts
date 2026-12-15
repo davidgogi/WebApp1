@@ -1,3 +1,7 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping } from '../../../../shared/list-tools/list-tools';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -10,7 +14,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { Blocks, LucideAngularModule, Package, PenLine, Plus, Search, Trash2 } from 'lucide-angular';
+import { Blocks, LucideAngularModule, Package, PenLine, Plus, Trash2 } from 'lucide-angular';
 import { AppModule, Credentials, MODULE_LABELS, Role } from '../../../../core/auth/auth.model';
 import { rolesOf } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -69,7 +73,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 @Component({
   selector: 'app-employees-list',
-  imports: [
+  imports: [ListToolbar, ListGroups, ListRows, 
     ColumnHeader,
     ColumnTable,
     ColumnTools,
@@ -167,7 +171,6 @@ export class EmployeesList implements OnInit {
   protected readonly loginError = signal('');
 
   protected readonly PlusIcon = Plus;
-  protected readonly SearchIcon = Search;
   protected readonly ViewIcon = Package;
   protected readonly ModulesIcon = Blocks;
   protected readonly EditIcon = PenLine;
@@ -186,13 +189,26 @@ export class EmployeesList implements OnInit {
 
   protected readonly search = signal('');
   protected readonly roleFilter = signal<'all' | 'none' | EmployeeRole>('all');
+  protected readonly moduleFilter = signal<'all' | 'none' | AppModule>('all');
+  protected readonly positionFilter = signal('all');
+  protected readonly statusFilter = signal<'all' | EmployeeStatus>('all');
 
   protected readonly filteredEmployees = computed(() => {
     const query = this.search().trim().toLowerCase();
     const queryDigits = query.replace(/\D/g, '');
     const role = this.roleFilter();
+    const module = this.moduleFilter();
+    const position = this.positionFilter();
+    const status = this.statusFilter();
 
     return this.employees().filter((employee) => {
+      if (
+        (module === 'none' ? employee.modules.length > 0 : module !== 'all' && !employee.modules.some((m) => m.module === module)) ||
+        (position !== 'all' && (employee.position ?? '') !== position) ||
+        (status !== 'all' && employee.status !== status)
+      ) {
+        return false;
+      }
       const roles = employee.modules.map((membership) => membership.role);
       if (role === 'none' ? roles.some((value) => value !== null) : role !== 'all' && !roles.includes(role)) {
         return false;
@@ -214,13 +230,107 @@ export class EmployeesList implements OnInit {
   });
 
   protected readonly hasActiveFilters = computed(
-    () => this.search().trim() !== '' || this.roleFilter() !== 'all',
+    () =>
+      this.search().trim() !== '' ||
+      this.roleFilter() !== 'all' ||
+      this.moduleFilter() !== 'all' ||
+      this.positionFilter() !== 'all' ||
+      this.statusFilter() !== 'all',
   );
 
   clearFilters(): void {
     this.search.set('');
     this.roleFilter.set('all');
+    this.moduleFilter.set('all');
+    this.positionFilter.set('all');
+    this.statusFilter.set('all');
   }
+
+  private readonly listedModules = computed(() => {
+    const present = new Set(this.employees().flatMap((e) => e.modules.map((m) => m.module)));
+    return (Object.keys(MODULE_LABELS) as AppModule[]).filter((module) => present.has(module));
+  });
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Role',
+      value: this.roleFilter,
+      all: 'all',
+      allLabel: 'All roles',
+      choices: () => [
+        ...this.filterRoles().map((role) => ({ value: role, label: EMPLOYEE_ROLE_LABELS[role] })),
+        { value: 'none', label: 'No role' },
+      ],
+    },
+    {
+      label: 'Module',
+      value: this.moduleFilter,
+      all: 'all',
+      shown: () => this.listedModules().length > 1,
+      choices: () => [
+        ...this.listedModules().map((module) => ({ value: module, label: MODULE_LABELS[module] })),
+        { value: 'none', label: 'No module' },
+      ],
+    },
+    {
+      label: 'Position',
+      value: this.positionFilter,
+      all: 'all',
+      choices: () => this.positions().map((position) => ({ value: position, label: position, raw: true })),
+    },
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'active', label: 'Active' },
+        { value: 'former', label: 'Former' },
+      ],
+    },
+  ];
+
+  private joinedTitle(key: string, labels: Record<string, string>): string {
+    return key
+      .split(',')
+      .map((part) => this.i18n.t(labels[part] ?? part))
+      .join(' + ');
+  }
+
+  protected readonly grouping = new ListGrouping<Employee>(
+    'employees',
+    [
+      {
+        value: 'module',
+        label: 'Module',
+        key: (e) =>
+          (Object.keys(MODULE_LABELS) as AppModule[]).filter((module) => e.modules.some((m) => m.module === module)).join(','),
+        title: (key) => this.joinedTitle(key, MODULE_LABELS),
+        emptyTitle: 'No module',
+        shown: () => this.listedModules().length > 1,
+      },
+      {
+        value: 'role',
+        label: 'Role',
+        key: (e) =>
+          (['admin', 'manager', 'cashier', 'viewer'] as EmployeeRole[])
+            .filter((role) => e.modules.some((m) => m.role === role))
+            .join(','),
+        title: (key) => this.joinedTitle(key, EMPLOYEE_ROLE_LABELS),
+        emptyTitle: 'No role',
+        order: ['admin', 'manager', 'cashier', 'viewer'],
+      },
+      { value: 'position', label: 'Position', key: (e) => e.position, emptyTitle: 'No position' },
+      {
+        value: 'status',
+        label: 'Status',
+        key: (e) => e.status,
+        title: (key) => (key === 'active' ? 'Active' : 'Former'),
+        translate: true,
+        order: ['active', 'former'],
+      },
+    ],
+    () => this.filteredEmployees(),
+  );
 
   protected readonly positions = computed(() =>
     uniqueSorted(this.employees().map((e) => e.position)),

@@ -1,8 +1,12 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { GroupOption, ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Factory, LucideAngularModule, Receipt, Search, Trash2 } from 'lucide-angular';
+import { Factory, LucideAngularModule, Receipt, Trash2 } from 'lucide-angular';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Modal } from '../../../../shared/modal/modal';
 import { Pager } from '../../../../shared/pager/pager';
@@ -26,7 +30,7 @@ type Tab = 'transactions' | 'operations';
 
 @Component({
   selector: 'app-transactions-page',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager],
+  imports: [ListToolbar, ListGroups, ListRows, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
@@ -40,7 +44,6 @@ export class TransactionsPage implements OnInit {
 
   protected readonly TransactionsIcon = Receipt;
   protected readonly OperationsIcon = Factory;
-  protected readonly SearchIcon = Search;
   protected readonly DeleteIcon = Trash2;
   protected readonly kindLabels = DOCUMENT_KIND_LABELS;
   protected readonly methodLabels = MONEY_METHOD_LABELS;
@@ -96,6 +99,44 @@ export class TransactionsPage implements OnInit {
     () => this.filteredOperations(),
     () => [this.search(), this.kindFilter(), this.methodFilter(), this.showVoided(), this.operations()],
   );
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Store',
+      value: this.storeFilter,
+      shown: () => this.stores().length > 1,
+      set: (value) => {
+        this.storeFilter.set(value);
+        this.load();
+      },
+      choices: () => this.stores().map((s) => ({ value: s.id, label: s.name, raw: true })),
+    },
+    {
+      label: 'Type',
+      value: this.kindFilter,
+      all: 'all',
+      choices: () => (Object.keys(DOCUMENT_KIND_LABELS) as DocumentKind[]).map((k) => ({ value: k, label: DOCUMENT_KIND_LABELS[k] })),
+    },
+    {
+      label: 'Payment',
+      value: this.methodFilter,
+      all: 'all',
+      choices: () => (Object.keys(MONEY_METHOD_LABELS) as MoneyMethod[]).map((m) => ({ value: m, label: MONEY_METHOD_LABELS[m] })),
+    },
+  ];
+
+  private groupOptions<T extends TransactionRow | OperationRow>(): GroupOption<T>[] {
+    return [
+      { value: 'kind', label: 'Type', key: (r) => r.kind, title: (k) => DOCUMENT_KIND_LABELS[k as DocumentKind], translate: true, order: Object.keys(DOCUMENT_KIND_LABELS) },
+      { value: 'store', label: 'Store', key: (r) => r.storeName },
+      { value: 'payment', label: 'Payment', key: (r) => r.method, title: (k) => MONEY_METHOD_LABELS[k as MoneyMethod], translate: true, order: Object.keys(MONEY_METHOD_LABELS) },
+      { value: 'day', label: 'Day', key: (r) => dayKey(r.at), title: dayTitle, order: 'newest' },
+      { value: 'by', label: 'Who', key: (r) => r.by },
+    ];
+  }
+
+  protected readonly transactionGrouping = new ListGrouping<TransactionRow>('transactions', this.groupOptions(), () => this.filteredTransactions());
+  protected readonly operationGrouping = new ListGrouping<OperationRow>('operations', this.groupOptions(), () => this.filteredOperations());
 
   constructor() {
     effect(() => {

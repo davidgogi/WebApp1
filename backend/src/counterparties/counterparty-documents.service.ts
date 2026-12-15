@@ -5,8 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AuditService } from '../../audit/audit.service.js';
-import { AuthUser } from '../../auth/auth-user.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AuthUser } from '../auth/auth-user.js';
 import { CounterpartyDocument } from './counterparty-document.entity.js';
 import { Counterparty } from './counterparty.entity.js';
 import { UploadDocumentDto } from './dto/upload-document.dto.js';

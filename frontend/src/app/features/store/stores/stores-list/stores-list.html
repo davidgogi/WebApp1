@@ -139,59 +139,69 @@
         }
       </p>
     } @else {
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>{{ 'Store' | t }}</th>
-              <th>{{ 'Address' | t }}</th>
-              <th>{{ 'Manager' | t }}</th>
-              <th>{{ 'Sales warehouse' | t }}</th>
-              <th class="cell-number">{{ 'Registers' | t }}</th>
-              @if (isAdmin()) {
-                <th>{{ 'Actions' | t }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (store of stores(); track store.id) {
-              <tr [class.row-editing]="editingId() === store.id">
-                <td class="cell-strong">{{ store.name }}</td>
-                <td>{{ store.address }}</td>
-                <td>{{ store.manager?.name ?? '–' }}</td>
-                <td class="cell-nowrap">
-                  @if (store.warehouse; as warehouse) {
-                    <code class="code-tag">{{ warehouse.code }}</code> {{ warehouse.name }}
-                  } @else {
-                    <span class="short">{{ "Not chosen: the POS can't sell here" | t }}</span>
+      <app-list-toolbar
+        [search]="search"
+        placeholder="Store, address, manager"
+        [filters]="filters"
+        [grouping]="grouping"
+      />
+      <app-list-groups [grouping]="grouping" [rows]="filteredStores()">
+        <ng-template let-rows [listRows]="filteredStores()">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ 'Store' | t }}</th>
+                  <th>{{ 'Address' | t }}</th>
+                  <th>{{ 'Manager' | t }}</th>
+                  <th>{{ 'Sales warehouse' | t }}</th>
+                  <th class="cell-number">{{ 'Registers' | t }}</th>
+                  @if (isAdmin()) {
+                    <th>{{ 'Actions' | t }}</th>
                   }
-                </td>
-                <td class="cell-number">{{ store.registers }}</td>
-                @if (isAdmin()) {
-                  <td>
-                    <div class="button-row button-row--tight">
-                      <button
-                        type="button"
-                        class="button button--secondary button--sm"
-                        (click)="edit(store)"
-                      >
-                        {{ 'Edit' | t }}
-                      </button>
-                      <button
-                        type="button"
-                        class="button button--secondary button--sm"
-                        (click)="remove(store)"
-                      >
-                        {{ 'Delete' | t }}
-                      </button>
-                    </div>
-                  </td>
+                </tr>
+              </thead>
+              <tbody>
+                @for (store of rows; track store.id) {
+                  <tr [class.row-editing]="editingId() === store.id">
+                    <td class="cell-strong">{{ store.name }}</td>
+                    <td>{{ store.address }}</td>
+                    <td>{{ store.manager?.name ?? '–' }}</td>
+                    <td class="cell-nowrap">
+                      @if (store.warehouse; as warehouse) {
+                        <code class="code-tag">{{ warehouse.code }}</code> {{ warehouse.name }}
+                      } @else {
+                        <span class="short">{{ "Not chosen: the POS can't sell here" | t }}</span>
+                      }
+                    </td>
+                    <td class="cell-number">{{ store.registers }}</td>
+                    @if (isAdmin()) {
+                      <td>
+                        <div class="button-row button-row--tight">
+                          <button
+                            type="button"
+                            class="button button--secondary button--sm"
+                            (click)="edit(store)"
+                          >
+                            {{ 'Edit' | t }}
+                          </button>
+                          <button
+                            type="button"
+                            class="button button--secondary button--sm"
+                            (click)="remove(store)"
+                          >
+                            {{ 'Delete' | t }}
+                          </button>
+                        </div>
+                      </td>
+                    }
+                  </tr>
                 }
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
     }
   </div>
 </div>

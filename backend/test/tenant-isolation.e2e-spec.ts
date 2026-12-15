@@ -245,7 +245,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     wmsAdmin,
     { name: `${secret} group` },
   );
-  const supplier = await ok('POST', '/parameters/counterparties', wmsAdmin, {
+  const supplier = await ok('POST', '/counterparties', wmsAdmin, {
     ...counterpartyDetails(),
     name: `${secret} supplier`,
     isSupplier: true,
@@ -353,7 +353,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
   const [expense] = await ok('POST', '/store/expenses', cashier.token, {
     lines: [{ typeId: withType.types[0].id, source: 'cash', amount: 1, purpose: `${secret} purpose` }],
   });
-  const client = await ok('POST', '/parameters/counterparties', systemAdmin, {
+  const client = await ok('POST', '/counterparties', systemAdmin, {
     ...counterpartyDetails(),
     name: `${secret} client`,
     isSupplier: false,
@@ -468,7 +468,7 @@ describe('tenant isolation', () => {
     '/wms/warehouses',
     '/wms/products',
     '/wms/categories',
-    '/parameters/counterparties',
+    '/counterparties',
     '/wms/receipts',
   ];
 
@@ -516,14 +516,14 @@ describe('tenant isolation', () => {
     expectRefused(
       await call(
         'GET',
-        `/parameters/counterparties/${b.supplierId}/history`,
+        `/counterparties/${b.supplierId}/history`,
         a.wmsAdmin,
       ),
       b,
     );
     const ownHistory = await call(
       'GET',
-      `/parameters/counterparties/${b.supplierId}/history`,
+      `/counterparties/${b.supplierId}/history`,
       b.wmsAdmin,
     );
     expect(ownHistory.status).toBe(200);
@@ -565,7 +565,7 @@ describe('tenant isolation', () => {
       b,
     );
     expectRefused(
-      await call('PATCH', `/parameters/counterparties/${b.supplierId}`, a.wmsAdmin, hacked),
+      await call('PATCH', `/counterparties/${b.supplierId}`, a.wmsAdmin, hacked),
       b,
     );
     expectRefused(
@@ -622,7 +622,7 @@ describe('tenant isolation', () => {
       b,
     );
     expectRefused(
-      await call('DELETE', `/parameters/counterparties/${b.supplierId}`, a.wmsAdmin),
+      await call('DELETE', `/counterparties/${b.supplierId}`, a.wmsAdmin),
       b,
     );
     expectRefused(
@@ -647,7 +647,7 @@ describe('tenant isolation', () => {
     expect((await call('GET', '/wms/categories', b.wmsAdmin)).text).toContain(
       b.categoryId,
     );
-    expect((await call('GET', '/parameters/counterparties', b.wmsAdmin)).text).toContain(
+    expect((await call('GET', '/counterparties', b.wmsAdmin)).text).toContain(
       b.supplierId,
     );
   });
@@ -655,7 +655,7 @@ describe('tenant isolation', () => {
   it("a counterparties import isn't affected by the other company's counterparties", async () => {
     const name = `${b.secret} imported`;
     const code = digits(9);
-    await ok('POST', '/parameters/counterparties', b.wmsAdmin, {
+    await ok('POST', '/counterparties', b.wmsAdmin, {
       ...counterpartyDetails(),
       name,
       isSupplier: true,
@@ -696,7 +696,7 @@ describe('tenant isolation', () => {
       new Blob([(await workbook.xlsx.writeBuffer()) as ArrayBuffer]),
       'counterparties.xlsx',
     );
-    const response = await fetch(`${baseUrl}/parameters/counterparties/import/check`, {
+    const response = await fetch(`${baseUrl}/counterparties/import/check`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${a.wmsAdmin}` },
       body: form,
@@ -715,7 +715,7 @@ describe('tenant isolation', () => {
     );
     form.append('type', 'contract');
     const upload = await fetch(
-      `${baseUrl}/parameters/counterparties/${a.supplierId}/documents`,
+      `${baseUrl}/counterparties/${a.supplierId}/documents`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${a.wmsAdmin}` },
@@ -724,14 +724,14 @@ describe('tenant isolation', () => {
     );
     expect(upload.status).toBe(201);
     const document = (await upload.json()) as { id: string };
-    const base = `/parameters/counterparties/${a.supplierId}/documents`;
+    const base = `/counterparties/${a.supplierId}/documents`;
     const file = `${base}/${document.id}/file`;
 
     expect((await call('GET', file, a.wmsAdmin)).text).toContain(a.secret);
     expect((await call('GET', base, b.wmsAdmin)).status).toBe(404);
     expect((await call('GET', file, b.wmsAdmin)).status).toBe(404);
     expect(
-      (await call('GET', `/parameters/counterparties/${b.supplierId}/documents/${document.id}/file`, b.wmsAdmin)).status,
+      (await call('GET', `/counterparties/${b.supplierId}/documents/${document.id}/file`, b.wmsAdmin)).status,
     ).toBe(404);
     expect((await call('DELETE', `${base}/${document.id}`, b.wmsAdmin)).status).toBe(404);
     const intruder = new FormData();

@@ -24,20 +24,6 @@
   position: relative;
 }
 
-.client-picker .text-input {
-  width: 100%;
-  padding-right: 28px;
-}
-
-lucide-icon.client-picker__chevron {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
 .client-picker__panel {
   position: absolute;
   z-index: 5;

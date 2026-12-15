@@ -1,0 +1,61 @@
+<div class="lt-bar">
+  @if (search(); as text) {
+    <label class="search-input lt-bar__search">
+      <lucide-icon [img]="SearchIcon" [size]="15" class="search-input__icon"></lucide-icon>
+      <input
+        class="text-input"
+        type="search"
+        [placeholder]="placeholder() | t"
+        [attr.aria-label]="placeholder() | t"
+        [ngModel]="text()"
+        (ngModelChange)="text.set($event)"
+      />
+    </label>
+  }
+  <ng-content select="[listStart]" />
+  @if (shownFilters().length) {
+    <button type="button" class="button button--secondary" [class.button--active]="open()" (click)="open.set(!open())">
+      {{ 'Filters' | t }}{{ chips().length ? ' · ' + chips().length : '' }}
+    </button>
+  }
+  @for (chip of chips(); track chip.filter.label) {
+    <span class="lt-chip">
+      {{ chip.filter.label | t }}: {{ chip.raw ? chip.label : (chip.label | t) }}
+      <button type="button" [attr.aria-label]="'Remove filter' | t" (click)="removeChip(chip.filter)">
+        <lucide-icon [img]="XIcon" [size]="12"></lucide-icon>
+      </button>
+    </span>
+  }
+  @if (anything()) {
+    <button type="button" class="link-button" (click)="clear()">{{ 'Clear' | t }}</button>
+  }
+  <span class="lt-bar__end">
+    @if (grouping(); as groups) {
+      <label class="lt-bar__group">
+        <span>{{ 'Group by' | t }}:</span>
+        <select class="text-select" [ngModel]="groups.value()" (ngModelChange)="groups.set($event)">
+          @for (choice of groups.choices(); track choice.value) {
+            <option [value]="choice.value">{{ choice.label | t }}</option>
+          }
+        </select>
+      </label>
+    }
+    <ng-content />
+  </span>
+</div>
+
+@if (open() && shownFilters().length) {
+  <div class="filter-panel lt-panel">
+    @for (filter of shownFilters(); track filter.label) {
+      <div class="field">
+        <label>{{ filter.label | t }}</label>
+        <select class="text-select" [ngModel]="filter.value()" (ngModelChange)="change(filter, $event)">
+          <option [value]="filter.all ?? ''">{{ filter.allLabel ?? 'All' | t }}</option>
+          @for (choice of filter.choices(); track choice.value) {
+            <option [value]="choice.value">{{ choice.raw ? choice.label : (choice.label | t) }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+}

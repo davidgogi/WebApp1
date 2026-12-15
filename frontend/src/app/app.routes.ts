@@ -45,8 +45,12 @@ export const routes: Routes = [
         loadChildren: () => import('./features/rs/rs.routes'),
       },
       {
+        path: 'counterparties',
+        canActivate: [accessGuard('counterparties')],
+        loadChildren: () => import('./features/counterparties/counterparties.routes'),
+      },
+      {
         path: 'parameters',
-        canActivate: [accessGuard('parameters')],
         loadChildren: () => import('./features/parameters/parameters.routes'),
       },
       {

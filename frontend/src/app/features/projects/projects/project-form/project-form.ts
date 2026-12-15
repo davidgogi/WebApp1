@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ChevronDown, Lock, LucideAngularModule, X } from 'lucide-angular';
+import { Lock, LucideAngularModule, X } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
@@ -70,7 +70,6 @@ export class ProjectForm implements OnInit {
   private readonly i18n = inject(I18nService);
 
   protected readonly LockIcon = Lock;
-  protected readonly ChevronIcon = ChevronDown;
   protected readonly RemoveIcon = X;
   protected readonly NEW_TYPE = NEW_TYPE;
   protected readonly statuses = PROJECT_STATUSES;

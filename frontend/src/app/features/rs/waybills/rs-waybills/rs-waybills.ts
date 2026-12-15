@@ -1,10 +1,14 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Eye, LucideAngularModule, RefreshCw, Search } from 'lucide-angular';
+import { Eye, LucideAngularModule, RefreshCw } from 'lucide-angular';
 import { canAccessModule, inModule, isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Modal } from '../../../../shared/modal/modal';
@@ -35,7 +39,7 @@ const daysAgo = (days: number) =>
 
 @Component({
   selector: 'app-rs-waybills',
-  imports: [
+  imports: [ListToolbar, ListGroups, ListRows, 
     TranslatePipe,
     DatePipe,
     DecimalPipe,
@@ -80,7 +84,6 @@ export class RsWaybills implements OnInit {
   protected readonly statusBadges = RS_STATUS_BADGES;
   protected readonly confirmationLabels = RS_CONFIRMATION_LABELS;
   protected readonly confirmationBadges = RS_CONFIRMATION_BADGES;
-  protected readonly SearchIcon = Search;
   protected readonly ViewIcon = Eye;
   protected readonly RefreshIcon = RefreshCw;
   protected readonly quickPeriods = [
@@ -119,6 +122,57 @@ export class RsWaybills implements OnInit {
       (a, b) => Number(b) - Number(a),
     ),
   );
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Type',
+      value: this.typeFilter,
+      all: 'all',
+      choices: () => this.types().map((type) => ({ value: type, label: type, raw: type !== 'Unknown' })),
+    },
+    {
+      label: 'Status',
+      value: this.statusFilter,
+      all: 'all',
+      choices: () => this.statuses().map((status) => ({ value: status, label: this.statusLabel(+status) })),
+    },
+    {
+      label: 'Your confirmation',
+      value: this.confirmationFilter,
+      all: 'all',
+      choices: () =>
+        (Object.keys(RS_CONFIRMATION_LABELS) as RsConfirmation[]).map((value) => ({
+          value,
+          label: RS_CONFIRMATION_LABELS[value],
+        })),
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<RsWaybillSummary>(
+    'rs-waybills',
+    [
+      { value: 'type', label: 'Type', key: (w) => w.typeName, emptyTitle: 'Unknown' },
+      {
+        value: 'status',
+        label: 'Status',
+        key: (w) => (w.status === null ? null : String(w.status)),
+        title: (key) => this.statusLabel(+key),
+        translate: true,
+        order: ['0', '1', '2', '-1', '-2'],
+      },
+      {
+        value: 'confirmation',
+        label: 'Your confirmation',
+        key: (w) => w.confirmation,
+        title: (key) => RS_CONFIRMATION_LABELS[key as RsConfirmation],
+        translate: true,
+        order: Object.keys(RS_CONFIRMATION_LABELS),
+      },
+      { value: 'seller', label: 'Seller', key: (w) => w.sellerName },
+      { value: 'day', label: 'Day', key: (w) => dayKey(w.createdAt), title: dayTitle, order: 'newest' },
+    ],
+    () => this.filtered(),
+  );
+
   protected readonly hasFilters = computed(
     () =>
       this.search().trim() !== '' ||

@@ -91,6 +91,15 @@
           }
         </select>
       </div>
+      <div class="field">
+        <label for="pjPriority">{{ 'Priority' | t }}</label>
+        <select id="pjPriority" class="text-select" [ngModel]="priorityFilter()" (ngModelChange)="priorityFilter.set($event)">
+          <option value="">{{ 'All' | t }}</option>
+          @for (priority of priorities; track priority) {
+            <option [value]="priority">{{ priorityLabels[priority] | t }}</option>
+          }
+        </select>
+      </div>
     </div>
   }
 
@@ -169,6 +178,7 @@
                     [class.pj-row--dragging]="dragging()?.id === project.id"
                     (dragstart)="onDragStart($event, project)"
                     (dragend)="onDragEnd()"
+                    (click)="openRow($event, project)"
                   >
                     @for (column of columns.visible(); track column.key) {
                       @switch (column.key) {
@@ -186,15 +196,10 @@
                           <td>
                             @if (project.client) {
                               <span class="pj-client">
-                                <lucide-icon
-                                  [img]="project.client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
-                                  [size]="13"
-                                ></lucide-icon>
                                 {{ project.client.name }}
                               </span>
                             } @else {
                               <span class="pj-client pj-client--internal">
-                                <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
                                 <span class="pj-internal">{{ 'Internal' | t }}</span>
                                 @if (project.initiator) {
                                   <span class="pj-initiator">· {{ project.initiator.name }}</span>
@@ -207,12 +212,7 @@
                           <td>{{ project.type | t }}</td>
                         }
                         @case ('manager') {
-                          <td>
-                            <span class="pj-manager">
-                              <span class="pj-avatar">{{ initials(project.manager.name) }}</span>
-                              {{ project.manager.name }}
-                            </span>
-                          </td>
+                          <td>{{ project.manager.name }}</td>
                         }
                         @case ('status') {
                           <td class="pj-status-cell">

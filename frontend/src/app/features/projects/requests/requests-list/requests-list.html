@@ -207,15 +207,10 @@
                           <td>
                             @if (request.client) {
                               <span class="pj-client">
-                                <lucide-icon
-                                  [img]="request.client.organizationType === 'individual' ? PersonIcon : CompanyIcon"
-                                  [size]="13"
-                                ></lucide-icon>
                                 {{ request.client.name }}
                               </span>
                             } @else if (request.isInternal) {
                               <span class="pj-client pj-client--internal">
-                                <lucide-icon [img]="InternalIcon" [size]="13"></lucide-icon>
                                 <span class="pj-internal">{{ 'Internal' | t }}</span>
                                 @if (request.initiator) {
                                   <span class="pj-initiator">· {{ request.initiator.name }}</span>

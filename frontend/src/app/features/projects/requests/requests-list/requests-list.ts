@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, HostListener, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Building2, Check, ChevronDown, ChevronRight, House, LucideAngularModule, Plus, Search, User, X } from 'lucide-angular';
+import { Check, ChevronDown, ChevronRight, LucideAngularModule, Plus, Search, X } from 'lucide-angular';
 import { isAtLeast } from '../../../../core/auth/access';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -33,7 +33,9 @@ import { RequestForm } from '../request-form/request-form';
 const PAGE_SIZE = 20;
 const TOAST_MS = 6000;
 
-type Grouping = 'status' | 'none';
+type Grouping = 'status' | 'responsible' | 'type' | 'client' | 'month' | 'none';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 interface Group {
   key: string;
@@ -92,15 +94,16 @@ export class RequestsList implements OnInit {
   protected readonly CheckIcon = Check;
   protected readonly ChevronDownIcon = ChevronDown;
   protected readonly ChevronRightIcon = ChevronRight;
-  protected readonly CompanyIcon = Building2;
-  protected readonly PersonIcon = User;
-  protected readonly InternalIcon = House;
 
   protected readonly statuses = REQUEST_STATUSES;
   protected readonly OPEN = OPEN_REQUEST_STATUSES;
   protected readonly statusLabels = REQUEST_STATUS_LABELS;
   protected readonly groupings: { value: Grouping; label: string }[] = [
     { value: 'status', label: 'Status' },
+    { value: 'responsible', label: 'Responsible' },
+    { value: 'type', label: 'Type' },
+    { value: 'client', label: 'Client' },
+    { value: 'month', label: 'Month' },
     { value: 'none', label: 'No grouping' },
   ];
   protected readonly isAdmin = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
@@ -119,7 +122,7 @@ export class RequestsList implements OnInit {
   protected readonly clientFilter = signal('');
   protected readonly filtersOpen = signal(false);
 
-  protected readonly grouping = signal<Grouping>(localStorage.getItem('requests:groupBy') === 'none' ? 'none' : 'status');
+  protected readonly grouping = signal<Grouping>(this.storedGrouping());
   protected readonly collapsed = signal<string[]>(this.storedCollapsed(this.grouping()));
   protected readonly expandedAll = signal<string[]>([]);
   protected readonly menuFor = signal<string | null>(null);
@@ -220,8 +223,21 @@ export class RequestsList implements OnInit {
 
   protected readonly groups = computed<Group[]>(() => {
     const rows = this.filtered();
-    if (this.grouping() === 'none') {
-      return [this.group('all', 'All requests', null, rows)];
+    switch (this.grouping()) {
+      case 'none':
+        return [this.group('all', 'All requests', null, rows)];
+      case 'responsible':
+        return this.split(rows, (request) => request.responsible.id, (request) => request.responsible.name);
+      case 'type':
+        return this.split(rows, (request) => request.type ?? '', (request) => request.type ?? 'No type');
+      case 'client':
+        return this.split(
+          rows,
+          (request) => request.client?.id ?? (request.isInternal ? 'internal' : ''),
+          (request) => request.client?.name ?? (request.isInternal ? 'Internal' : 'No client'),
+        );
+      case 'month':
+        return this.split(rows, (request) => (request.eventDate ?? request.createdAt).slice(0, 7), (request) => this.monthLabel(request.eventDate ?? request.createdAt), true);
     }
     return this.statuses.map((status) =>
       this.group(status, this.statusLabels[status], status, rows.filter((request) => request.status === status)),
@@ -502,6 +518,39 @@ export class RequestsList implements OnInit {
       last: dates[dates.length - 1] ?? null,
       lastChange: changes[changes.length - 1] ?? null,
     };
+  }
+
+  private split(
+    rows: ProjectRequest[],
+    keyOf: (request: ProjectRequest) => string,
+    labelOf: (request: ProjectRequest) => string,
+    byKey = false,
+  ): Group[] {
+    const map = new Map<string, ProjectRequest[]>();
+    for (const request of rows) {
+      const key = keyOf(request);
+      map.set(key, [...(map.get(key) ?? []), request]);
+    }
+    return [...map]
+      .map(([key, list]) => this.group(key || 'none-set', labelOf(list[0]), null, list))
+      .sort((a, b) => {
+        const lastA = a.key === 'none-set' || a.key === 'internal';
+        const lastB = b.key === 'none-set' || b.key === 'internal';
+        if (lastA !== lastB) {
+          return lastA ? 1 : -1;
+        }
+        return byKey ? a.key.localeCompare(b.key) : this.i18n.t(a.label).localeCompare(this.i18n.t(b.label));
+      });
+  }
+
+  private monthLabel(date: string): string {
+    const [year, month] = date.slice(0, 7).split('-');
+    return `${this.i18n.t(MONTHS[Number(month) - 1])} ${year}`;
+  }
+
+  private storedGrouping(): Grouping {
+    const stored = localStorage.getItem('requests:groupBy');
+    return this.groupings.some((grouping) => grouping.value === stored) ? (stored as Grouping) : 'status';
   }
 
   private storedCollapsed(grouping: Grouping): string[] {

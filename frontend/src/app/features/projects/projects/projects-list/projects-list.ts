@@ -4,15 +4,12 @@ import { Component, DestroyRef, HostListener, OnInit, computed, effect, inject, 
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
-  Building2,
   Check,
   ChevronDown,
   ChevronRight,
-  House,
   LucideAngularModule,
   Plus,
   Search,
-  User,
   X,
 } from 'lucide-angular';
 import { isAtLeast } from '../../../../core/auth/access';
@@ -22,6 +19,7 @@ import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Modal } from '../../../../shared/modal/modal';
 import {
   PROJECT_PRIORITY_LABELS,
+  ProjectPriority,
   PROJECT_STATUSES,
   PROJECT_STATUS_LABELS,
   Project,
@@ -51,12 +49,14 @@ const MONTHS = [
   'December',
 ];
 
-export type Grouping = 'status' | 'manager' | 'type' | 'month' | 'none';
+export type Grouping = 'status' | 'manager' | 'type' | 'client' | 'priority' | 'month' | 'none';
 
 export const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: 'status', label: 'Status' },
   { value: 'manager', label: 'Manager' },
   { value: 'type', label: 'Type' },
+  { value: 'client', label: 'Client' },
+  { value: 'priority', label: 'Priority' },
   { value: 'month', label: 'Month' },
   { value: 'none', label: 'No grouping' },
 ];
@@ -120,9 +120,6 @@ export class ProjectsList implements OnInit {
   protected readonly CheckIcon = Check;
   protected readonly ChevronDownIcon = ChevronDown;
   protected readonly ChevronRightIcon = ChevronRight;
-  protected readonly CompanyIcon = Building2;
-  protected readonly PersonIcon = User;
-  protected readonly InternalIcon = House;
 
   protected readonly statuses = PROJECT_STATUSES;
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
@@ -142,6 +139,8 @@ export class ProjectsList implements OnInit {
   protected readonly typeFilter = signal('');
   protected readonly managerFilter = signal('');
   protected readonly clientFilter = signal('');
+  protected readonly priorityFilter = signal('');
+  protected readonly priorities = Object.keys(PROJECT_PRIORITY_LABELS).reverse() as ProjectPriority[];
   protected readonly filtersOpen = signal(false);
 
   protected readonly grouping = signal<Grouping>(this.storedGrouping());
@@ -208,7 +207,7 @@ export class ProjectsList implements OnInit {
   );
 
   protected readonly chips = computed(() => {
-    const chips: { key: 'type' | 'manager' | 'client'; label: string; value: string }[] = [];
+    const chips: { key: 'type' | 'manager' | 'client' | 'priority'; label: string; value: string }[] = [];
     if (this.typeFilter()) {
       chips.push({ key: 'type', label: 'Type', value: this.typeFilter() });
     }
@@ -224,6 +223,13 @@ export class ProjectsList implements OnInit {
         key: 'client',
         label: 'Client',
         value: this.clientChoices().find((c) => c.id === this.clientFilter())?.name ?? '',
+      });
+    }
+    if (this.priorityFilter()) {
+      chips.push({
+        key: 'priority',
+        label: 'Priority',
+        value: PROJECT_PRIORITY_LABELS[this.priorityFilter() as ProjectPriority],
       });
     }
     return chips;
@@ -248,7 +254,8 @@ export class ProjectsList implements OnInit {
           ].some((text) => text.toLowerCase().includes(term))) &&
         (!this.typeFilter() || project.type === this.typeFilter()) &&
         (!this.managerFilter() || project.manager.id === this.managerFilter()) &&
-        (!this.clientFilter() || project.client?.id === this.clientFilter()),
+        (!this.clientFilter() || project.client?.id === this.clientFilter()) &&
+        (!this.priorityFilter() || project.priority === this.priorityFilter()),
     );
   });
 
@@ -280,6 +287,18 @@ export class ProjectsList implements OnInit {
             this.group(key, key, true, list, null, { status: 'planned', managerId: null, type: key }),
           )
           .sort((a, b) => this.i18n.t(a.label).localeCompare(this.i18n.t(b.label)));
+      case 'client':
+        return this.split(rows, (project) => project.client?.id ?? 'internal')
+          .map(([key, list]) =>
+            this.group(key, list[0].client?.name ?? 'Internal', !list[0].client, list, null, null),
+          )
+          .sort((a, b) => (a.key === 'internal' ? 1 : b.key === 'internal' ? -1 : a.label.localeCompare(b.label)));
+      case 'priority':
+        return this.priorities
+          .map((priority) =>
+            this.group(priority, this.priorityLabels[priority], true, rows.filter((project) => project.priority === priority), null, null),
+          )
+          .filter((group) => group.rows.length > 0);
       case 'month':
         return this.split(rows, (project) => this.dateOf(project).slice(0, 7))
           .sort(([a], [b]) => a.localeCompare(b))
@@ -356,12 +375,24 @@ export class ProjectsList implements OnInit {
     this.collapsed.update((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
   }
 
+
+  protected openRow(event: MouseEvent, project: Project): void {
+    if ((event.target as HTMLElement).closest('button, a, input, select, .pj-menu') || getSelection()?.toString()) {
+      return;
+    }
+    const url = this.router.serializeUrl(this.router.createUrlTree(['/projects/projects', project.id]));
+    if (event.ctrlKey || event.metaKey) {
+      window.open(url, '_blank');
+      return;
+    }
+    void this.router.navigateByUrl(url);
+  }
   protected showAll(key: string): void {
     this.expandedAll.update((list) => [...list, key]);
   }
 
-  protected clearChip(key: 'type' | 'manager' | 'client'): void {
-    ({ type: this.typeFilter, manager: this.managerFilter, client: this.clientFilter })[key].set('');
+  protected clearChip(key: 'type' | 'manager' | 'client' | 'priority'): void {
+    ({ type: this.typeFilter, manager: this.managerFilter, client: this.clientFilter, priority: this.priorityFilter })[key].set('');
   }
 
   protected clearFilters(): void {
@@ -369,16 +400,9 @@ export class ProjectsList implements OnInit {
     this.typeFilter.set('');
     this.managerFilter.set('');
     this.clientFilter.set('');
+    this.priorityFilter.set('');
   }
 
-  protected initials(name: string): string {
-    return name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0].toUpperCase())
-      .join('');
-  }
 
   protected toggleMenu(event: MouseEvent, project: Project): void {
     event.stopPropagation();

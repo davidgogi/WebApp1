@@ -44,27 +44,12 @@
         {{ 'No companies yet. Use “Sell to a new company” to add the first one.' | t }}
       </p>
     } @else {
-      <div class="table-filters">
-        <div class="search-input table-filters__search">
-          <lucide-icon [img]="SearchIcon" [size]="16" class="search-input__icon"></lucide-icon>
-          <input
-            class="text-input"
-            type="search"
-            [aria-label]="'Search companies' | t"
-            [(ngModel)]="search"
-            [placeholder]="'Name, legal name, identification code or admin' | t"
-          />
-        </div>
-        <select class="text-select" [aria-label]="'Billing' | t" [(ngModel)]="billingFilter">
-          <option value="all">{{ 'Any billing status' | t }}</option>
-          @for (state of billingStates; track state) {
-            <option [value]="state">{{ billingLabels[state] | t }}</option>
-          }
-        </select>
-        @if (hasFilters()) {
-          <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
-        }
-      </div>
+      <app-list-toolbar
+        [search]="search"
+        placeholder="Name, legal name, identification code or admin"
+        [filters]="filters"
+        [grouping]="grouping"
+      />
       <div class="table-toolbar">
         <span>
           @if (hasFilters()) {
@@ -74,92 +59,98 @@
           }
         </span>
       </div>
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>{{ 'Company' | t }}</th>
-              <th>{{ 'Modules' | t }}</th>
-              <th>{{ 'Monthly' | t }}</th>
-              <th>{{ 'Billing' | t }}</th>
-              <th>{{ 'System admin' | t }}</th>
-              <th>{{ 'People' | t }}</th>
-              <th>{{ 'Actions' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (company of pages.items(); track company.id) {
-              <tr>
-                <td>
-                  <a class="cell-strong company-link" [routerLink]="['/superadmin/companies', company.id]">{{ company.name }}</a>
-                  <div class="muted">
-                    {{ company.legalName ?? ('Legal details missing' | t) }}
-                    @if (company.identificationCode) {
-                      · {{ company.identificationCode }}
-                    }
-                  </div>
-                </td>
-                <td>
-                  <div class="chip-list">
-                    <span class="chip">{{ 'HR' | t }}</span>
-                    <span class="chip">{{ 'RS' | t }}</span>
-                    @for (module of company.modules; track module) {
-                      <span class="chip chip--module">{{ labels[module] | t }}</span>
-                    }
-                  </div>
-                </td>
-                <td class="cell-figure cell-strong">₾{{ company.billing.monthlyTotal | number: '1.2-2' }}</td>
-                <td class="cell-nowrap">
-                  <span class="badge" [class]="billingBadges[company.billing.state]">
-                    {{ billingLabels[company.billing.state] | t }}
-                  </span>
-                  <div class="muted billing-sub">
-                    @switch (company.billing.state) {
-                      @case ('overdue') {
-                        {{ '{p0} {p1} since {p2}' | t: { p0: company.billing.daysOverdue, p1: ((company.billing.daysOverdue === 1 ? 'day' : 'days') | t), p2: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
+      <app-list-groups [grouping]="grouping" [rows]="pages.items()">
+        <ng-template let-rows [listRows]="pages.items()">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ 'Company' | t }}</th>
+                  <th>{{ 'Modules' | t }}</th>
+                  <th>{{ 'Monthly' | t }}</th>
+                  <th>{{ 'Billing' | t }}</th>
+                  <th>{{ 'System admin' | t }}</th>
+                  <th>{{ 'People' | t }}</th>
+                  <th>{{ 'Actions' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (company of rows; track company.id) {
+                  <tr>
+                    <td>
+                      <a class="cell-strong company-link" [routerLink]="['/superadmin/companies', company.id]">{{ company.name }}</a>
+                      <div class="muted">
+                        {{ company.legalName ?? ('Legal details missing' | t) }}
+                        @if (company.identificationCode) {
+                          · {{ company.identificationCode }}
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <div class="chip-list">
+                        <span class="chip">{{ 'HR' | t }}</span>
+                        <span class="chip">{{ 'RS' | t }}</span>
+                        @for (module of company.modules; track module) {
+                          <span class="chip chip--module">{{ labels[module] | t }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td class="cell-figure cell-strong">₾{{ company.billing.monthlyTotal | number: '1.2-2' }}</td>
+                    <td class="cell-nowrap">
+                      <span class="badge" [class]="billingBadges[company.billing.state]">
+                        {{ billingLabels[company.billing.state] | t }}
+                      </span>
+                      <div class="muted billing-sub">
+                        @switch (company.billing.state) {
+                          @case ('overdue') {
+                            {{ '{p0} {p1} since {p2}' | t: { p0: company.billing.daysOverdue, p1: ((company.billing.daysOverdue === 1 ? 'day' : 'days') | t), p2: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
+                          }
+                          @case ('trial') {
+                            {{ 'until {p0}' | t: { p0: (company.trialEndsOn | date: 'dd.MM.yyyy') } }}
+                          }
+                          @case ('not_started') {
+                            {{ 'starts {p0}' | t: { p0: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
+                          }
+                          @case ('paid') {
+                            {{ 'until {p0}' | t: { p0: (company.billing.paidUntil | date: 'dd.MM.yyyy') } }}
+                          }
+                          @case ('due_soon') {
+                            {{ 'due {p0}' | t: { p0: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
+                          }
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <div>{{ company.adminName ?? '–' }}</div>
+                      @if (company.adminUsername) {
+                        <code class="code-tag">{{ company.adminUsername }}</code>
                       }
-                      @case ('trial') {
-                        {{ 'until {p0}' | t: { p0: (company.trialEndsOn | date: 'dd.MM.yyyy') } }}
-                      }
-                      @case ('not_started') {
-                        {{ 'starts {p0}' | t: { p0: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
-                      }
-                      @case ('paid') {
-                        {{ 'until {p0}' | t: { p0: (company.billing.paidUntil | date: 'dd.MM.yyyy') } }}
-                      }
-                      @case ('due_soon') {
-                        {{ 'due {p0}' | t: { p0: (company.billing.nextDue | date: 'dd.MM.yyyy') } }}
-                      }
-                    }
-                  </div>
-                </td>
-                <td>
-                  <div>{{ company.adminName ?? '–' }}</div>
-                  @if (company.adminUsername) {
-                    <code class="code-tag">{{ company.adminUsername }}</code>
-                  }
-                </td>
-                <td class="cell-figure">{{ company.employeeCount }}</td>
-                <td>
-                  <div class="icon-actions">
-                    <a class="icon-action" [routerLink]="['/superadmin/companies', company.id]" [title]="'View' | t" [attr.aria-label]="'View {name}' | t: { name: company.name }">
-                      <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
-                    </a>
-                    <a class="icon-action" [routerLink]="['/superadmin/companies', company.id, 'edit']" [title]="'Edit' | t" [attr.aria-label]="'Edit {name}' | t: { name: company.name }">
-                      <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
-                    </a>
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td class="muted" colspan="7">{{ 'No companies match the search and filters.' | t }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <app-pager [pagination]="pages" />
+                    </td>
+                    <td class="cell-figure">{{ company.employeeCount }}</td>
+                    <td>
+                      <div class="icon-actions">
+                        <a class="icon-action" [routerLink]="['/superadmin/companies', company.id]" [title]="'View' | t" [attr.aria-label]="'View {name}' | t: { name: company.name }">
+                          <lucide-icon [img]="ViewIcon" [size]="18"></lucide-icon>
+                        </a>
+                        <a class="icon-action" [routerLink]="['/superadmin/companies', company.id, 'edit']" [title]="'Edit' | t" [attr.aria-label]="'Edit {name}' | t: { name: company.name }">
+                          <lucide-icon [img]="EditIcon" [size]="18"></lucide-icon>
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td class="muted" colspan="7">{{ 'No companies match the search and filters.' | t }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </ng-template>
+      </app-list-groups>
+      @if (!grouping.active()) {
+        <app-pager [pagination]="pages" />
+      }
     }
   </div>
 </div>

@@ -27,7 +27,7 @@ export function inModule(user: AuthUser, module: AccessModule | null): AuthUser 
   if (!module) {
     return user;
   }
-  const bought = module === 'hr' || module === 'rs' || module === 'parameters' || user.companyModules.includes(module);
+  const bought = module === 'hr' || module === 'rs' || module === 'counterparties' || user.companyModules.includes(module);
   if (!bought) {
     return null;
   }
@@ -35,11 +35,11 @@ export function inModule(user: AuthUser, module: AccessModule | null): AuthUser 
     return user;
   }
   const admin = modulesWithRole(user, UserRole.MODULE_ADMIN)[0];
-  if (module === 'rs' || module === 'parameters') {
+  if (module === 'rs' || module === 'counterparties') {
     if (admin) {
       return { ...user, role: UserRole.MODULE_ADMIN, module: admin };
     }
-    const managed = module === 'parameters' ? modulesWithRole(user, UserRole.MANAGER)[0] : undefined;
+    const managed = module === 'counterparties' ? modulesWithRole(user, UserRole.MANAGER)[0] : undefined;
     return managed ? { ...user, role: UserRole.MANAGER, module: managed } : null;
   }
   if (module === 'hr') {

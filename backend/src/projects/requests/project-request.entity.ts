@@ -13,7 +13,7 @@ import {
 import { decimalTransformer } from '../../common/decimal.transformer.js';
 import { TenantEntity } from '../../companies/tenant.entity.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
-import { Counterparty } from '../../parameters/counterparties/counterparty.entity.js';
+import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { RequestReason } from '../reasons/request-reason.entity.js';
 import { RequestStatus } from './request-status.enum.js';
 

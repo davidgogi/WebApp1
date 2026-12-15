@@ -1,8 +1,12 @@
+import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
+import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
+import { ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, Search } from 'lucide-angular';
+import { LucideAngularModule } from 'lucide-angular';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Pager } from '../../../../shared/pager/pager';
 import { Pagination } from '../../../../shared/pager/pagination';
@@ -14,14 +18,13 @@ import { SaleService } from '../sale.service';
 
 @Component({
   selector: 'app-sales-list',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Pager],
+  imports: [ListToolbar, ListGroups, ListRows, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Pager],
   templateUrl: './sales-list.html',
 })
 export class SalesList implements OnInit {
   private readonly saleService = inject(SaleService);
   private readonly storeService = inject(StoreService);
 
-  protected readonly SearchIcon = Search;
   protected readonly kindLabels = SALE_KIND_LABELS;
   protected readonly paymentLabels = PAYMENT_LABELS;
 
@@ -55,6 +58,49 @@ export class SalesList implements OnInit {
   protected readonly pages = new Pagination(
     () => this.filtered(),
     () => [this.search(), this.kindFilter(), this.methodFilter(), this.sales()],
+  );
+
+  protected readonly filters: ListFilter[] = [
+    {
+      label: 'Store',
+      value: this.storeFilter,
+      shown: () => this.stores().length > 1,
+      set: (value) => {
+        this.storeFilter.set(value);
+        this.load();
+      },
+      choices: () => this.stores().map((s) => ({ value: s.id, label: s.name, raw: true })),
+    },
+    {
+      label: 'Type',
+      value: this.kindFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'sale', label: 'Sales' },
+        { value: 'return', label: 'Returns' },
+      ],
+    },
+    {
+      label: 'Payment',
+      value: this.methodFilter,
+      all: 'all',
+      choices: () => [
+        { value: 'cash', label: 'Cash' },
+        { value: 'card', label: 'Card' },
+      ],
+    },
+  ];
+
+  protected readonly grouping = new ListGrouping<SaleListItem>(
+    'sales',
+    [
+      { value: 'store', label: 'Store', key: (s) => s.storeName },
+      { value: 'kind', label: 'Type', key: (s) => s.kind, title: (k) => (k === 'sale' ? 'Sales' : 'Returns'), translate: true, order: ['sale', 'return'] },
+      { value: 'payment', label: 'Payment', key: (s) => s.paymentMethod, title: (k) => PAYMENT_LABELS[k as PaymentMethod], translate: true, order: ['cash', 'card'] },
+      { value: 'day', label: 'Day', key: (s) => dayKey(s.createdAt), title: dayTitle, order: 'newest' },
+      { value: 'cashier', label: 'Cashier', key: (s) => s.createdByName },
+    ],
+    () => this.filtered(),
   );
 
   ngOnInit(): void {

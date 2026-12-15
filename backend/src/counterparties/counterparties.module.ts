@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Receipt } from '../../wms/receipts/receipt.entity.js';
-import { Product } from '../../wms/products/product.entity.js';
-import { Project } from '../../projects/projects/project.entity.js';
+import { Receipt } from '../wms/receipts/receipt.entity.js';
+import { Product } from '../wms/products/product.entity.js';
+import { Project } from '../projects/projects/project.entity.js';
 import { CounterpartyBankAccount } from './counterparty-bank-account.entity.js';
 import { CounterpartyBankAccountsService } from './counterparty-bank-accounts.service.js';
 import { CounterpartyContact } from './counterparty-contact.entity.js';

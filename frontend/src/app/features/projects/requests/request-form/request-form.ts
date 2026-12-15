@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Check, ChevronDown, LucideAngularModule, Search } from 'lucide-angular';
+import { Check, LucideAngularModule, Search } from 'lucide-angular';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { ProjectClient, ProjectPerson } from '../../projects/project.model';
@@ -46,7 +46,6 @@ export class RequestForm implements OnInit {
   private readonly host = inject(ElementRef<HTMLElement>);
 
   protected readonly NEW_TYPE = NEW_TYPE;
-  protected readonly ChevronIcon = ChevronDown;
   protected readonly SearchIcon = Search;
   protected readonly CheckIcon = Check;
   protected readonly options = signal<RequestOptions | null>(null);
