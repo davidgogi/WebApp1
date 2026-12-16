@@ -10,6 +10,7 @@ import { PartnersBecomeCounterparties1794657600000 } from './migrations/17946576
 import { CounterpartyDetails1795000000000 } from './migrations/1795000000000-CounterpartyDetails.js';
 import { SystemAdminBecomesEmployee1795600000000 } from './migrations/1795600000000-SystemAdminBecomesEmployee.js';
 import { EmployeeModules1797240000000 } from './migrations/1797240000000-EmployeeModules.js';
+import { ProjectTypes1797421876542 } from './migrations/1797421876542-ProjectTypes.js';
 
 const compiledRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -73,6 +74,9 @@ async function runDataMigrations(dataSource: DataSource): Promise<void> {
         : null,
       (await runner.hasColumn('employees', 'module')) && !(await runner.hasTable('employee_modules'))
         ? new EmployeeModules1797240000000()
+        : null,
+      (await runner.hasColumn('projects', 'type')) && !(await runner.hasTable('project_types'))
+        ? new ProjectTypes1797421876542()
         : null,
     ].filter((migration) => migration !== null);
     for (const migration of pending) {

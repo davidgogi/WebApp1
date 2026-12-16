@@ -46,7 +46,7 @@
             {{ r.code }} ·
           }
           @if (r.type) {
-            {{ r.type | t }} ·
+            {{ r.type }} ·
           }
           {{ 'Registered {p0}, {p1}' | t: { p0: (r.createdAt | date: 'dd.MM.yyyy'), p1: r.registrarName } }}
         </p>
@@ -264,7 +264,7 @@
         <h3 class="rd-section">{{ 'Request' | t }}</h3>
         <dl class="pv-details">
           <dt>{{ 'Project type' | t }}</dt>
-          <dd>{{ r.type ? (r.type | t) : '—' }}</dd>
+          <dd>{{ r.type ?? '—' }}</dd>
           @if (r.isInternal) {
             <dt>{{ 'Initiator' | t }}</dt>
             <dd>{{ r.initiator?.name ?? '—' }}</dd>

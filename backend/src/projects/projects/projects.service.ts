@@ -27,18 +27,8 @@ import { ProjectPriority } from './project-priority.enum.js';
 import { ProjectStatus } from './project-status.enum.js';
 import { RequestStatus } from '../requests/request-status.enum.js';
 import { Project } from './project.entity.js';
-
-export const POPULAR_PROJECT_TYPES = [
-  'Corporate',
-  'Conference',
-  'Wedding',
-  'Festival',
-  'Concert',
-  'Exhibition',
-  'Birthday',
-  'Training',
-  'Team building',
-];
+import { ProjectTypeOption, ProjectTypesService } from '../types/project-types.service.js';
+import { Language } from '../../common/i18n/translate.js';
 
 export interface ProjectClient {
   id: string;
@@ -75,6 +65,7 @@ export interface ProjectView {
   id: string;
   code: string;
   name: string;
+  typeId: string;
   type: string;
   request: { id: string; code: string } | null;
   isInternal: boolean;
@@ -106,7 +97,7 @@ export interface ProjectOptions {
   managers: ProjectPerson[];
   employees: ProjectPerson[];
   team: ProjectPerson[];
-  types: string[];
+  types: ProjectTypeOption[];
   memberRoles: string[];
   nextCode: string;
   self: string | null;
@@ -127,6 +118,7 @@ const PRIORITY_NAMES: Record<ProjectPriority, string> = {
 
 const RELATIONS = {
   request: true,
+  projectType: true,
   client: true,
   initiator: true,
   manager: true,
@@ -146,6 +138,7 @@ export class ProjectsService {
     private readonly counterparties: CounterpartiesService,
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
+    private readonly types: ProjectTypesService,
   ) {}
 
   async list(actor: AuthUser, clientId?: string): Promise<ProjectView[]> {
@@ -167,21 +160,11 @@ export class ProjectsService {
     return this.toView(project, this.canEdit(actor, project));
   }
 
-  async options(actor: AuthUser): Promise<ProjectOptions> {
+  async options(actor: AuthUser, language: Language): Promise<ProjectOptions> {
     const clients = await this.counterpartiesRepository.find({
       where: { companyId: actor.companyId!, isClient: true, status: CounterpartyStatus.ACTIVE },
       order: { name: 'ASC' },
     });
-    const used = await this.projectsRepository
-      .createQueryBuilder('project')
-      .select('DISTINCT project.type', 'type')
-      .where('project.company_id = :companyId', { companyId: actor.companyId })
-      .getRawMany<{ type: string }>();
-    const known = new Set(POPULAR_PROJECT_TYPES.map((type) => type.toLowerCase()));
-    const own = used
-      .map((row) => row.type)
-      .filter((type) => !known.has(type.toLowerCase()))
-      .sort((a, b) => a.localeCompare(b));
     const employees = (
       await this.employeesRepository.find({
         where: { companyId: actor.companyId! },
@@ -193,7 +176,7 @@ export class ProjectsService {
       managers: (await this.eligibleManagers(actor)).map((employee) => this.toPerson(employee)),
       employees: employees.map((employee) => this.toPerson(employee, true)),
       team: (await this.teamPool(actor)).map((employee) => this.toPerson(employee, true)),
-      types: [...POPULAR_PROJECT_TYPES, ...own],
+      types: await this.types.options(actor, language),
       memberRoles: (
         await this.projectsRepository.query(
           'SELECT DISTINCT role FROM project_members WHERE company_id = $1 ORDER BY role',
@@ -220,7 +203,7 @@ export class ProjectsService {
     const project = this.projectsRepository.create({
       companyId: actor.companyId!,
       name: dto.name,
-      type: dto.type,
+      typeId: (await this.types.usable(actor, dto.typeId)).id,
       isInternal: dto.isInternal ?? false,
       clientId: dto.clientId ?? null,
       initiatorId: dto.initiatorId ?? null,
@@ -300,7 +283,6 @@ export class ProjectsService {
     }
     const keys = [
       'name',
-      'type',
       'isInternal',
       'clientId',
       'initiatorId',
@@ -325,6 +307,10 @@ export class ProjectsService {
     }
     if (dto.isInternal === false && dto.initiatorId === undefined) {
       project.initiatorId = null;
+    }
+    if (dto.typeId !== undefined && dto.typeId !== project.typeId) {
+      project.projectType = await this.types.usable(actor, dto.typeId);
+      project.typeId = project.projectType.id;
     }
     await this.checkParty(actor, project, project.clientId !== clientBefore, project.initiatorId !== initiatorBefore);
     this.checkDates(project);
@@ -358,8 +344,9 @@ export class ProjectsService {
       if (dto.code !== undefined && dto.code !== null && dto.code !== project.code) {
         project.code = await this.assertCodeFree(manager, actor, dto.code, project.id);
       }
-      const { client, initiator, manager: projectManager, assistants, request, members, ...columns } = project;
+      const { client, initiator, manager: projectManager, assistants, request, members, projectType, ...columns } = project;
       void request;
+      void projectType;
       void members;
       void client;
       void initiator;
@@ -772,7 +759,8 @@ export class ProjectsService {
       id: project.id,
       code: project.code,
       name: project.name,
-      type: project.type,
+      typeId: project.typeId,
+      type: project.projectType?.name ?? '',
       request: project.request ? { id: project.request.id, code: project.request.code } : null,
       isInternal: project.isInternal,
       client: project.client ? this.toClient(project.client) : null,

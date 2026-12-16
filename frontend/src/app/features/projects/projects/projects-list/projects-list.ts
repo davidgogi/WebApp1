@@ -129,7 +129,6 @@ export class ProjectsList implements OnInit {
   protected readonly year = new Date().getFullYear();
 
   protected readonly projects = signal<Project[]>([]);
-  protected readonly self = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly toasts = signal<Toast[]>([]);
@@ -248,7 +247,6 @@ export class ProjectsList implements OnInit {
             project.client?.name ?? '',
             project.initiator?.name ?? '',
             project.type,
-            this.i18n.t(project.type),
             project.manager.name,
             ...project.assistants.map((person) => person.name),
           ].some((text) => text.toLowerCase().includes(term))) &&
@@ -276,17 +274,17 @@ export class ProjectsList implements OnInit {
       case 'manager':
         return this.split(rows, (project) => project.manager.id)
           .map(([key, list]) =>
-            this.group(key, list[0].manager.name, false, list, null, this.canAddFor(key)
+            this.group(key, list[0].manager.name, false, list, null, this.isAdmin()
               ? { status: 'planned', managerId: key, type: null }
               : null),
           )
           .sort((a, b) => a.label.localeCompare(b.label));
       case 'type':
-        return this.split(rows, (project) => project.type)
+        return this.split(rows, (project) => project.typeId)
           .map(([key, list]) =>
-            this.group(key, key, true, list, null, { status: 'planned', managerId: null, type: key }),
+            this.group(key, list[0].type, false, list, null, { status: 'planned', managerId: null, type: key }),
           )
-          .sort((a, b) => this.i18n.t(a.label).localeCompare(this.i18n.t(b.label)));
+          .sort((a, b) => a.label.localeCompare(b.label));
       case 'client':
         return this.split(rows, (project) => project.client?.id ?? 'internal')
           .map(([key, list]) =>
@@ -327,13 +325,10 @@ export class ProjectsList implements OnInit {
     this.load();
     const client = this.client();
     if (client) {
-      if (this.canEdit()) {
+      if (this.isAdmin()) {
         this.form.set({ project: null, startStatus: 'planned', startManagerId: null, startType: null, startClientId: client });
       }
       this.router.navigate([], { queryParams: { client: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    }
-    if (this.canEdit() && !this.isAdmin()) {
-      this.projectService.options().subscribe({ next: (options) => this.self.set(options.self) });
     }
   }
 
@@ -560,9 +555,6 @@ export class ProjectsList implements OnInit {
     return [...groups];
   }
 
-  private canAddFor(managerId: string): boolean {
-    return this.isAdmin() || managerId === this.self();
-  }
 
   protected monthLabel(key: string): string {
     const [year, month] = key.split('-');

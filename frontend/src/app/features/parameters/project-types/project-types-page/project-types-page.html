@@ -1,0 +1,203 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ 'Project types' | t }}</h1>
+      <p class="page-description">
+        {{ 'Project management' | t }} · {{ 'Parameters' | t }} ·
+        {{ 'Types chosen in the project and request forms' | t }}
+      </p>
+    </div>
+    <div class="pt-header-actions">
+      <button
+        type="button"
+        class="pt-history-button"
+        [title]="'Change history' | t"
+        [attr.aria-label]="'Change history' | t"
+        (click)="openHistory()"
+      >
+        <lucide-icon [img]="HistoryIcon" [size]="15"></lucide-icon>
+      </button>
+      <button type="button" class="button button--primary" [disabled]="editingId() !== null" (click)="startAdd()">
+        <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+        {{ 'Add' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="data-table data-table--compact pt-table">
+        <thead>
+          <tr>
+            <th>{{ 'Name' | t }}</th>
+            <th class="pt-active">{{ 'Active' | t }}</th>
+            <th class="pt-count">{{ 'Used' | t }}</th>
+            <th class="pt-actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (editingId() === NEW_ROW) {
+            <tr class="pt-row--editing">
+              <td>
+                <ng-container *ngTemplateOutlet="nameInput"></ng-container>
+              </td>
+              <td class="pt-active">
+                <span class="pt-switch pt-switch--on pt-switch--static"></span>
+              </td>
+              <td class="pt-count">—</td>
+              <td class="pt-actions">
+                <ng-container *ngTemplateOutlet="editTools"></ng-container>
+              </td>
+            </tr>
+          }
+          @for (type of rows(); track type.id) {
+            <tr [class.pt-row--inactive]="type.status === 'inactive'" [class.pt-row--editing]="editingId() === type.id">
+              <td>
+                @if (editingId() === type.id) {
+                  <ng-container *ngTemplateOutlet="nameInput"></ng-container>
+                } @else {
+                  {{ type.name }}
+                }
+              </td>
+              <td class="pt-active">
+                <button
+                  type="button"
+                  role="switch"
+                  class="pt-switch"
+                  [class.pt-switch--on]="type.status === 'active'"
+                  [attr.aria-checked]="type.status === 'active'"
+                  [attr.aria-label]="'Active' | t"
+                  [disabled]="busy() || (editingId() !== null && editingId() !== type.id)"
+                  (click)="toggleStatus(type)"
+                ></button>
+              </td>
+              <td class="pt-count">{{ editingId() === type.id ? '—' : usage(type) }}</td>
+              <td class="pt-actions">
+                @if (editingId() === type.id) {
+                  <ng-container *ngTemplateOutlet="editTools"></ng-container>
+                } @else {
+                  <span class="pt-tools">
+                    <button
+                      type="button"
+                      class="pt-icon"
+                      [title]="'Edit' | t"
+                      [attr.aria-label]="'Edit' | t"
+                      [disabled]="editingId() !== null"
+                      (click)="startEdit(type)"
+                    >
+                      <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                    </button>
+                    @if (!isUsed(type)) {
+                      <button
+                        type="button"
+                        class="pt-icon"
+                        [title]="'Delete' | t"
+                        [attr.aria-label]="'Delete' | t"
+                        [disabled]="editingId() !== null"
+                        (click)="deleting.set(type)"
+                      >
+                        <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                      </button>
+                    }
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            @if (editingId() !== NEW_ROW) {
+              <tr>
+                <td colspan="4" class="pt-empty">{{ 'No project types yet' | t }}</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="pt-note">
+      {{ 'The "Active" switch changes the status at once; an inactive type is no longer offered in the forms but stays on older projects and requests. The pencil edits the name; the delete button shows only on types no project or request uses. Types are sorted alphabetically.' | t }}
+    </p>
+  }
+</div>
+
+<ng-template #nameInput>
+  <input
+    id="ptName"
+    class="text-input pt-input"
+    maxlength="100"
+    autocomplete="off"
+    [class.invalid]="rowError()"
+    [attr.aria-label]="'Name' | t"
+    [placeholder]="editingId() === NEW_ROW ? ('New type' | t) : ''"
+    [ngModel]="editName()"
+    (ngModelChange)="editName.set($event); rowError.set('')"
+    (keydown.enter)="save()"
+    (keydown.escape)="cancelEdit()"
+  />
+  @if (rowError()) {
+    <span class="field-error pt-row-error">{{ rowError() | t }}</span>
+  }
+</ng-template>
+
+<ng-template #editTools>
+  <span class="pt-tools">
+    <button type="button" class="pt-confirm" [title]="'Save' | t" [attr.aria-label]="'Save' | t" [disabled]="busy()" (click)="save()">
+      <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+    </button>
+    <button type="button" class="pt-icon pt-icon--bordered" [title]="'Cancel' | t" [attr.aria-label]="'Cancel' | t" (click)="cancelEdit()">
+      <lucide-icon [img]="XIcon" [size]="14"></lucide-icon>
+    </button>
+  </span>
+</ng-template>
+
+@if (deleting(); as type) {
+  <app-modal [open]="true" [title]="'Delete type' | t" (closed)="deleting.set(null)">
+    <div class="pt-dialog">
+      <p>{{ 'The type "{name}" will be deleted.' | t: { name: type.name } }}</p>
+      <div class="pt-dialog__actions">
+        <button type="button" class="button button--secondary" [disabled]="busy()" (click)="deleting.set(null)">{{ 'Close' | t }}</button>
+        <button type="button" class="button button--danger-outline" [disabled]="busy()" (click)="remove()">{{ 'Delete' | t }}</button>
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (historyOpen()) {
+  <div class="pt-overlay" (click)="historyOpen.set(false)"></div>
+  <aside class="pt-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Change history' | t">
+    <header class="pt-drawer__head">
+      <div>
+        <h2>{{ 'Change history' | t }}</h2>
+        <p>{{ '{p0} · what, who, when' | t: { p0: ('Project types' | t) } }}</p>
+      </div>
+      <button type="button" class="pt-drawer__close" [attr.aria-label]="'Close' | t" (click)="historyOpen.set(false)">
+        <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
+      </button>
+    </header>
+    <div class="pt-drawer__body">
+      @if (historyError()) {
+        <p class="field-error">{{ historyError() | t }}</p>
+      } @else if (!history()) {
+        <p class="muted">{{ 'Loading…' | t }}</p>
+      } @else {
+        @for (entry of history(); track entry.id) {
+          <article class="pt-entry">
+            <span class="pt-entry__meta">{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
+            <p class="pt-entry__text">{{ historyText(entry) }}</p>
+          </article>
+        } @empty {
+          <p class="muted">{{ 'No changes recorded yet.' | t }}</p>
+        }
+      }
+    </div>
+  </aside>
+}
+
+@if (toast()) {
+  <div class="pt-toast" role="status" aria-live="polite">{{ toast() }}</div>
+}

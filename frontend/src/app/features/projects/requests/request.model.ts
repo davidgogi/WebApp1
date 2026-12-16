@@ -1,4 +1,4 @@
-import { ProjectChange, ProjectClient, ProjectPerson, ProjectRequestSeed } from '../projects/project.model';
+import { ProjectChange, ProjectClient, ProjectPerson, ProjectRequestSeed, ProjectTypeOption } from '../projects/project.model';
 
 export type RequestStatus = 'draft' | 'under_review' | 'clarifying' | 'approved' | 'rejected' | 'lost';
 
@@ -22,6 +22,7 @@ export interface ProjectRequest {
   isInternal: boolean;
   client: ProjectClient | null;
   initiator: ProjectPerson | null;
+  typeId: string | null;
   type: string | null;
   deadline: string | null;
   eventDate: string | null;
@@ -50,7 +51,7 @@ export interface RequestOptions {
   clients: ProjectClient[];
   responsibles: ProjectPerson[];
   employees: ProjectPerson[];
-  types: string[];
+  types: ProjectTypeOption[];
   nextCode: string;
   self: string | null;
 }
@@ -61,7 +62,7 @@ export interface RequestPayload {
   isInternal?: boolean;
   clientId?: string | null;
   initiatorId?: string | null;
-  type?: string | null;
+  typeId?: string | null;
   deadline?: string | null;
   eventDate?: string | null;
   status?: RequestStatus;
@@ -107,6 +108,7 @@ export function requestSeed(request: ProjectRequest): ProjectRequestSeed {
     id: request.id,
     code: request.code,
     name: request.name,
+    typeId: request.typeId,
     type: request.type,
     isInternal: request.isInternal,
     clientId: request.client?.id ?? null,

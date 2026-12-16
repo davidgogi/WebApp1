@@ -17,6 +17,7 @@ import { TenantEntity } from '../../companies/tenant.entity.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { ProjectRequest } from '../requests/project-request.entity.js';
+import { ProjectType } from '../types/project-type.entity.js';
 import { ProjectAssistant } from './project-assistant.entity.js';
 import { ProjectMember } from './project-member.entity.js';
 import { ProjectPriority } from './project-priority.enum.js';
@@ -28,6 +29,7 @@ import { ProjectStatus } from './project-status.enum.js';
 @Unique(['companyId', 'requestId'])
 @Index(['companyId', 'clientId'])
 @Index(['companyId', 'managerId'])
+@Index(['companyId', 'typeId'])
 @Check(
   'project_client_or_initiator',
   `("is_internal" AND "initiator_id" IS NOT NULL AND "client_id" IS NULL) OR (NOT "is_internal" AND "client_id" IS NOT NULL AND "initiator_id" IS NULL)`,
@@ -43,8 +45,15 @@ export class Project extends TenantEntity {
   @Column({ type: 'varchar', length: 200 })
   name!: string;
 
-  @Column({ type: 'varchar', length: 100 })
-  type!: string;
+  @Column({ name: 'type_id', type: 'uuid' })
+  typeId!: string;
+
+  @ManyToOne(() => ProjectType, { onDelete: 'RESTRICT' })
+  @JoinColumn([
+    { name: 'company_id', referencedColumnName: 'companyId' },
+    { name: 'type_id', referencedColumnName: 'id' },
+  ])
+  projectType?: Relation<ProjectType>;
 
   @Column({ name: 'request_id', type: 'uuid', nullable: true })
   requestId!: string | null;

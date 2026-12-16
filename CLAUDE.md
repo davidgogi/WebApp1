@@ -608,9 +608,9 @@ submodules are planned, so keep to the structure below.
       no format rules yet). The form proposes the next `PRJ-<year>-NNN` (`nextCode`: highest
       `PRJ-<year>-…` + 1, advisory lock `project:<companyId>`). The form sends `code` only when the user
       changed it; otherwise the server assigns the next free one on save. It can be edited later too.
-    - **Fields**: name; **project type** (a dropdown of popular types, `POPULAR_PROJECT_TYPES`:
-      Corporate, Conference, Wedding, …, translated in the UI, plus the company's own types; "+ New
-      type" types a new one).
+    - **Fields**: name; **project type** (`type_id`, a dropdown of the company's **active** project
+      types, see Project types below; a project or request may keep an inactive one, shown "(inactive)";
+      the forms have no "+ New type" since 2026-12-16).
     - **Client or internal**: **client** (a counterparty marked client, active when picked; composite
       FK, `ON DELETE RESTRICT`), or **Internal project** (`is_internal`) with an **initiator** (any active
       HR employee, shown as "name · position"; DB check `project_client_or_initiator`).
@@ -639,9 +639,14 @@ submodules are planned, so keep to the structure below.
     - **Team members** (any role on the team) see the project **read-only**, without the estimated
       budget (the API returns `canEdit: false`; writes are 403). Nobody is on a team twice: a member
       who becomes manager or assistant manager is moved off the team list (recorded in History).
-    - A **manager** sees and changes the projects where he is the manager or an assistant manager. A
-      project he adds is his. He can't change the manager (403; the form shows the field locked with a
-      lock icon) and can't delete. Someone else's project is a 404.
+    - A **manager** sees and changes the projects where he is the manager or an assistant manager. He
+      can't change the manager (403; the form shows the field locked with a lock icon) and can't delete.
+      Someone else's project is a 404.
+    - **Only admins create projects** (2026-12-15, the user's decision: `POST /projects/projects` is
+      `ADMIN_ROLES`). A manager's project always comes from a request an admin approved, so approval is
+      a real control; admins may still create one directly (agreed or internal work). Managers see no
+      "+ Add" on the list or in the groups, no "+ Project" on the counterparty page, and `?client=`
+      opens nothing for them.
     - Managers read Counterparties but can't add one (2026-12-14, the user's decision): the form's
       **"+ New counterparty"** (the shared counterparty form with `clientOnly` + `createWith`, `POST
       /projects/projects/clients`, always an active client only) is **admins only**; managers pick
@@ -708,8 +713,8 @@ submodules are planned, so keep to the structure below.
       note** `clarify_note`, `ClarifyDialog`), Rejected (admin), Lost (editor); To clarify → Under
       review ("Resend", editor), Rejected (admin), Lost (editor). "Editor" = manager and up who may
       see the request; "admin" = module / system admin. **Approving, returning for clarification and
-      rejecting are admin-only** (the mockup calls it the head's view; an assumption, not yet confirmed by the
-      user). Approved / Rejected / Lost are **final**: no more moves and no editing (409 "This request
+      rejecting are admin-only** (confirmed by the user 2026-12-15, together with "only admins create
+      projects directly"). Approved / Rejected / Lost are **final**: no more moves and no editing (409 "This request
       is closed"). Stored with who / when (migration `RequestReview`): `submitted_at` (last sent for
       review), `clarify_note` + `clarified_by_name` / `clarified_at`, `decided_by_name` / `decided_at`
       (Approved / Rejected / Lost). Other moves are 400.
@@ -728,11 +733,33 @@ submodules are planned, so keep to the structure below.
     - **Delete** (R5d, 2026-12-11): **drafts only**, by whoever may see and edit the request (admins
       any draft, a manager his own; the user's choice), from ⋯ → Delete (`delete-dialog/`) or the form;
       the panel closes and the row disappears. Requests past Draft are never deleted.
+    - **Project types** (mockups T1–T2, 2026-12-16; backend `projects/types/`, API `/projects/types`,
+      table `project_types`, entity `ProjectType`, migration `ProjectTypes`; page at
+      **`/parameters/project-types`**, frontend `features/parameters/project-types/`, sidebar Parameters →
+      "Project management" → Project types, first, and `/parameters` opens it). Until then the type was free
+      text on `projects.type` / `project_requests.type` (popular English keys translated in the UI); the
+      migration (also in `runDataMigrations`) gave every company with projects or requests the nine popular
+      types in its system admin's language plus its own texts, linked the rows and dropped the text columns.
+      Projects (`type_id` required) and requests (`type_id` nullable, required from Under review) point at
+      them by a composite FK `(company_id, type_id)` RESTRICT; the API returns `typeId` + `type` (the
+      **current** name, so a rename reaches every project and request; History keeps the old text). Names
+      are data, never translated: a company with no types gets the nine defaults (`DEFAULT_PROJECT_TYPES`)
+      in the reader's language the first time the list or the forms' options are read (`ensureDefaults`).
+      Page: Name / Active (switch, saves at once, toast "Type … deactivated") / Used ("N projects · M
+      requests" or 0) / pencil (+ trash only when unused, confirmation "Delete type"); "+ Add" puts an
+      editable row on top (✓ / ✕, Enter / Esc; Add and the other rows are disabled meanwhile); sorted
+      alphabetically, no dragging. Names unique per company ignoring capitals / spaces, inactive ones
+      included: "Such a type already exists" under the field, the row stays open. An inactive type can't be
+      picked for a new project / request or a change. History button → drawer from `GET
+      /projects/types/history` (audit actions `project_type.create|update|status|delete`, one sentence per
+      entry built and translated in the browser, `AuditService.byPrefix`). Admins only (module / system
+      admin); managers get the active types through the projects / requests `options`. Covered by the
+      cross-company test.
     - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
       migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
       `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
       Parameters → "Project management" → Reasons, for admins of a company with Projects (since
-      Counterparties moved out on 2026-12-14 Parameters holds only this, so the sidebar shows Parameters
+      Counterparties moved out on 2026-12-14 Parameters holds only this and Project types, so the sidebar shows Parameters
       only to them; the `/parameters` route has no guard of its own);
       `/projects/reasons` redirects): tabs **Rejection reasons** / **Reasons for loss** with counts
       (incl. Other), "+ Add" = an editable row above Other (✓ / ✕, Enter / Esc), columns Name / Active
@@ -827,7 +854,7 @@ submodules are planned, so keep to the structure below.
     Code (links to the project page), Project name, Type, Role in the project ("Client"), Event date,
     Project manager, Status and **Estimated budget** (only for manager and up; was an "Amount —"
     placeholder until 2026-12-11),
-    and **"+ Project"** for an active counterparty, which opens `/projects/projects?client=<id>`: the
+    and **"+ Project"** (Projects admins only) for an active counterparty, which opens `/projects/projects?client=<id>`: the
     list's `client` input opens New project with that client picked (the form's `startClientId`), then
     drops the query param. The client's projects (`GET /projects/projects?clientId=`, through `CounterpartyService.projects` and a
     minimal `CounterpartyProject` type; people without the Projects module see a note), and the
@@ -1072,7 +1099,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types 2026-12-16) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 

@@ -70,7 +70,7 @@
         <select id="rqType" class="text-select" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
           <option value="">{{ 'All' | t }}</option>
           @for (type of typeChoices(); track type) {
-            <option [value]="type">{{ type | t }}</option>
+            <option [value]="type">{{ type }}</option>
           }
         </select>
       </div>
@@ -224,7 +224,7 @@
                         @case ('type') {
                           <td>
                             @if (request.type) {
-                              {{ request.type | t }}
+                              {{ request.type }}
                             } @else {
                               <span class="muted">—</span>
                             }

@@ -58,6 +58,7 @@ export interface Project {
   id: string;
   code: string;
   name: string;
+  typeId: string;
   type: string;
   request: { id: string; code: string } | null;
   isInternal: boolean;
@@ -84,12 +85,18 @@ export interface Project {
   canEdit: boolean;
 }
 
+export interface ProjectTypeOption {
+  id: string;
+  name: string;
+  status: 'active' | 'inactive';
+}
+
 export interface ProjectOptions {
   clients: ProjectClient[];
   managers: ProjectPerson[];
   employees: ProjectPerson[];
   team: ProjectPerson[];
-  types: string[];
+  types: ProjectTypeOption[];
   memberRoles: string[];
   nextCode: string;
   self: string | null;
@@ -99,6 +106,7 @@ export interface ProjectRequestSeed {
   id: string;
   code: string;
   name: string;
+  typeId: string | null;
   type: string | null;
   isInternal: boolean;
   clientId: string | null;
@@ -116,7 +124,7 @@ export interface ProjectPayload {
   requestId?: string;
   code?: string;
   name: string;
-  type: string;
+  typeId: string;
   isInternal: boolean;
   clientId: string | null;
   initiatorId: string | null;

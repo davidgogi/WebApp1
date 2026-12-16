@@ -207,7 +207,6 @@ export class RequestsList implements OnInit {
             request.client?.name ?? '',
             request.initiator?.name ?? '',
             request.type ?? '',
-            this.i18n.t(request.type ?? ''),
             request.responsible.name,
             request.registrarName,
           ].some((text) => text.toLowerCase().includes(term))) &&

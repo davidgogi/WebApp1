@@ -462,7 +462,7 @@
                 <h2 class="cp-tab-head__title">{{ 'Projects' | t }}</h2>
                 <p class="cp-tab-head__summary">{{ 'As a client: {p0}' | t: { p0: projects()?.length ?? 0 } }}</p>
               </div>
-              @if (hasProjects() && counterparty.status === 'active') {
+              @if (canAddProject() && counterparty.status === 'active') {
                 <a class="button button--primary" routerLink="/projects/projects" [queryParams]="{ client: counterparty.id }">
                   {{ '+ Project' | t }}
                 </a>
@@ -491,7 +491,7 @@
                         <a class="link-button" [routerLink]="['/projects/projects', project.id]">{{ project.code }}</a>
                       </td>
                       <td>{{ project.name }}</td>
-                      <td>{{ project.type | t }}</td>
+                      <td>{{ project.type }}</td>
                       <td>{{ 'Client' | t }}</td>
                       <td class="cell-nowrap">{{ project.eventDate ? (project.eventDate | date: 'dd.MM.yyyy') : '—' }}</td>
                       <td>{{ project.manager.name }}</td>

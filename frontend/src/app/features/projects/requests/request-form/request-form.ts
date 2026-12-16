@@ -4,16 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { Check, LucideAngularModule, Search } from 'lucide-angular';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
-import { ProjectClient, ProjectPerson } from '../../projects/project.model';
+import { ProjectClient, ProjectPerson, ProjectTypeOption } from '../../projects/project.model';
 import { ProjectRequest, RequestOptions, RequestPayload, RequestStatus } from '../request.model';
 import { RequestService } from '../request.service';
 
-const NEW_TYPE = '__new__';
 
 interface Draft {
   code: string;
-  type: string;
-  newType: string;
+  typeId: string;
   name: string;
   isInternal: boolean;
   clientId: string;
@@ -45,15 +43,13 @@ export class RequestForm implements OnInit {
   private readonly i18n = inject(I18nService);
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  protected readonly NEW_TYPE = NEW_TYPE;
   protected readonly SearchIcon = Search;
   protected readonly CheckIcon = Check;
   protected readonly options = signal<RequestOptions | null>(null);
   protected readonly loadError = signal('');
   protected readonly draft = signal<Draft>({
     code: '',
-    type: '',
-    newType: '',
+    typeId: '',
     name: '',
     isInternal: false,
     clientId: '',
@@ -76,10 +72,12 @@ export class RequestForm implements OnInit {
   protected readonly canSubmit = computed(() => ['draft', 'clarifying'].includes(this.status()));
   protected readonly locked = computed(() => !!this.request()?.project);
 
-  protected readonly types = computed(() => {
+  protected readonly types = computed<ProjectTypeOption[]>(() => {
     const list = this.options()?.types ?? [];
-    const current = this.request()?.type;
-    return current && !list.some((type) => type.toLowerCase() === current.toLowerCase()) ? [...list, current] : list;
+    const current = { id: this.request()?.typeId, name: this.request()?.type };
+    return current && current.id && !list.some((type) => type.id === current.id)
+      ? [...list, { id: current.id, name: current.name ?? '', status: 'inactive' as const }]
+      : list;
   });
 
   protected readonly clients = computed<ProjectClient[]>(() => {
@@ -117,7 +115,7 @@ export class RequestForm implements OnInit {
     const problems: Partial<Record<keyof Draft, string>> = {};
     if (this.request() && !draft.code.trim()) problems.code = 'Enter the request code';
     if (!draft.name.trim()) problems.name = 'Enter the request name';
-    if (full && (!draft.type || (draft.type === NEW_TYPE && !draft.newType.trim()))) problems.type = 'Choose the type';
+    if (full && !draft.typeId) problems.typeId = 'Choose the type';
     if (full && !draft.isInternal && !draft.clientId) problems.clientId = 'Choose a client';
     if (full && draft.isInternal && !draft.initiatorId) problems.initiatorId = 'Choose the initiator';
     if (!draft.responsibleId) problems.responsibleId = 'Choose the responsible person';
@@ -135,8 +133,7 @@ export class RequestForm implements OnInit {
     if (request) {
       this.draft.set({
         code: request.code,
-        type: request.type ?? '',
-        newType: '',
+        typeId: request.typeId ?? '',
         name: request.name,
         isInternal: request.isInternal,
         clientId: request.client?.id ?? '',
@@ -205,7 +202,7 @@ export class RequestForm implements OnInit {
     const payload: RequestPayload = {
       ...(code && code !== original ? { code } : {}),
       name: draft.name.trim(),
-      type: draft.type === NEW_TYPE ? draft.newType.trim() || null : draft.type || null,
+      typeId: draft.typeId || null,
       isInternal: draft.isInternal,
       clientId: draft.isInternal ? null : draft.clientId || null,
       initiatorId: draft.isInternal ? draft.initiatorId || null : null,

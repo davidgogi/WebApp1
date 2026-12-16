@@ -50,9 +50,8 @@ class RequestFieldsDto {
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf(given)
-  @IsString()
-  @MaxLength(100)
-  type?: string | null;
+  @IsUUID('all', { message: 'Choose the type' })
+  typeId?: string | null;
 
   @IsOptional()
   @IsUUID('all', { message: 'Choose the responsible person' })

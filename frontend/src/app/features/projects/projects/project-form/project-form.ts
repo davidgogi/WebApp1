@@ -22,15 +22,14 @@ import {
   ProjectPriority,
   ProjectStatus,
   ProjectRequestSeed,
+  ProjectTypeOption,
 } from '../project.model';
 import { ProjectService } from '../project.service';
 
-const NEW_TYPE = '__new__';
 
 interface Draft {
   code: string;
-  type: string;
-  newType: string;
+  typeId: string;
   name: string;
   isInternal: boolean;
   clientId: string;
@@ -71,7 +70,6 @@ export class ProjectForm implements OnInit {
 
   protected readonly LockIcon = Lock;
   protected readonly RemoveIcon = X;
-  protected readonly NEW_TYPE = NEW_TYPE;
   protected readonly statuses = PROJECT_STATUSES;
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
   protected readonly priorities = PROJECT_PRIORITIES;
@@ -81,8 +79,7 @@ export class ProjectForm implements OnInit {
   protected readonly loadError = signal('');
   protected readonly draft = signal<Draft>({
     code: '',
-    type: '',
-    newType: '',
+    typeId: '',
     name: '',
     isInternal: false,
     clientId: '',
@@ -109,10 +106,14 @@ export class ProjectForm implements OnInit {
   protected readonly createClient = (payload: CounterpartyPayload): Observable<Counterparty> =>
     this.projectService.createClient(payload);
 
-  protected readonly types = computed(() => {
+  protected readonly types = computed<ProjectTypeOption[]>(() => {
     const list = this.options()?.types ?? [];
-    const current = this.project()?.type;
-    return current && !list.some((type) => type.toLowerCase() === current.toLowerCase()) ? [...list, current] : list;
+    const current = this.project()
+      ? { id: this.project()!.typeId, name: this.project()!.type }
+      : { id: this.fromRequest()?.typeId, name: this.fromRequest()?.type };
+    return current && current.id && !list.some((type) => type.id === current.id)
+      ? [...list, { id: current.id, name: current.name ?? '', status: 'inactive' as const }]
+      : list;
   });
 
   protected readonly clients = computed<ProjectClient[]>(() => {
@@ -164,7 +165,7 @@ export class ProjectForm implements OnInit {
     const draft = this.draft();
     const problems: Partial<Record<keyof Draft, string>> = {};
     if (this.project() && !draft.code.trim()) problems.code = 'Enter the project code';
-    if (!draft.type || (draft.type === NEW_TYPE && !draft.newType.trim())) problems.type = 'Choose the project type';
+    if (!draft.typeId) problems.typeId = 'Choose the project type';
     if (!draft.name.trim()) problems.name = 'Enter the project name';
     if (draft.isInternal && !draft.initiatorId) problems.initiatorId = 'Choose the initiator';
     if (!draft.isInternal && !draft.clientId) problems.clientId = 'Choose a client';
@@ -187,8 +188,7 @@ export class ProjectForm implements OnInit {
     if (project) {
       this.draft.set({
         code: project.code,
-        type: project.type,
-        newType: '',
+        typeId: project.typeId,
         name: project.name,
         isInternal: project.isInternal,
         clientId: project.client?.id ?? '',
@@ -214,7 +214,7 @@ export class ProjectForm implements OnInit {
       this.draft.update((draft) => ({
         ...draft,
         name: seed.name,
-        type: seed.type ?? '',
+        typeId: seed.typeId ?? '',
         isInternal: seed.isInternal,
         clientId: seed.clientId ?? '',
         initiatorId: seed.initiatorId ?? '',
@@ -231,7 +231,7 @@ export class ProjectForm implements OnInit {
       this.draft.update((draft) => ({
         ...draft,
         status: this.startStatus(),
-        type: this.startType() ?? '',
+        typeId: this.startType() ?? '',
         clientId: this.startClientId() ?? '',
       }));
     }
@@ -367,7 +367,7 @@ export class ProjectForm implements OnInit {
       ...(this.fromRequest() && !project ? { requestId: this.fromRequest()!.id } : {}),
       ...(code && code !== original ? { code } : {}),
       name: draft.name.trim(),
-      type: draft.type === NEW_TYPE ? draft.newType.trim() : draft.type,
+      typeId: draft.typeId,
       isInternal: draft.isInternal,
       clientId: draft.isInternal ? null : draft.clientId,
       initiatorId: draft.isInternal ? draft.initiatorId : null,

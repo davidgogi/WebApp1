@@ -50,7 +50,7 @@
           </span>
         </div>
         <p class="page-description">
-          {{ p.code }} · {{ p.type | t }} · {{ 'Created {p0}' | t: { p0: (p.createdAt | date: 'dd.MM.yyyy') } }}
+          {{ p.code }} · {{ p.type }} · {{ 'Created {p0}' | t: { p0: (p.createdAt | date: 'dd.MM.yyyy') } }}
         </p>
       </div>
       <div class="button-row">
@@ -151,7 +151,7 @@
                   <dd class="pv-reason">{{ p.cancelReason }}</dd>
                 }
                 <dt>{{ 'Type' | t }}</dt>
-                <dd>{{ p.type | t }}</dd>
+                <dd>{{ p.type }}</dd>
                 @if (p.client) {
                   <dt>{{ 'Client' | t }}</dt>
                   <dd>

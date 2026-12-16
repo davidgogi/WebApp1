@@ -1,5 +1,6 @@
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Lang, type Language } from '../../common/i18n/translate.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
@@ -24,8 +25,8 @@ export class ProjectsController {
 
   @Get('options')
   @Roles(...atLeast(UserRole.MANAGER))
-  options(@CurrentUser() user: AuthUser): Promise<ProjectOptions> {
-    return this.projectsService.options(user);
+  options(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<ProjectOptions> {
+    return this.projectsService.options(user, language);
   }
 
   @Post('clients')
@@ -65,7 +66,7 @@ export class ProjectsController {
   }
 
   @Post()
-  @Roles(...atLeast(UserRole.MANAGER))
+  @Roles(...ADMIN_ROLES)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateProjectDto): Promise<ProjectView> {
     return this.projectsService.create(user, dto);
   }

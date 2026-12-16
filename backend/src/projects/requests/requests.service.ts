@@ -12,6 +12,8 @@ import { Employee } from '../../hr/employees/employee.entity.js';
 import { CounterpartyStatus } from '../../counterparties/counterparty-status.enum.js';
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { ProjectClient, ProjectPerson, ProjectsService } from '../projects/projects.service.js';
+import { ProjectTypeOption, ProjectTypesService } from '../types/project-types.service.js';
+import { Language } from '../../common/i18n/translate.js';
 import { ReasonKind } from '../reasons/request-reason.entity.js';
 import { ReasonsService } from '../reasons/reasons.service.js';
 import { CreateRequestDto, UpdateRequestDto } from './dto/request.dto.js';
@@ -25,6 +27,7 @@ export interface RequestView {
   isInternal: boolean;
   client: ProjectClient | null;
   initiator: ProjectPerson | null;
+  typeId: string | null;
   type: string | null;
   deadline: string | null;
   eventDate: string | null;
@@ -53,7 +56,7 @@ export interface RequestOptions {
   clients: ProjectClient[];
   responsibles: ProjectPerson[];
   employees: ProjectPerson[];
-  types: string[];
+  types: ProjectTypeOption[];
   nextCode: string;
   self: string | null;
 }
@@ -102,7 +105,7 @@ const MOVES: Record<RequestStatus, Partial<Record<RequestStatus, Mover>>> = {
 
 export const OPEN_REQUEST_STATUSES = [RequestStatus.DRAFT, RequestStatus.UNDER_REVIEW, RequestStatus.CLARIFYING];
 
-const RELATIONS = { client: true, initiator: true, responsible: true, decisionReasonRef: true };
+const RELATIONS = { projectType: true, client: true, initiator: true, responsible: true, decisionReasonRef: true };
 
 @Injectable()
 export class RequestsService {
@@ -117,11 +120,13 @@ export class RequestsService {
     private readonly reasonsService: ReasonsService,
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
+    private readonly types: ProjectTypesService,
   ) {}
 
   async list(actor: AuthUser): Promise<RequestView[]> {
     const query = this.requestsRepository
       .createQueryBuilder('request')
+      .leftJoinAndSelect('request.projectType', 'projectType')
       .leftJoinAndSelect('request.client', 'client')
       .leftJoinAndSelect('request.initiator', 'initiator')
       .leftJoinAndSelect('request.responsible', 'responsible')
@@ -142,22 +147,13 @@ export class RequestsService {
     return this.toView(actor, request, links.get(id) ?? null);
   }
 
-  async options(actor: AuthUser): Promise<RequestOptions> {
-    const base = await this.projects.options(actor);
-    const used: { type: string }[] = await this.requestsRepository.query(
-      'SELECT DISTINCT type FROM project_requests WHERE company_id = $1 AND type IS NOT NULL',
-      [actor.companyId],
-    );
-    const known = new Set(base.types.map((type) => type.toLowerCase()));
-    const own = used
-      .map((row) => row.type)
-      .filter((type) => !known.has(type.toLowerCase()))
-      .sort((a, b) => a.localeCompare(b));
+  async options(actor: AuthUser, language: Language): Promise<RequestOptions> {
+    const base = await this.projects.options(actor, language);
     return {
       clients: base.clients,
       responsibles: (await this.responsiblePool(actor)).map((employee) => this.toPerson(employee, true)),
       employees: base.employees,
-      types: [...base.types, ...own],
+      types: base.types,
       nextCode: await this.nextCode(this.requestsRepository.manager, actor),
       self: base.self,
     };
@@ -170,7 +166,7 @@ export class RequestsService {
       isInternal: dto.isInternal ?? false,
       clientId: dto.clientId ?? null,
       initiatorId: dto.initiatorId ?? null,
-      type: dto.type ?? null,
+      typeId: dto.typeId ? (await this.types.usable(actor, dto.typeId)).id : null,
       deadline: dto.deadline ?? null,
       eventDate: dto.eventDate ?? null,
       status: dto.status ?? RequestStatus.DRAFT,
@@ -222,7 +218,6 @@ export class RequestsService {
       'isInternal',
       'clientId',
       'initiatorId',
-      'type',
       'deadline',
       'eventDate',
       'status',
@@ -239,6 +234,10 @@ export class RequestsService {
     if (dto.estimatedBudget !== undefined && !this.seesBudget(actor)) {
       throw new ForbiddenException('Your role cannot do this');
     }
+    if (dto.typeId !== undefined && dto.typeId !== request.typeId) {
+      request.projectType = dto.typeId ? await this.types.usable(actor, dto.typeId) : null;
+      request.typeId = request.projectType?.id ?? null;
+    }
     await this.applyMove(actor, request, statusBefore, dto);
     await this.checkParty(actor, request, request.clientId !== clientBefore, request.initiatorId !== initiatorBefore);
     this.checkComplete(request);
@@ -251,7 +250,8 @@ export class RequestsService {
       if (dto.code !== undefined && dto.code !== null && dto.code !== request.code) {
         request.code = await this.assertCodeFree(manager, actor, dto.code, request.id);
       }
-      const { client, initiator, responsible, decisionReasonRef, ...columns } = request;
+      const { client, initiator, responsible, decisionReasonRef, projectType, ...columns } = request;
+      void projectType;
       void client;
       void initiator;
       void responsible;
@@ -393,7 +393,7 @@ export class RequestsService {
     if (![RequestStatus.UNDER_REVIEW, RequestStatus.CLARIFYING].includes(request.status)) {
       return;
     }
-    if (!request.type) {
+    if (!request.typeId) {
       throw new BadRequestException('Choose the type');
     }
     if (request.isInternal ? !request.initiatorId : !request.clientId) {
@@ -566,7 +566,8 @@ export class RequestsService {
           }
         : null,
       initiator: request.initiator ? this.toPerson(request.initiator, true) : null,
-      type: request.type,
+      typeId: request.typeId,
+      type: request.projectType?.name ?? null,
       deadline: request.deadline,
       eventDate: request.eventDate,
       status: request.status,

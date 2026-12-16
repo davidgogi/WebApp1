@@ -8,10 +8,6 @@
   border-color: var(--danger);
 }
 
-.request-form__new-type {
-  margin-top: 6px;
-}
-
 .request-form__description {
   height: auto;
   min-height: 72px;

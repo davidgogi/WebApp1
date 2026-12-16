@@ -30,30 +30,17 @@
         <select
           id="requestType"
           class="text-select"
-          name="type"
-          [class.invalid]="problem('type')"
-          [ngModel]="draft().type"
-          (ngModelChange)="set('type', $event)"
+          name="typeId"
+          [class.invalid]="problem('typeId')"
+          [ngModel]="draft().typeId"
+          (ngModelChange)="set('typeId', $event)"
         >
           <option value="">{{ 'Choose the type' | t }}</option>
-          @for (type of types(); track type) {
-            <option [value]="type">{{ type | t }}</option>
+          @for (type of types(); track type.id) {
+            <option [value]="type.id">{{ type.name }}{{ type.status === 'inactive' ? ' (' + ('inactive' | t) + ')' : '' }}</option>
           }
-          <option [value]="NEW_TYPE">{{ '+ New type' | t }}</option>
         </select>
-        @if (draft().type === NEW_TYPE) {
-          <input
-            class="text-input request-form__new-type"
-            name="newType"
-            maxlength="100"
-            autocomplete="off"
-            [class.invalid]="problem('type')"
-            [placeholder]="'Type the new type' | t"
-            [ngModel]="draft().newType"
-            (ngModelChange)="set('newType', $event)"
-          />
-        }
-        @if (problem('type'); as message) {
+        @if (problem('typeId'); as message) {
           <span class="field-error">{{ message | t }}</span>
         }
       </div>

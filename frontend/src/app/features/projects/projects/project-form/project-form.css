@@ -8,10 +8,6 @@
   border-color: var(--danger);
 }
 
-.project-form__new-type {
-  margin-top: 6px;
-}
-
 .project-form__check {
   display: inline-flex;
   align-items: center;

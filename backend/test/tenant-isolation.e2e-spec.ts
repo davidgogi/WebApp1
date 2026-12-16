@@ -55,6 +55,7 @@ interface Tenant {
   projectId: string;
   requestId: string;
   reasonId: string;
+  typeId: string;
 }
 
 interface Reply {
@@ -363,10 +364,11 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     systemAdmin,
     person(`${secret} project manager`, { role: 'manager', module: 'projects' }),
   );
+  const projectType = await ok('POST', '/projects/types', systemAdmin, { name: `${secret} type` });
   const project = await ok('POST', '/projects/projects', systemAdmin, {
     name: `${secret} project`,
     clientId: client.id,
-    type: `${secret} type`,
+    typeId: projectType.id,
     managerId: projectManager.id,
     startDate: today,
     eventDate: today,
@@ -374,7 +376,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
   const request = await ok('POST', '/projects/requests', systemAdmin, {
     name: `${secret} request`,
     clientId: client.id,
-    type: `${secret} type`,
+    typeId: projectType.id,
     responsibleId: projectManager.id,
   });
   const reason = await ok('POST', '/projects/reasons', systemAdmin, { kind: 'rejection', name: `${secret} reason` });
@@ -388,6 +390,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     projectId: project.id,
     requestId: request.id,
     reasonId: reason.id,
+    typeId: projectType.id,
     companyId: company.id,
     systemAdmin,
     wmsAdmin,
@@ -958,7 +961,7 @@ describe('tenant isolation', () => {
     expectRefused(await call('PATCH', `/projects/projects/${b.projectId}`, a.projectManager, { status: 'cancelled' }), b);
     expectRefused(await call('DELETE', `/projects/projects/${b.projectId}`, a.systemAdmin), b);
 
-    const project = { name: 'hacked', type: 'hacked', startDate: today };
+    const project = { name: 'hacked', typeId: a.typeId, startDate: today };
     expectRefused(
       await call('POST', '/projects/projects', a.systemAdmin, { ...project, clientId: b.clientId, managerId: a.projectManagerId }),
       b,
@@ -993,6 +996,31 @@ describe('tenant isolation', () => {
       b,
     );
 
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, {
+        ...project,
+        typeId: b.typeId,
+        clientId: a.clientId,
+        managerId: a.projectManagerId,
+      }),
+      b,
+    );
+    expectRefused(await call('PATCH', `/projects/projects/${a.projectId}`, a.systemAdmin, { typeId: b.typeId }), b);
+    expectRefused(await call('PATCH', `/projects/requests/${a.requestId}`, a.systemAdmin, { typeId: b.typeId }), b);
+    for (const path of ['/projects/types', '/projects/types/history']) {
+      const own = await call('GET', path, a.systemAdmin);
+      expect(own.status, path).toBe(200);
+      expect(own.text, path).not.toContain(b.secret);
+    }
+    expect((await call('GET', '/projects/types', a.systemAdmin)).text).toContain(a.secret);
+    expectRefused(await call('PATCH', `/projects/types/${b.typeId}`, a.systemAdmin, { name: 'hacked' }), b);
+    expectRefused(await call('PATCH', `/projects/types/${b.typeId}`, a.systemAdmin, { status: 'inactive' }), b);
+    expectRefused(await call('DELETE', `/projects/types/${b.typeId}`, a.systemAdmin), b);
+    const bTypes = await call('GET', '/projects/types', b.systemAdmin);
+    expect(bTypes.text).toContain(`${b.secret} type`);
+    expect(bTypes.text).not.toContain('hacked');
+    expect((bTypes.body as { id: string; status: string }[]).find((type) => type.id === b.typeId)?.status).toBe('active');
+
     const bProject = await call('GET', `/projects/projects/${b.projectId}`, b.systemAdmin);
     expect(bProject.status).toBe(200);
     expect(bProject.body.status).toBe('planned');
@@ -1012,7 +1040,7 @@ describe('tenant isolation', () => {
     expectRefused(await call('PATCH', `/projects/requests/${b.requestId}`, a.systemAdmin, { name: 'hacked' }), b);
     expectRefused(await call('PATCH', `/projects/requests/${b.requestId}`, a.projectManager, { status: 'lost' }), b);
     expectRefused(await call('DELETE', `/projects/requests/${b.requestId}`, a.systemAdmin), b);
-    const request = { name: 'hacked', type: 'hacked' };
+    const request = { name: 'hacked', typeId: a.typeId };
     expectRefused(
       await call('POST', '/projects/requests', a.systemAdmin, { ...request, clientId: b.clientId, responsibleId: a.projectManagerId }),
       b,
@@ -1033,7 +1061,7 @@ describe('tenant isolation', () => {
     expectRefused(
       await call('POST', '/projects/projects', a.systemAdmin, {
         name: 'hacked',
-        type: 'hacked',
+        typeId: a.typeId,
         startDate: today,
         clientId: a.clientId,
         managerId: a.projectManagerId,
@@ -1091,6 +1119,7 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM projects WHERE id = $1', [b.projectId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_requests WHERE id = $1', [b.requestId])).toBe(0);
       expect(await count('SELECT count(*) FROM request_reasons WHERE id = $1', [b.reasonId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_types WHERE id = $1', [b.typeId])).toBe(0);
       expect(
         await count('SELECT count(*) FROM employees WHERE id = $1', [
           b.employeeId,

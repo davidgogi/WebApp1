@@ -184,6 +184,9 @@ export class CounterpartyView implements OnInit {
   protected readonly projectStatusLabels = COUNTERPARTY_PROJECT_STATUS_LABELS;
   protected readonly hasProjects = computed(() => canAccessModule(this.auth.user(), 'projects'));
   protected readonly canEdit = computed(() => isAtLeast(this.auth.user(), 'module_admin'));
+  protected readonly canAddProject = computed(
+    () => this.hasProjects() && isAtLeast(inModule(this.auth.user(), 'projects'), 'module_admin'),
+  );
   protected readonly seesBudget = computed(() => this.hasProjects() && isAtLeast(inModule(this.auth.user(), 'projects'), 'manager'));
   protected readonly projects = signal<CounterpartyProject[] | null>(null);
   protected readonly activeProjects = computed(

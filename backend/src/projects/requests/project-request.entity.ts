@@ -13,6 +13,7 @@ import {
 import { decimalTransformer } from '../../common/decimal.transformer.js';
 import { TenantEntity } from '../../companies/tenant.entity.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
+import { ProjectType } from '../types/project-type.entity.js';
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { RequestReason } from '../reasons/request-reason.entity.js';
 import { RequestStatus } from './request-status.enum.js';
@@ -55,8 +56,15 @@ export class ProjectRequest extends TenantEntity {
   ])
   initiator?: Relation<Employee> | null;
 
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  type!: string | null;
+  @Column({ name: 'type_id', type: 'uuid', nullable: true })
+  typeId!: string | null;
+
+  @ManyToOne(() => ProjectType, { onDelete: 'RESTRICT' })
+  @JoinColumn([
+    { name: 'company_id', referencedColumnName: 'companyId' },
+    { name: 'type_id', referencedColumnName: 'id' },
+  ])
+  projectType?: Relation<ProjectType> | null;
 
   @Column({ type: 'date', nullable: true })
   deadline!: string | null;

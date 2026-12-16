@@ -76,6 +76,16 @@ export class AuditService {
       .getMany();
   }
 
+  byPrefix(actor: AuthUser, actionPrefix: string): Promise<AuditLog[]> {
+    return this.auditRepository
+      .createQueryBuilder('audit')
+      .where('audit.company_id = :companyId', { companyId: actor.companyId })
+      .andWhere('audit.action LIKE :prefix', { prefix: `${actionPrefix}.%` })
+      .orderBy('audit.created_at', 'DESC')
+      .take(500)
+      .getMany();
+  }
+
   private entry(
     actor: AuthUser,
     { action, summary, entityId, source, changes }: AuditEntry,

@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Lang, type Language } from '../../common/i18n/translate.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { atLeast, UserRole } from '../../auth/user-role.enum.js';
@@ -19,8 +20,8 @@ export class RequestsController {
 
   @Get('options')
   @Roles(...atLeast(UserRole.MANAGER))
-  options(@CurrentUser() user: AuthUser): Promise<RequestOptions> {
-    return this.requestsService.options(user);
+  options(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<RequestOptions> {
+    return this.requestsService.options(user, language);
   }
 
   @Get(':id')

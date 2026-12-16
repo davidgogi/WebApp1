@@ -131,11 +131,8 @@ export class CreateProjectDto extends ProjectFieldsDto {
   @MaxLength(200)
   name!: string;
 
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty({ message: 'Choose the project type' })
-  @MaxLength(100)
-  type!: string;
+  @IsUUID('all', { message: 'Choose the project type' })
+  typeId!: string;
 
   @Matches(DATE, { message: 'Enter the start date' })
   @IsISO8601({ strict: true }, { message: 'Enter the start date' })
@@ -151,11 +148,8 @@ export class UpdateProjectDto extends ProjectFieldsDto {
   name?: string;
 
   @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty({ message: 'Choose the project type' })
-  @MaxLength(100)
-  type?: string;
+  @IsUUID('all', { message: 'Choose the project type' })
+  typeId?: string;
 
   @IsOptional()
   @Matches(DATE, { message: 'Enter the start date' })

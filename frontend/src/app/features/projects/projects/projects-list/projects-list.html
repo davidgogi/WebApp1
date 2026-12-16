@@ -12,7 +12,7 @@
       <button type="button" class="button button--secondary" disabled [title]="'Coming soon' | t">
         {{ 'Export' | t }}
       </button>
-      @if (canEdit()) {
+      @if (isAdmin()) {
         <button type="button" class="button button--primary" (click)="openAdd()">
           <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
           {{ 'Add' | t }}
@@ -69,7 +69,7 @@
         <select id="pjType" class="text-select" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
           <option value="">{{ 'All' | t }}</option>
           @for (type of typeChoices(); track type) {
-            <option [value]="type">{{ type | t }}</option>
+            <option [value]="type">{{ type }}</option>
           }
         </select>
       </div>
@@ -209,7 +209,7 @@
                           </td>
                         }
                         @case ('type') {
-                          <td>{{ project.type | t }}</td>
+                          <td>{{ project.type }}</td>
                         }
                         @case ('manager') {
                           <td>{{ project.manager.name }}</td>
@@ -352,7 +352,7 @@
                     </td>
                   </tr>
                 }
-                @if (group.preset && canEdit()) {
+                @if (group.preset && isAdmin()) {
                   <tr>
                     <td [attr.colspan]="columnCount()">
                       <button type="button" class="link-button pj-add" (click)="openAdd(group.preset)">
