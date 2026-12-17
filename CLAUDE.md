@@ -1198,7 +1198,10 @@ superuser top bar and both login pages. It changes the language instantly and is
 account (`users.language`, `PATCH /auth/language`, applied at login; the login pages remember it per
 browser in localStorage). **English text is the key**: there are no message ids.
 - Frontend: `core/i18n/` holds `I18nService` (`language` signal, `t(text, params)`, `confirm(text,
-  params)`), the impure `t` pipe, `ka.ts` (English → Georgian) and `ru.ts` (English → Russian). Templates write
+  params)`), the impure `t` pipe, `ka.ts` (English → Georgian) and `ru.ts` (English → Russian). The two dictionaries are **loaded on demand** (2026-12-17, dynamic `import()` in
+  `I18nService.load`; `provideAppInitializer` in `app.config.ts` waits for the saved language before the app
+  shows, so there's no English flash): together they had pushed the initial bundle past the 1 MB budget and
+  failed the production build in CI. Never import `KA` / `RU` statically anywhere. Templates write
   `{{ 'Add product' | t }}`, `[placeholder]="'e.g. Vake' | t"`, and values with placeholders:
   `{{ '{p0} of {p1} products' | t: { p0: shown, p1: total } }}`. Label maps (`*_LABELS`), messages
   and backend errors are shown through `| t` too; TS code uses `this.i18n.t(...)` and
