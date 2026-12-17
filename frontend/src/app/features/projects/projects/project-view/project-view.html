@@ -248,7 +248,7 @@
                     <span class="pj-avatar">{{ initials(member.name) }}</span>
                     <span class="pv-team__who">
                       <span>{{ member.name }}</span>
-                      <small>{{ member.role }}</small>
+                      <small>{{ member.role || '—' }}</small>
                     </span>
                     @if (canEdit()) {
                       <button
@@ -329,6 +329,9 @@
           </button>
         </div>
         <section class="pv-card pv-empty">{{ 'No tasks on this project yet' | t }}</section>
+      }
+      @case ('timeline') {
+        <app-project-stages [project]="p" (changed)="updated($event)" />
       }
       @default {
         <section class="pv-card pv-empty">{{ 'Coming soon' | t }}</section>

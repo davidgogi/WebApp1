@@ -74,16 +74,20 @@ export class ProjectTypesPage implements OnInit {
   }
 
   protected usage(type: ProjectType): string {
-    if (!type.projectCount && !type.requestCount) {
+    if (!this.isUsed(type)) {
       return '0';
     }
     const projects = this.i18n.t(type.projectCount === 1 ? '1 project' : '{n} projects', { n: type.projectCount });
     const requests = this.i18n.t(type.requestCount === 1 ? '1 request' : '{n} requests', { n: type.requestCount });
-    return `${projects} · ${requests}`;
+    const parts = [projects, requests];
+    if (type.templateCount) {
+      parts.push(this.i18n.t(type.templateCount === 1 ? '1 template' : '{n} templates', { n: type.templateCount }));
+    }
+    return parts.join(' · ');
   }
 
   protected isUsed(type: ProjectType): boolean {
-    return type.projectCount > 0 || type.requestCount > 0;
+    return type.projectCount > 0 || type.requestCount > 0 || type.templateCount > 0;
   }
 
   protected startAdd(): void {

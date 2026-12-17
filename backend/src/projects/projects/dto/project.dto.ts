@@ -125,6 +125,10 @@ export class CreateProjectDto extends ProjectFieldsDto {
   @IsUUID('all', { message: 'Choose a request' })
   requestId?: string;
 
+  @IsOptional()
+  @IsUUID('all', { message: 'Choose an active template' })
+  templateId?: string;
+
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'Enter the project name' })
@@ -160,6 +164,10 @@ export class UpdateProjectDto extends ProjectFieldsDto {
   @IsInt()
   @Min(1)
   version?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  moveStages?: boolean;
 }
 
 export class AddMemberDto {
@@ -171,4 +179,26 @@ export class AddMemberDto {
   @IsNotEmpty({ message: 'Enter the role on the project' })
   @MaxLength(100)
   role!: string;
+}
+
+export class ProjectStageDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Enter the stage name' })
+  @MaxLength(100)
+  name!: string;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  @IsISO8601({ strict: true }, { message: 'Enter a valid date' })
+  startDate?: string | null;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  @IsISO8601({ strict: true }, { message: 'Enter a valid date' })
+  endDate?: string | null;
 }

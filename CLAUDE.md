@@ -755,6 +755,55 @@ submodules are planned, so keep to the structure below.
       entry built and translated in the browser, `AuditService.byPrefix`). Admins only (module / system
       admin); managers get the active types through the projects / requests `options`. Covered by the
       cross-company test.
+    - **Project templates and teams** (mockups S1–S5, 2026-12-16; backend `projects/templates/` +
+      `projects/teams/`, APIs `/projects/templates` and `/projects/teams`, migration `ProjectTemplates`;
+      pages `/parameters/project-templates[/new|/:id]` and `/parameters/project-teams[/new|/:id]`,
+      frontend `features/parameters/project-templates/`, `project-teams/` and the shared
+      `project-setup/` (model, service, `ps-` styles, history drawer)). A **team** (`project_teams` +
+      `project_team_members`: employee + optional role) is a named group of people; a **template**
+      (`project_templates`, one project type, composite FK RESTRICT) has individual members
+      (`project_template_members`), whole teams (`project_template_teams`, CASCADE: deleting a team
+      removes it from templates) and **stages** (jsonb: name, start rule, end rule). Rules
+      (`stage-rules.ts`, mirrored in `setup.model.ts`): none, project start day, N days before the event,
+      event day, N days after the event, project end day, N days after an earlier stage ends, N days from
+      the stage's own start (end only); `stageProblem` checks them (also refused, 2026-12-17: From the start
+      with no start, following a stage that can never have an end, incl. chains, project end → project start,
+      and both sides after the same stage with fewer days for the end; the form mirrors it, hides "After a
+      stage ends" when no stage above has an end, lists only stages with an end, and refuses dragging a
+      stage above the one it follows). People pool: like project
+      team members (`projects/team-pool.ts`: Projects module or no module). Names unique ignoring
+      capitals ("Such a team / template already exists"). Delete is always allowed (projects already
+      made don't change); a project type used by a template can't be deleted (Types page "Used" shows
+      templates too). Admins change them; **Projects managers see both pages read-only** (the user's
+      choice; Types and Reasons stay admin-only, viewers get nothing); the sidebar shows Parameters to
+      Projects managers and up, and `/parameters` opens Types for admins, Templates for managers. Audit
+      `project_template.*` / `project_team.*` with `changes` (member / team / stage / stage.start /
+      stage.end / stageOrder as JSON), History drawer per template / team.
+      **Using a template**: New project (not Edit) offers the active templates of the chosen type
+      ("Use the template: „X“" ticked when there is one, a dropdown when several); `templateId` on `POST
+      /projects/projects` adds the template's people (individuals first, then active teams' members, no
+      duplicates, never the manager / assistants) as team members with their roles, and its stages as
+      **`project_stages`** (name, start / end date, position; composite FK CASCADE) computed from the
+      project's start, end and event dates by `resolveStages`. Later template changes don't touch existing
+      projects. Each project stage keeps its rules (`start_rule` / `end_rule` jsonb `{rule, days, stageId}`,
+      migration `StageRules`; after-stage refers to the project stage's id). A date the rule can't give is
+      left empty with a reason (`startNote` / `endNote`: no event date, no end date, the followed stage has no
+      end, no start, end before start: then the start is kept and only the end is empty). New project shows
+      an orange hint when the chosen template needs the event / end date and it is empty (`needs` on the
+      template choices). **Moving stages** (2026-12-17, the user's choice "7a"): when Edit changes the start,
+      end or event date and some stage still has a rule, the form asks "The dates changed. Move the stages
+      too?" (Back / Keep the stages / Move the stages); `moveStages: true` on the PATCH recomputes the
+      rule-based dates in the same transaction and adds one `stage` line per moved stage to the
+      `project.update` History entry. Changing a stage's date by hand on the Timeline clears that side's rule
+      (it becomes fixed and never moves); deleting a stage clears the rules that followed it. Existing stages
+      made before this have no rules and never move.
+      **Project stages** (the user's choice: shown on the project page's **Timeline** tab, component
+      `project-stages/`): a table Stage / Start / End; whoever may edit the project adds, renames,
+      re-dates and deletes stages inline (`POST|PATCH|DELETE /projects/projects/:id/stages[/:stageId]`,
+      end ≥ start, audit `project.stage_add|update|remove`, shown in the project's History; the grey reason
+      under an empty date, and an orange "Outside the project dates" tag when a stage date is before the
+      project start or after its end: a warning, not refused). No Gantt /
+      reordering yet. Project member roles are nullable now (a template member may have none).
     - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
       migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
       `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
@@ -838,7 +887,7 @@ submodules are planned, so keep to the structure below.
     offers every active employee. Someone already manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
     CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
     `projects:tasksView`) and "No tasks on this project yet": tasks, stages, Kanban and timeline come
-    later. Timeline, Budget and Files say "Coming soon".
+    later. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
   - **Change history** (P3c): a drawer from the right (overlay; closes with ×, a click outside or Esc),
     `GET /projects/projects/:id/history` (viewers too). `audit_log.changes` (jsonb, migration
     `ProjectCard`) holds `{ field, from, to }` lines: `update` diffs a display snapshot of the project
@@ -1099,7 +1148,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types 2026-12-16) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 

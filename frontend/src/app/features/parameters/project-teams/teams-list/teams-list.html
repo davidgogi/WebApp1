@@ -1,0 +1,98 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ 'Project teams' | t }}</h1>
+      <p class="page-description">{{ 'Groups of employees that a template adds as a whole' | t }}</p>
+    </div>
+    @if (isAdmin()) {
+      <button type="button" class="button button--primary" (click)="open(null)">
+        <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+        {{ 'Add' | t }}
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="data-table data-table--compact">
+        <thead>
+          <tr>
+            <th>{{ 'Name' | t }}</th>
+            <th>{{ 'Members' | t }}</th>
+            <th>{{ 'Templates' | t }}</th>
+            <th class="ps-active">{{ 'Active' | t }}</th>
+            <th class="ps-actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (team of teams(); track team.id) {
+            <tr class="ps-row" [class.ps-row--inactive]="team.status === 'inactive'" (click)="open(team)">
+              <td>{{ team.name }}</td>
+              <td>{{ memberText(team) }}</td>
+              <td>{{ templateText(team) }}</td>
+              <td class="ps-active">
+                <button
+                  type="button"
+                  role="switch"
+                  class="ps-switch"
+                  [class.ps-switch--on]="team.status === 'active'"
+                  [attr.aria-checked]="team.status === 'active'"
+                  [attr.aria-label]="'Active' | t"
+                  [disabled]="busy() || !isAdmin()"
+                  (click)="toggle($event, team)"
+                ></button>
+              </td>
+              <td class="ps-actions">
+                <span class="ps-tools">
+                  <button type="button" class="ps-icon" [title]="(isAdmin() ? 'Edit' : 'View') | t" (click)="$event.stopPropagation(); open(team)">
+                    <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                  </button>
+                  @if (isAdmin()) {
+                    <button type="button" class="ps-icon" [title]="'Delete' | t" (click)="askDelete($event, team)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  }
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="ps-muted">{{ 'No project teams yet' | t }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="ps-note">
+      {{ 'The "Active" switch changes the team status at once; an inactive team can\'t be newly chosen in a template and its members aren\'t added to new projects.' | t }}
+    </p>
+  }
+</div>
+
+@if (deleting(); as team) {
+  <app-modal [open]="true" [title]="'Delete team' | t" (closed)="deleting.set(null)">
+    <div class="ps-dialog">
+      <p>
+        @if (team.templateCount) {
+          {{ 'The team "{name}" will be deleted and removed from {n} templates. Projects already created won\'t change.' | t: { name: team.name, n: team.templateCount } }}
+        } @else {
+          {{ 'The team "{name}" will be deleted. Projects already created won\'t change.' | t: { name: team.name } }}
+        }
+      </p>
+      <div class="ps-dialog__actions">
+        <button type="button" class="button button--secondary" [disabled]="busy()" (click)="deleting.set(null)">{{ 'Close' | t }}</button>
+        <button type="button" class="button button--danger-outline" [disabled]="busy()" (click)="remove()">{{ 'Delete' | t }}</button>
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (toast()) {
+  <div class="ps-toast" role="status" aria-live="polite">{{ toast() }}</div>
+}

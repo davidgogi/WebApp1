@@ -365,6 +365,18 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     person(`${secret} project manager`, { role: 'manager', module: 'projects' }),
   );
   const projectType = await ok('POST', '/projects/types', systemAdmin, { name: `${secret} type` });
+  const designer = await ok('POST', '/hr/employees', systemAdmin, person(`${secret} designer`, { module: 'projects' }));
+  const team = await ok('POST', '/projects/teams', systemAdmin, {
+    name: `${secret} team`,
+    members: [{ employeeId: designer.id, role: `${secret} role` }],
+  });
+  const template = await ok('POST', '/projects/templates', systemAdmin, {
+    name: `${secret} template`,
+    typeId: projectType.id,
+    members: [],
+    teamIds: [team.id],
+    stages: [{ name: `${secret} stage`, start: { rule: 'project_start' }, end: { rule: 'event_day' } }],
+  });
   const project = await ok('POST', '/projects/projects', systemAdmin, {
     name: `${secret} project`,
     clientId: client.id,
@@ -372,6 +384,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     managerId: projectManager.id,
     startDate: today,
     eventDate: today,
+    templateId: template.id,
   });
   const request = await ok('POST', '/projects/requests', systemAdmin, {
     name: `${secret} request`,
@@ -391,6 +404,9 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     requestId: request.id,
     reasonId: reason.id,
     typeId: projectType.id,
+    teamId: team.id,
+    templateId: template.id,
+    stageId: project.stages[0].id,
     companyId: company.id,
     systemAdmin,
     wmsAdmin,
@@ -1027,6 +1043,87 @@ describe('tenant isolation', () => {
     expect(bProject.text).not.toContain('hacked');
   });
 
+  it("the other company's templates, teams and stages stay out of reach", async () => {
+    const own = await call('GET', `/projects/projects/${a.projectId}`, a.systemAdmin);
+    expect(own.body.stages.map((stage: { name: string }) => stage.name)).toEqual([`${a.secret} stage`]);
+    expect(own.text).toContain(`${a.secret} role`);
+
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      for (const path of ['/projects/templates', '/projects/teams', '/projects/projects/options']) {
+        const list = await call('GET', path, token);
+        expect(list.status, path).toBe(200);
+        expect(list.text, path).not.toContain(b.secret);
+      }
+      for (const path of [
+        `/projects/templates/${b.templateId}`,
+        `/projects/templates/${b.templateId}/history`,
+        `/projects/teams/${b.teamId}`,
+        `/projects/teams/${b.teamId}/history`,
+      ]) {
+        expectRefused(await call('GET', path, token), b);
+      }
+    }
+    expect((await call('GET', '/projects/templates/options', a.systemAdmin)).text).not.toContain(b.secret);
+
+    const template = {
+      name: 'hacked',
+      typeId: a.typeId,
+      members: [],
+      teamIds: [],
+      stages: [],
+    };
+    expectRefused(await call('PUT', `/projects/templates/${b.templateId}`, a.systemAdmin, template), b);
+    expectRefused(await call('PATCH', `/projects/templates/${b.templateId}/status`, a.systemAdmin, { status: 'inactive' }), b);
+    expectRefused(await call('DELETE', `/projects/templates/${b.templateId}`, a.systemAdmin), b);
+    expectRefused(await call('POST', '/projects/templates', a.systemAdmin, { ...template, typeId: b.typeId }), b);
+    expectRefused(await call('POST', '/projects/templates', a.systemAdmin, { ...template, teamIds: [b.teamId] }), b);
+    expectRefused(
+      await call('POST', '/projects/templates', a.systemAdmin, { ...template, members: [{ employeeId: b.employeeId }] }),
+      b,
+    );
+
+    const team = { name: 'hacked', members: [] };
+    expectRefused(await call('PUT', `/projects/teams/${b.teamId}`, a.systemAdmin, team), b);
+    expectRefused(await call('PATCH', `/projects/teams/${b.teamId}/status`, a.systemAdmin, { status: 'inactive' }), b);
+    expectRefused(await call('DELETE', `/projects/teams/${b.teamId}`, a.systemAdmin), b);
+    expectRefused(await call('POST', '/projects/teams', a.systemAdmin, { ...team, members: [{ employeeId: b.employeeId }] }), b);
+
+    expectRefused(
+      await call('POST', '/projects/projects', a.systemAdmin, {
+        name: 'hacked',
+        typeId: a.typeId,
+        clientId: a.clientId,
+        managerId: a.projectManagerId,
+        startDate: today,
+        templateId: b.templateId,
+      }),
+      b,
+    );
+    expectRefused(await call('POST', `/projects/projects/${b.projectId}/stages`, a.systemAdmin, { name: 'hacked' }), b);
+    expectRefused(
+      await call('PATCH', `/projects/projects/${b.projectId}/stages/${b.stageId}`, a.systemAdmin, { name: 'hacked' }),
+      b,
+    );
+    expectRefused(
+      await call('PATCH', `/projects/projects/${a.projectId}/stages/${b.stageId}`, a.systemAdmin, { name: 'hacked' }),
+      b,
+    );
+    expectRefused(await call('DELETE', `/projects/projects/${a.projectId}/stages/${b.stageId}`, a.systemAdmin), b);
+    expectRefused(await call('DELETE', `/projects/projects/${b.projectId}/stages/${b.stageId}`, a.projectManager), b);
+
+    const bTemplate = await call('GET', `/projects/templates/${b.templateId}`, b.systemAdmin);
+    expect(bTemplate.status).toBe(200);
+    expect(bTemplate.body.status).toBe('active');
+    expect(bTemplate.text).toContain(`${b.secret} team`);
+    expect(bTemplate.text).not.toContain('hacked');
+    const bTeam = await call('GET', `/projects/teams/${b.teamId}`, b.systemAdmin);
+    expect(bTeam.status).toBe(200);
+    expect(bTeam.body.status).toBe('active');
+    expect(bTeam.text).not.toContain('hacked');
+    const bProject = await call('GET', `/projects/projects/${b.projectId}`, b.systemAdmin);
+    expect(bProject.body.stages.map((stage: { name: string }) => stage.name)).toEqual([`${b.secret} stage`]);
+  });
+
   it("the other company's requests stay out of reach", async () => {
     for (const token of [a.systemAdmin, a.projectManager]) {
       for (const path of ['/projects/requests', '/projects/requests/options']) {
@@ -1120,6 +1217,11 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM project_requests WHERE id = $1', [b.requestId])).toBe(0);
       expect(await count('SELECT count(*) FROM request_reasons WHERE id = $1', [b.reasonId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_types WHERE id = $1', [b.typeId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_templates WHERE id = $1', [b.templateId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_teams WHERE id = $1', [b.teamId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_stages WHERE id = $1', [b.stageId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_team_members WHERE team_id = $1', [b.teamId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_template_teams WHERE template_id = $1', [b.templateId])).toBe(0);
       expect(
         await count('SELECT count(*) FROM employees WHERE id = $1', [
           b.employeeId,

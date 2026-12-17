@@ -20,7 +20,12 @@ import { CounterpartyStatus } from '../../counterparties/counterparty-status.enu
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
 import { CreateCounterpartyDto } from '../../counterparties/dto/counterparty.dto.js';
 import { OrganizationType } from '../../counterparties/organization-type.enum.js';
-import { AddMemberDto, CreateProjectDto, UpdateProjectDto } from './dto/project.dto.js';
+import { AddMemberDto, CreateProjectDto, ProjectStageDto, UpdateProjectDto } from './dto/project.dto.js';
+import { ProjectStage } from './project-stage.entity.js';
+import { ProjectTemplatesService, TemplateChoice, TemplatePlan } from '../templates/project-templates.service.js';
+import { resolveStages, StageNote, templateStageRules } from '../templates/stage-rules.js';
+import { randomUUID } from 'node:crypto';
+import { projectTeamPool } from '../team-pool.js';
 import { ProjectAssistant } from './project-assistant.entity.js';
 import { ProjectMember } from './project-member.entity.js';
 import { ProjectPriority } from './project-priority.enum.js';
@@ -48,7 +53,17 @@ export interface ProjectMemberView {
   id: string;
   employeeId: string;
   name: string;
-  role: string;
+  role: string | null;
+}
+
+export interface ProjectStageView {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  ruled: boolean;
+  startNote: StageNote | null;
+  endNote: StageNote | null;
 }
 
 export interface ProjectHistoryEntry {
@@ -74,6 +89,7 @@ export interface ProjectView {
   manager: ProjectPerson;
   assistants: ProjectPerson[];
   members: ProjectMemberView[];
+  stages: ProjectStageView[];
   status: ProjectStatus;
   priority: ProjectPriority;
   startDate: string;
@@ -98,6 +114,7 @@ export interface ProjectOptions {
   employees: ProjectPerson[];
   team: ProjectPerson[];
   types: ProjectTypeOption[];
+  templates: TemplateChoice[];
   memberRoles: string[];
   nextCode: string;
   self: string | null;
@@ -119,6 +136,7 @@ const PRIORITY_NAMES: Record<ProjectPriority, string> = {
 const RELATIONS = {
   request: true,
   projectType: true,
+  stages: true,
   client: true,
   initiator: true,
   manager: true,
@@ -139,6 +157,7 @@ export class ProjectsService {
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
     private readonly types: ProjectTypesService,
+    private readonly templates: ProjectTemplatesService,
   ) {}
 
   async list(actor: AuthUser, clientId?: string): Promise<ProjectView[]> {
@@ -177,6 +196,7 @@ export class ProjectsService {
       employees: employees.map((employee) => this.toPerson(employee, true)),
       team: (await this.teamPool(actor)).map((employee) => this.toPerson(employee, true)),
       types: await this.types.options(actor, language),
+      templates: await this.templates.choices(actor),
       memberRoles: (
         await this.projectsRepository.query(
           'SELECT DISTINCT role FROM project_members WHERE company_id = $1 ORDER BY role',
@@ -224,6 +244,7 @@ export class ProjectsService {
     this.checkDates(project);
     this.applyCancelRule(project, true);
     const assistantIds = await this.checkAssistants(actor, dto.assistantIds ?? [], managerId);
+    const plan = dto.templateId ? await this.templates.plan(actor, dto.templateId, project.typeId) : null;
     let request: { id: string; code: string; status: RequestStatus } | null = null;
     const id = await this.dataSource.transaction(async (manager) => {
       if (dto.requestId) {
@@ -233,6 +254,9 @@ export class ProjectsService {
       project.code = dto.code ? await this.assertCodeFree(manager, actor, dto.code) : await this.nextCode(manager, actor);
       const saved = await manager.save(project);
       await this.saveAssistants(manager, actor, saved.id, assistantIds);
+      if (plan) {
+        await this.applyTemplate(manager, actor, saved, plan, [managerId, ...assistantIds]);
+      }
       if (request) {
         await manager.query(
           `UPDATE project_requests SET status = 'approved', status_changed_at = now(), decided_by_name = $3,
@@ -244,7 +268,7 @@ export class ProjectsService {
       return saved.id;
     });
     const view = await this.get(actor, id);
-    await this.audit.record(actor, 'project.create', `Created project ${view.code} ${view.name}`, undefined, {
+    await this.audit.record(actor, 'project.create', `Created project ${view.code} ${view.name}${plan ? ` from template "${plan.name}"` : ''}`, undefined, {
       entityId: id,
       source: 'form',
     });
@@ -272,6 +296,8 @@ export class ProjectsService {
     const project = await this.findEditable(actor, id);
     const before = this.snapshot(this.toView(project, true));
     const statusBefore = project.status;
+    const datesBefore = [project.startDate, project.endDate, project.eventDate].join('|');
+    const movedStages: AuditChange[] = [];
     const clientBefore = project.clientId;
     const initiatorBefore = project.initiatorId;
     const managerChanged = dto.managerId !== undefined && dto.managerId !== project.managerId;
@@ -313,6 +339,7 @@ export class ProjectsService {
       project.typeId = project.projectType.id;
     }
     await this.checkParty(actor, project, project.clientId !== clientBefore, project.initiatorId !== initiatorBefore);
+    const datesChanged = [project.startDate, project.endDate, project.eventDate].join('|') !== datesBefore;
     this.checkDates(project);
     this.applyCancelRule(project, project.status !== statusBefore || dto.cancelReason !== undefined);
     const assistantIds =
@@ -344,8 +371,9 @@ export class ProjectsService {
       if (dto.code !== undefined && dto.code !== null && dto.code !== project.code) {
         project.code = await this.assertCodeFree(manager, actor, dto.code, project.id);
       }
-      const { client, initiator, manager: projectManager, assistants, request, members, projectType, ...columns } = project;
+      const { client, initiator, manager: projectManager, assistants, request, members, projectType, stages, ...columns } = project;
       void request;
+      void stages;
       void projectType;
       void members;
       void client;
@@ -353,6 +381,16 @@ export class ProjectsService {
       void projectManager;
       void assistants;
       await manager.save(Project, columns);
+      if (datesChanged && dto.moveStages) {
+        const stages = this.orderedStages(project);
+        const resolved = resolveStages(stages, { startDate: project.startDate, endDate: project.endDate, eventDate: project.eventDate });
+        for (const [index, stage] of stages.entries()) {
+          const next = resolved[index];
+          if (next.startDate === stage.startDate && next.endDate === stage.endDate) continue;
+          await manager.update(ProjectStage, { companyId: actor.companyId!, id: stage.id }, { startDate: next.startDate, endDate: next.endDate });
+          movedStages.push({ field: 'stage', from: this.stageText(stage), to: this.stageText({ name: stage.name, ...next }) });
+        }
+      }
       if (assistantIds) {
         await manager.delete(ProjectAssistant, { companyId: actor.companyId!, projectId: id });
         await this.saveAssistants(manager, actor, id, assistantIds);
@@ -376,6 +414,7 @@ export class ProjectsService {
         from: `${this.toPerson(member.employee!).name} (${member.role})`,
         to: null,
       })),
+      ...movedStages,
     ];
     if (changes.length) {
       const onlyStatus = changes.length === 1 && changes[0].field === 'status';
@@ -469,9 +508,131 @@ export class ProjectsService {
       'project.member_remove',
       `Removed ${name} from project ${project.code}`,
       undefined,
-      { entityId: project.id, source: 'form', changes: [{ field: 'team', from: `${name} (${member.role})`, to: null }] },
+      { entityId: project.id, source: 'form', changes: [{ field: 'team', from: member.role ? `${name} (${member.role})` : name, to: null }] },
     );
     return this.get(actor, id);
+  }
+
+  async addStage(actor: AuthUser, id: string, dto: ProjectStageDto): Promise<ProjectView> {
+    const project = await this.findEditable(actor, id);
+    this.checkStageDates(dto);
+    const last = Math.max(0, ...(project.stages ?? []).map((stage) => stage.position));
+    await this.dataSource.getRepository(ProjectStage).save({
+      companyId: actor.companyId!,
+      projectId: project.id,
+      name: dto.name,
+      startDate: dto.startDate ?? null,
+      endDate: dto.endDate ?? null,
+      position: last + 1,
+    });
+    await this.recordStage(actor, project, 'project.stage_add', `Added stage ${dto.name} to project ${project.code}`, null, this.stageText(dto));
+    return this.get(actor, id);
+  }
+
+  async updateStage(actor: AuthUser, id: string, stageId: string, dto: ProjectStageDto): Promise<ProjectView> {
+    const project = await this.findEditable(actor, id);
+    const stage = this.findStage(project, stageId);
+    this.checkStageDates(dto);
+    const before = this.stageText(stage);
+    const after = this.stageText({ name: dto.name, startDate: dto.startDate ?? null, endDate: dto.endDate ?? null });
+    if (before !== after) {
+      const startDate = dto.startDate ?? null;
+      const endDate = dto.endDate ?? null;
+      await this.dataSource.getRepository(ProjectStage).update(
+        { companyId: actor.companyId!, id: stage.id },
+        {
+          name: dto.name,
+          startDate,
+          endDate,
+          ...(startDate !== stage.startDate ? { startRule: null } : {}),
+          ...(endDate !== stage.endDate ? { endRule: null } : {}),
+        },
+      );
+      await this.recordStage(actor, project, 'project.stage_update', `Changed stage ${dto.name} of project ${project.code}`, before, after);
+    }
+    return this.get(actor, id);
+  }
+
+  async removeStage(actor: AuthUser, id: string, stageId: string): Promise<ProjectView> {
+    const project = await this.findEditable(actor, id);
+    const stage = this.findStage(project, stageId);
+    await this.dataSource.transaction(async (manager) => {
+      for (const other of project.stages ?? []) {
+        const loose = (rule: ProjectStage['startRule']) => rule?.stageId === stage.id;
+        if (other.id !== stage.id && (loose(other.startRule) || loose(other.endRule))) {
+          await manager.update(
+            ProjectStage,
+            { companyId: actor.companyId!, id: other.id },
+            { ...(loose(other.startRule) ? { startRule: null } : {}), ...(loose(other.endRule) ? { endRule: null } : {}) },
+          );
+        }
+      }
+      await manager.delete(ProjectStage, { companyId: actor.companyId!, id: stage.id });
+    });
+    await this.recordStage(actor, project, 'project.stage_remove', `Removed stage ${stage.name} from project ${project.code}`, this.stageText(stage), null);
+    return this.get(actor, id);
+  }
+
+  private findStage(project: Project, stageId: string): ProjectStage {
+    const stage = (project.stages ?? []).find((entry) => entry.id === stageId);
+    if (!stage) {
+      throw new NotFoundException('Stage not found');
+    }
+    return stage;
+  }
+
+  private checkStageDates(dto: ProjectStageDto): void {
+    if (dto.startDate && dto.endDate && dto.endDate < dto.startDate) {
+      throw new BadRequestException("Stage end can't be earlier than start");
+    }
+  }
+
+  private stageText(stage: { name: string; startDate?: string | null; endDate?: string | null }): string {
+    const date = (value?: string | null) => (value ? value.split('-').reverse().join('.') : '—');
+    return `${stage.name} (${date(stage.startDate)} – ${date(stage.endDate)})`;
+  }
+
+  private recordStage(actor: AuthUser, project: Project, action: string, summary: string, from: string | null, to: string | null): Promise<void> {
+    return this.audit.record(actor, action, summary, undefined, {
+      entityId: project.id,
+      source: 'form',
+      changes: [{ field: 'stage', from, to }],
+    });
+  }
+
+  private async applyTemplate(manager: EntityManager, actor: AuthUser, project: Project, plan: TemplatePlan, staff: string[]): Promise<void> {
+    const wanted = plan.members.filter((member) => !staff.includes(member.employeeId));
+    const pool = new Set(
+      (await projectTeamPool(this.employeesRepository, actor.companyId!, wanted.map((member) => member.employeeId))).map((employee) => employee.id),
+    );
+    const members = wanted.filter((member) => pool.has(member.employeeId));
+    if (members.length) {
+      await manager.save(
+        members.map((member) =>
+          manager.create(ProjectMember, { companyId: actor.companyId!, projectId: project.id, employeeId: member.employeeId, role: member.role }),
+        ),
+      );
+    }
+    const ids = plan.stages.map(() => randomUUID());
+    const rules = templateStageRules(plan.stages, ids);
+    const ruled = rules.map((rule, index) => ({ id: ids[index], startDate: null, endDate: null, ...rule }));
+    const resolved = resolveStages(ruled, { startDate: project.startDate, endDate: project.endDate, eventDate: project.eventDate });
+    if (resolved.length) {
+      await manager.save(
+        resolved.map((stage, index) =>
+          manager.create(ProjectStage, {
+            id: stage.id,
+            companyId: actor.companyId!,
+            projectId: project.id,
+            name: plan.stages[index].name,
+            startDate: stage.startDate,
+            endDate: stage.endDate,
+            ...rules[index],
+            position: index + 1,
+          }),
+        ),
+      );
+    }
   }
 
   private snapshot(view: ProjectView): Record<string, string | null> {
@@ -711,21 +872,8 @@ export class ProjectsService {
     }
   }
 
-  private async teamPool(actor: AuthUser, id?: string): Promise<Employee[]> {
-    const query = this.employeesRepository
-      .createQueryBuilder('employee')
-      .where('employee.company_id = :companyId', { companyId: actor.companyId })
-      .andWhere(
-        `(EXISTS (SELECT 1 FROM employee_modules m WHERE m.company_id = employee.company_id AND m.employee_id = employee.id AND m.module = :projects)
-          OR NOT EXISTS (SELECT 1 FROM employee_modules m WHERE m.company_id = employee.company_id AND m.employee_id = employee.id))`,
-        { projects: AppModuleName.PROJECTS },
-      )
-      .orderBy('employee.first_name', 'ASC')
-      .addOrderBy('employee.last_name', 'ASC');
-    if (id) {
-      query.andWhere('employee.id = :id', { id });
-    }
-    return (await query.getMany()).filter((employee) => employee.status === EmployeeStatus.ACTIVE);
+  private teamPool(actor: AuthUser, id?: string): Promise<Employee[]> {
+    return projectTeamPool(this.employeesRepository, actor.companyId!, id ? [id] : undefined);
   }
 
   async eligibleManagers(actor: AuthUser): Promise<Employee[]> {
@@ -754,6 +902,26 @@ export class ProjectsService {
     return withPosition ? { id: employee.id, name, position: employee.position } : { id: employee.id, name };
   }
 
+  private orderedStages(project: Project): ProjectStage[] {
+    return [...(project.stages ?? [])].sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime());
+  }
+
+  private stageViews(project: Project): ProjectStageView[] {
+    const stages = this.orderedStages(project);
+    const notes = new Map(
+      resolveStages(stages, { startDate: project.startDate, endDate: project.endDate, eventDate: project.eventDate }).map((entry) => [entry.id, entry]),
+    );
+    return stages.map((stage) => ({
+      id: stage.id,
+      name: stage.name,
+      startDate: stage.startDate,
+      endDate: stage.endDate,
+      ruled: Boolean(stage.startRule || stage.endRule),
+      startNote: stage.startDate || !stage.startRule ? null : (notes.get(stage.id)?.startNote ?? null),
+      endNote: stage.endDate || !stage.endRule ? null : (notes.get(stage.id)?.endNote ?? null),
+    }));
+  }
+
   private toView(project: Project, canEdit: boolean): ProjectView {
     return {
       id: project.id,
@@ -779,6 +947,7 @@ export class ProjectsService {
           name: this.toPerson(member.employee!).name,
           role: member.role,
         })),
+      stages: this.stageViews(project),
       status: project.status,
       priority: project.priority,
       startDate: project.startDate,

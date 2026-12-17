@@ -15,8 +15,8 @@ export class ProjectMember extends TenantEntity {
   @Column({ name: 'employee_id', type: 'uuid' })
   employeeId!: string;
 
-  @Column({ type: 'varchar', length: 100 })
-  role!: string;
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  role!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

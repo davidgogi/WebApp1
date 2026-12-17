@@ -6,6 +6,7 @@ export interface ProjectType {
   status: ProjectTypeStatus;
   projectCount: number;
   requestCount: number;
+  templateCount: number;
 }
 
 export interface ProjectTypeHistoryEntry {

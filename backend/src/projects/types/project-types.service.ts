@@ -18,6 +18,7 @@ export interface ProjectTypeOption {
 export interface ProjectTypeView extends ProjectTypeOption {
   projectCount: number;
   requestCount: number;
+  templateCount: number;
 }
 
 export interface ProjectTypeHistoryEntry {
@@ -27,6 +28,12 @@ export interface ProjectTypeHistoryEntry {
   kind: 'create' | 'rename' | 'activate' | 'deactivate' | 'delete';
   name: string;
   newName: string | null;
+}
+
+interface Usage {
+  projects: number;
+  requests: number;
+  templates: number;
 }
 
 export const DEFAULT_PROJECT_TYPES = [
@@ -112,7 +119,7 @@ export class ProjectTypesService {
   async remove(actor: AuthUser, id: string): Promise<void> {
     const type = await this.find(this.typesRepository, actor, id);
     const used = (await this.usage(actor)).get(id);
-    if (used && (used.projects || used.requests)) {
+    if (used && (used.projects || used.requests || used.templates)) {
       throw new ConflictException(`The type "${type.name}" is used, so it can't be deleted. Make it inactive instead`);
     }
     await this.typesRepository.delete({ companyId: actor.companyId!, id });
@@ -176,16 +183,20 @@ export class ProjectTypesService {
     });
   }
 
-  private async usage(actor: AuthUser): Promise<Map<string, { projects: number; requests: number }>> {
-    const rows: { id: string; projects: string; requests: string }[] = await this.typesRepository.query(
-      `SELECT type_id AS id, SUM(projects) AS projects, SUM(requests) AS requests FROM (
-         SELECT type_id, COUNT(*) AS projects, 0 AS requests FROM projects WHERE company_id = $1 GROUP BY type_id
+  private async usage(actor: AuthUser): Promise<Map<string, Usage>> {
+    const rows: { id: string; projects: string; requests: string; templates: string }[] = await this.typesRepository.query(
+      `SELECT type_id AS id, SUM(projects) AS projects, SUM(requests) AS requests, SUM(templates) AS templates FROM (
+         SELECT type_id, COUNT(*) AS projects, 0 AS requests, 0 AS templates FROM projects WHERE company_id = $1 GROUP BY type_id
          UNION ALL
-         SELECT type_id, 0, COUNT(*) FROM project_requests WHERE company_id = $1 AND type_id IS NOT NULL GROUP BY type_id
+         SELECT type_id, 0, COUNT(*), 0 FROM project_requests WHERE company_id = $1 AND type_id IS NOT NULL GROUP BY type_id
+         UNION ALL
+         SELECT type_id, 0, 0, COUNT(*) FROM project_templates WHERE company_id = $1 GROUP BY type_id
        ) used GROUP BY type_id`,
       [actor.companyId],
     );
-    return new Map(rows.map((row) => [row.id, { projects: Number(row.projects), requests: Number(row.requests) }]));
+    return new Map(
+      rows.map((row) => [row.id, { projects: Number(row.projects), requests: Number(row.requests), templates: Number(row.templates) }]),
+    );
   }
 
   private async assertNameFree(repository: Repository<ProjectType>, actor: AuthUser, name: string): Promise<void> {
@@ -211,7 +222,12 @@ export class ProjectTypesService {
     return { id: type.id, name: type.name, status: type.status };
   }
 
-  private toView(type: ProjectType, used?: { projects: number; requests: number }): ProjectTypeView {
-    return { ...this.toOption(type), projectCount: used?.projects ?? 0, requestCount: used?.requests ?? 0 };
+  private toView(type: ProjectType, used?: Usage): ProjectTypeView {
+    return {
+      ...this.toOption(type),
+      projectCount: used?.projects ?? 0,
+      requestCount: used?.requests ?? 0,
+      templateCount: used?.templates ?? 0,
+    };
   }
 }

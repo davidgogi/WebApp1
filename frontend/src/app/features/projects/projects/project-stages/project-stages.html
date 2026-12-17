@@ -1,0 +1,104 @@
+<section class="pst-card">
+  <div class="pst-head">
+    <h2 class="pst-title">{{ 'Stages ({p0})' | t: { p0: project().stages.length } }}</h2>
+    @if (project().canEdit) {
+      <button type="button" class="button button--secondary" [disabled]="editingId() !== null" (click)="startAdd()">
+        <lucide-icon [img]="PlusIcon" [size]="14"></lucide-icon>
+        {{ 'Add stage' | t }}
+      </button>
+    }
+  </div>
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+  <div class="table-scroll">
+    <table class="data-table data-table--compact">
+      <thead>
+        <tr>
+          <th>{{ 'Stage' | t }}</th>
+          <th class="pst-date">{{ 'Start' | t }}</th>
+          <th class="pst-date">{{ 'End' | t }}</th>
+          <th class="pst-actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (stage of project().stages; track stage.id) {
+          @if (editingId() === stage.id) {
+            <ng-container *ngTemplateOutlet="editRow"></ng-container>
+          } @else {
+            <tr>
+              <td>
+                {{ stage.name }}
+                @if (outside(stage)) {
+                  <span class="pst-warning">{{ 'Outside the project dates' | t }}</span>
+                }
+              </td>
+              <td class="pst-date">
+                {{ stage.startDate ? (stage.startDate | date: 'dd.MM.yyyy') : '—' }}
+                @if (stage.startNote) {
+                  <span class="pst-note">{{ notes[stage.startNote] | t }}</span>
+                }
+              </td>
+              <td class="pst-date">
+                {{ stage.endDate ? (stage.endDate | date: 'dd.MM.yyyy') : '—' }}
+                @if (stage.endNote) {
+                  <span class="pst-note">{{ notes[stage.endNote] | t }}</span>
+                }
+              </td>
+              <td class="pst-actions">
+                @if (project().canEdit) {
+                  <span class="pst-tools">
+                    <button type="button" class="pst-icon" [title]="'Edit' | t" [disabled]="editingId() !== null" (click)="startEdit(stage)">
+                      <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
+                    </button>
+                    <button type="button" class="pst-icon" [title]="'Delete' | t" [disabled]="editingId() !== null" (click)="remove(stage)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  </span>
+                }
+              </td>
+            </tr>
+          }
+        } @empty {
+          @if (editingId() !== NEW_ROW) {
+            <tr>
+              <td colspan="4" class="pst-empty">{{ 'No stages on this project yet' | t }}</td>
+            </tr>
+          }
+        }
+        @if (editingId() === NEW_ROW) {
+          <ng-container *ngTemplateOutlet="editRow"></ng-container>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<ng-template #editRow>
+  <tr class="pst-editing">
+    <td>
+      <input
+        id="stageName"
+        class="text-input pst-input"
+        maxlength="100"
+        [placeholder]="'Stage name' | t"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        (keydown.enter)="save()"
+        (keydown.escape)="cancel()"
+      />
+    </td>
+    <td class="pst-date"><input type="date" class="text-input" [ngModel]="startDate()" (ngModelChange)="startDate.set($event ?? '')" /></td>
+    <td class="pst-date"><input type="date" class="text-input" [ngModel]="endDate()" (ngModelChange)="endDate.set($event ?? '')" /></td>
+    <td class="pst-actions">
+      <span class="pst-tools">
+        <button type="button" class="pst-confirm" [title]="'Save' | t" [disabled]="busy()" (click)="save()">
+          <lucide-icon [img]="CheckIcon" [size]="14"></lucide-icon>
+        </button>
+        <button type="button" class="pst-icon pst-icon--bordered" [title]="'Cancel' | t" (click)="cancel()">
+          <lucide-icon [img]="XIcon" [size]="14"></lucide-icon>
+        </button>
+      </span>
+    </td>
+  </tr>
+</ng-template>

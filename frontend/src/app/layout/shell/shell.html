@@ -416,20 +416,38 @@
           @if (isSidebarOpen() && isParametersExpanded()) {
             <div class="shell-nav__submenu">
               <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
-              <a
+              @if (isProjectsAdmin()) {
+                <a
                 class="shell-nav__subitem"
                 routerLink="/parameters/project-types"
                 routerLinkActive="shell-nav__subitem--active"
               >
                 {{ 'Project types' | t }}
               </a>
+              }
               <a
+                class="shell-nav__subitem"
+                routerLink="/parameters/project-templates"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Project templates' | t }}
+              </a>
+              <a
+                class="shell-nav__subitem"
+                routerLink="/parameters/project-teams"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Project teams' | t }}
+              </a>
+              @if (isProjectsAdmin()) {
+                <a
                 class="shell-nav__subitem"
                 routerLink="/parameters/reasons"
                 routerLinkActive="shell-nav__subitem--active"
               >
                 {{ 'Reasons' | t }}
               </a>
+              }
             </div>
           }
         </div>

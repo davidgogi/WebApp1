@@ -35,7 +35,7 @@ export interface ProjectMember {
   id: string;
   employeeId: string;
   name: string;
-  role: string;
+  role: string | null;
 }
 
 export interface ProjectChange {
@@ -67,6 +67,7 @@ export interface Project {
   manager: ProjectPerson;
   assistants: ProjectPerson[];
   members: ProjectMember[];
+  stages: ProjectStage[];
   status: ProjectStatus;
   priority: ProjectPriority;
   startDate: string;
@@ -91,12 +92,40 @@ export interface ProjectTypeOption {
   status: 'active' | 'inactive';
 }
 
+export interface ProjectTemplateChoice {
+  id: string;
+  name: string;
+  typeId: string;
+  needs: { eventDate: boolean; endDate: boolean };
+}
+
+export type StageNote = 'no_event_date' | 'no_end_date' | 'no_anchor' | 'no_start' | 'end_before_start';
+
+export const STAGE_NOTES: Record<StageNote, string> = {
+  no_event_date: 'Not calculated: the project has no event date',
+  no_end_date: 'Not calculated: the project has no end date',
+  no_anchor: 'Not calculated: the stage it follows has no end',
+  no_start: 'Not calculated: the stage has no start',
+  end_before_start: 'Not calculated: the end fell before the start',
+};
+
+export interface ProjectStage {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  ruled: boolean;
+  startNote: StageNote | null;
+  endNote: StageNote | null;
+}
+
 export interface ProjectOptions {
   clients: ProjectClient[];
   managers: ProjectPerson[];
   employees: ProjectPerson[];
   team: ProjectPerson[];
   types: ProjectTypeOption[];
+  templates: ProjectTemplateChoice[];
   memberRoles: string[];
   nextCode: string;
   self: string | null;
@@ -122,6 +151,7 @@ export interface ProjectRequestSeed {
 
 export interface ProjectPayload {
   requestId?: string;
+  templateId?: string;
   code?: string;
   name: string;
   typeId: string;
@@ -141,4 +171,5 @@ export interface ProjectPayload {
   description: string | null;
   cancelReason?: string | null;
   version?: number;
+  moveStages?: boolean;
 }

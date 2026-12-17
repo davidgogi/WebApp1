@@ -20,6 +20,7 @@ import {
   ProjectStatus,
 } from '../project.model';
 import { ProjectService } from '../project.service';
+import { ProjectStages } from '../project-stages/project-stages';
 import { ProjectForm } from '../project-form/project-form';
 import { CancelDialog } from '../cancel-dialog/cancel-dialog';
 
@@ -62,7 +63,7 @@ const DAY_MS = 86_400_000;
 
 @Component({
   selector: 'app-project-view',
-  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, TranslatePipe],
+  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TranslatePipe],
   templateUrl: './project-view.html',
   styleUrl: './project-view.css',
 })
@@ -310,7 +311,7 @@ export class ProjectView {
     return TRANSLATED_FIELDS.has(change.field) ? this.i18n.t(value) : value;
   }
 
-  private updated(project: Project): void {
+  protected updated(project: Project): void {
     this.project.set(project);
     if (this.historyOpen()) {
       this.loadHistory();

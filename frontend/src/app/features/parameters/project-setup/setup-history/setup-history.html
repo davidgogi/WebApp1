@@ -1,0 +1,30 @@
+<div class="sh-overlay" (click)="closed.emit()"></div>
+<aside class="sh-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Change history' | t">
+  <header class="sh-head">
+    <div>
+      <h2>{{ 'Change history' | t }}</h2>
+      <p>{{ '{p0} · what, who, when' | t: { p0: subtitle() } }}</p>
+    </div>
+    <button type="button" class="sh-close" [attr.aria-label]="'Close' | t" (click)="closed.emit()">
+      <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
+    </button>
+  </header>
+  <div class="sh-body">
+    @if (error()) {
+      <p class="field-error">{{ error() | t }}</p>
+    } @else if (!entries()) {
+      <p class="muted">{{ 'Loading…' | t }}</p>
+    } @else {
+      @for (entry of entries(); track entry.id) {
+        <article class="sh-entry">
+          <span class="sh-meta">{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
+          @for (line of lines(entry); track $index) {
+            <p class="sh-line">{{ line }}</p>
+          }
+        </article>
+      } @empty {
+        <p class="muted">{{ 'No changes recorded yet.' | t }}</p>
+      }
+    }
+  </div>
+</aside>

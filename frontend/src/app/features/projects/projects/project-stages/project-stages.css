@@ -1,0 +1,96 @@
+.pst-card {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  background: var(--surface);
+}
+
+.pst-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pst-title {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.pst-date {
+  width: 220px;
+}
+
+.pst-note {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.85em;
+  white-space: normal;
+}
+
+.pst-warning {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+  color: var(--warning-strong);
+  font-size: 0.85em;
+}
+
+.pst-actions {
+  width: 80px;
+}
+
+.pst-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pst-icon,
+.pst-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pst-icon:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.pst-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pst-icon--bordered {
+  border-color: var(--line);
+}
+
+.pst-confirm {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.pst-input {
+  width: 100%;
+}
+
+.pst-editing > td {
+  background: var(--surface-muted);
+}
+
+.pst-empty {
+  color: var(--ink-muted);
+}

@@ -6,7 +6,7 @@ import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CreateCounterpartyDto } from '../../counterparties/dto/counterparty.dto.js';
-import { AddMemberDto, CreateProjectDto, UpdateProjectDto } from './dto/project.dto.js';
+import { AddMemberDto, CreateProjectDto, ProjectStageDto, UpdateProjectDto } from './dto/project.dto.js';
 import { ProjectHistoryEntry, ProjectOptions, ProjectView, ProjectsService } from './projects.service.js';
 
 @Controller('projects')
@@ -63,6 +63,37 @@ export class ProjectsController {
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ): Promise<ProjectView> {
     return this.projectsService.removeMember(user, id, memberId);
+  }
+
+  @Post(':id/stages')
+  @Roles(...atLeast(UserRole.MANAGER))
+  addStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ProjectStageDto,
+  ): Promise<ProjectView> {
+    return this.projectsService.addStage(user, id, dto);
+  }
+
+  @Patch(':id/stages/:stageId')
+  @Roles(...atLeast(UserRole.MANAGER))
+  updateStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('stageId', ParseUUIDPipe) stageId: string,
+    @Body() dto: ProjectStageDto,
+  ): Promise<ProjectView> {
+    return this.projectsService.updateStage(user, id, stageId, dto);
+  }
+
+  @Delete(':id/stages/:stageId')
+  @Roles(...atLeast(UserRole.MANAGER))
+  removeStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('stageId', ParseUUIDPipe) stageId: string,
+  ): Promise<ProjectView> {
+    return this.projectsService.removeStage(user, id, stageId);
   }
 
   @Post()

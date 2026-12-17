@@ -103,6 +103,8 @@ export class ProjectForm implements OnInit {
   protected readonly clientOpen = signal(false);
   protected readonly newClientOpen = signal(false);
   protected readonly askingReason = signal(false);
+  protected readonly askingMove = signal(false);
+  private readonly moveStages = signal<boolean | null>(null);
   protected readonly createClient = (payload: CounterpartyPayload): Observable<Counterparty> =>
     this.projectService.createClient(payload);
 
@@ -114,6 +116,38 @@ export class ProjectForm implements OnInit {
     return current && current.id && !list.some((type) => type.id === current.id)
       ? [...list, { id: current.id, name: current.name ?? '', status: 'inactive' as const }]
       : list;
+  });
+
+  protected readonly useTemplate = signal(true);
+  protected readonly templateId = signal('');
+  protected readonly templateChoices = computed(() =>
+    this.project() ? [] : (this.options()?.templates ?? []).filter((template) => template.typeId === this.draft().typeId),
+  );
+  protected readonly chosenTemplateId = computed(() => {
+    const choices = this.templateChoices();
+    return choices.find((template) => template.id === this.templateId())?.id ?? choices[0]?.id ?? null;
+  });
+
+  protected readonly templateHint = computed(() => {
+    const template = this.useTemplate() ? this.templateChoices().find((choice) => choice.id === this.chosenTemplateId()) : undefined;
+    const draft = this.draft();
+    const event = !!template?.needs.eventDate && !draft.eventDate;
+    const end = !!template?.needs.endDate && !draft.endDate;
+    if (event && end) return 'This template uses the event and end dates; without them some stages will have no dates.';
+    if (event) return 'This template uses the event date; without it some stages will have no dates.';
+    if (end) return 'This template uses the end date; without it some stages will have no dates.';
+    return '';
+  });
+
+  private readonly datesChanged = computed(() => {
+    const project = this.project();
+    const draft = this.draft();
+    return (
+      !!project &&
+      (draft.startDate !== project.startDate ||
+        (draft.endDate || null) !== project.endDate ||
+        (draft.eventDate || null) !== project.eventDate)
+    );
   });
 
   protected readonly clients = computed<ProjectClient[]>(() => {
@@ -266,6 +300,10 @@ export class ProjectForm implements OnInit {
 
   protected set<K extends keyof Draft>(key: K, value: Draft[K]): void {
     this.draft.update((draft) => ({ ...draft, [key]: value }));
+    if (key === 'startDate' || key === 'endDate' || key === 'eventDate') {
+      this.moveStages.set(null);
+      this.askingMove.set(false);
+    }
   }
 
   protected setManager(id: string): void {
@@ -346,11 +384,22 @@ export class ProjectForm implements OnInit {
     }
     const draft = this.draft();
     const project = this.project();
+    if (this.datesChanged() && project!.stages.some((stage) => stage.ruled) && this.moveStages() === null) {
+      this.askingMove.set(true);
+      setTimeout(() => document.querySelector('.project-form__move')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+      return;
+    }
     if (draft.status === 'cancelled' && project?.status !== 'cancelled') {
       this.askingReason.set(true);
       return;
     }
     this.submit();
+  }
+
+  protected answerMove(move: boolean): void {
+    this.moveStages.set(move);
+    this.askingMove.set(false);
+    this.save();
   }
 
   protected confirmCancel(reason: string): void {
@@ -365,6 +414,7 @@ export class ProjectForm implements OnInit {
     const original = project?.code ?? this.options()!.nextCode;
     const payload: ProjectPayload = {
       ...(this.fromRequest() && !project ? { requestId: this.fromRequest()!.id } : {}),
+      ...(!project && this.useTemplate() && this.chosenTemplateId() ? { templateId: this.chosenTemplateId()! } : {}),
       ...(code && code !== original ? { code } : {}),
       name: draft.name.trim(),
       typeId: draft.typeId,
@@ -385,6 +435,7 @@ export class ProjectForm implements OnInit {
       description: draft.description.trim() || null,
       ...(this.isAdmin() ? { managerId: draft.managerId } : {}),
       ...(project ? { version: project.version } : {}),
+      ...(project && this.datesChanged() && this.moveStages() !== null ? { moveStages: this.moveStages()! } : {}),
       ...(cancelReason ? { cancelReason } : {}),
     };
     this.saving.set(true);

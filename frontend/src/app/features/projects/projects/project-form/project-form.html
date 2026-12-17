@@ -50,6 +50,36 @@
         }
       </div>
 
+      @if (templateChoices().length) {
+        <div class="field field--full project-form__template">
+          <label class="project-form__check">
+            <input type="checkbox" name="useTemplate" [ngModel]="useTemplate()" (ngModelChange)="useTemplate.set($event)" />
+            @if (templateChoices().length === 1) {
+              {{ 'Use the template: „{name}“' | t: { name: templateChoices()[0].name } }}
+            } @else {
+              {{ 'Use a template' | t }}
+            }
+          </label>
+          @if (templateChoices().length > 1 && useTemplate()) {
+            <select
+              class="text-select project-form__template-select"
+              name="templateId"
+              [attr.aria-label]="'Template' | t"
+              [ngModel]="chosenTemplateId()"
+              (ngModelChange)="templateId.set($event)"
+            >
+              @for (template of templateChoices(); track template.id) {
+                <option [value]="template.id">{{ template.name }}</option>
+              }
+            </select>
+          }
+          <span class="field-hint">{{ 'The template adds its team and stages to the new project.' | t }}</span>
+          @if (templateHint()) {
+            <span class="project-form__template-warning">{{ templateHint() | t }}</span>
+          }
+        </div>
+      }
+
       <div class="field field--full">
         <label for="projectName">{{ 'Project name' | t }} <span class="required-mark">*</span></label>
         <input
@@ -352,6 +382,18 @@
 
     @if (error()) {
       <p class="field-error">{{ error() | t }}</p>
+    }
+
+    @if (askingMove()) {
+      <div class="project-form__move">
+        <strong>{{ 'The dates changed. Move the stages too?' | t }}</strong>
+        <span>{{ 'Stages calculated from the template follow the new dates. Dates you changed by hand stay as they are.' | t }}</span>
+        <div class="project-form__move-actions">
+          <button type="button" class="button button--secondary" [disabled]="saving()" (click)="askingMove.set(false)">{{ 'Back' | t }}</button>
+          <button type="button" class="button button--secondary" [disabled]="saving()" (click)="answerMove(false)">{{ 'Keep the stages' | t }}</button>
+          <button type="button" class="button button--primary" [disabled]="saving()" (click)="answerMove(true)">{{ 'Move the stages' | t }}</button>
+        </div>
+      </div>
     }
 
     <div class="project-form__actions">

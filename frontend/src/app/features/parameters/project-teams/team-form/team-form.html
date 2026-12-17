@@ -1,0 +1,140 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ isNew() ? ('New team' | t) : title() }}</h1>
+      <p class="ps-breadcrumb">
+        <a routerLink="/parameters/project-teams">{{ 'Project teams' | t }}</a> ›
+        {{ isNew() ? ('New team' | t) : title() }}
+      </p>
+    </div>
+    @if (!isNew()) {
+      <button type="button" class="ps-square" [title]="'Change history' | t" [attr.aria-label]="'Change history' | t" (click)="openHistory()">
+        <lucide-icon [img]="HistoryIcon" [size]="15"></lucide-icon>
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else {
+    <section class="ps-card">
+      <div class="ps-head-fields">
+        <div class="field">
+          <label for="teamName">{{ 'Name' | t }} <span class="required-mark">*</span></label>
+          <input
+            id="teamName"
+            class="text-input"
+            maxlength="100"
+            autocomplete="off"
+            [class.ps-invalid]="nameError()"
+            [disabled]="!canEdit()"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event); nameError.set('')"
+          />
+          @if (nameError()) {
+            <span class="field-error">{{ nameError() | t }}</span>
+          }
+        </div>
+        <span></span>
+        <label class="ps-toggle">
+          <button
+            type="button"
+            role="switch"
+            class="ps-switch"
+            [class.ps-switch--on]="status() === 'active'"
+            [attr.aria-checked]="status() === 'active'"
+            [disabled]="!canEdit()"
+            (click)="status.set(status() === 'active' ? 'inactive' : 'active')"
+          ></button>
+          {{ 'Active' | t }}
+        </label>
+      </div>
+
+      <div class="ps-section">
+        <h2>{{ 'Members ({p0})' | t: { p0: members().length } }}</h2>
+        <div class="table-scroll">
+          <table class="data-table data-table--compact">
+            <thead>
+              <tr>
+                <th>{{ 'Employee' | t }}</th>
+                <th>{{ 'Role on the project' | t }}</th>
+                <th class="ps-trash-cell"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of members(); track member.employeeId) {
+                <tr>
+                  <td [class.ps-muted]="!member.active">
+                    {{ member.name }}@if (!member.active) { ({{ 'former' | t }}) }
+                  </td>
+                  <td>
+                    @if (canEdit()) {
+                      <input
+                        class="text-input ps-cell-input"
+                        maxlength="100"
+                        list="teamRoles"
+                        [placeholder]="'—'"
+                        [ngModel]="member.role ?? ''"
+                        (ngModelChange)="setRole(member.employeeId, $event)"
+                      />
+                    } @else {
+                      {{ member.role || '—' }}
+                    }
+                  </td>
+                  <td class="ps-trash-cell">
+                    <button type="button" class="ps-icon" [title]="'Remove' | t" [disabled]="!canEdit()" (click)="removeMember(member.employeeId)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="ps-muted">{{ 'No members yet' | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <datalist id="teamRoles">
+          @for (role of options()?.roles ?? []; track role) {
+            <option [value]="role"></option>
+          }
+        </datalist>
+        <div class="ps-links">
+          @if (picking()) {
+            <select class="text-select ps-picker" [ngModel]="''" (ngModelChange)="addMember($event)">
+              <option value="" disabled>{{ 'Choose the employee' | t }}</option>
+              @for (person of available(); track person.id) {
+                <option [value]="person.id">{{ person.name }}{{ person.position ? ' · ' + person.position : '' }}</option>
+              }
+            </select>
+            <button type="button" class="ps-link" (click)="picking.set(false)">{{ 'Cancel' | t }}</button>
+          } @else {
+            <button type="button" class="ps-link" [disabled]="!canEdit()" (click)="picking.set(true)">+ {{ 'Add employee' | t }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="ps-form-actions">
+        <button type="button" class="button button--secondary" (click)="back()">{{ 'Cancel' | t }}</button>
+        @if (canEdit()) {
+          <button type="button" class="button button--primary" [disabled]="saving()" (click)="save()">{{ 'Save' | t }}</button>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+@if (historyOpen()) {
+  <app-setup-history
+    kind="team"
+    [subtitle]="title()"
+    [entries]="history()"
+    [error]="historyError()"
+    (closed)="historyOpen.set(false)"
+  />
+}

@@ -9,9 +9,11 @@ import { ProjectMember } from './project-member.entity.js';
 import { ProjectsController } from './projects.controller.js';
 import { ProjectsService } from './projects.service.js';
 import { ProjectTypesSubmodule } from '../types/project-types.module.js';
+import { ProjectTemplatesSubmodule } from '../templates/project-templates.module.js';
+import { ProjectStage } from './project-stage.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project, ProjectAssistant, ProjectMember, Counterparty, Employee]), CounterpartiesModule, ProjectTypesSubmodule],
+  imports: [TypeOrmModule.forFeature([Project, ProjectAssistant, ProjectMember, ProjectStage, Counterparty, Employee]), CounterpartiesModule, ProjectTypesSubmodule, ProjectTemplatesSubmodule],
   controllers: [ProjectsController],
   providers: [ProjectsService],
   exports: [ProjectsService],

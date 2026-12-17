@@ -1,0 +1,321 @@
+<div class="page-stack">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ isNew() ? ('New template' | t) : title() }}</h1>
+      <p class="ps-breadcrumb">
+        <a routerLink="/parameters/project-templates">{{ 'Project templates' | t }}</a> ›
+        {{ isNew() ? ('New template' | t) : title() }}
+      </p>
+    </div>
+    @if (!isNew()) {
+      <button type="button" class="ps-square" [title]="'Change history' | t" [attr.aria-label]="'Change history' | t" (click)="openHistory()">
+        <lucide-icon [img]="HistoryIcon" [size]="15"></lucide-icon>
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="field-error">{{ error() | t }}</p>
+  }
+
+  @if (loading()) {
+    <p class="page-description">{{ 'Loading…' | t }}</p>
+  } @else {
+    <section class="ps-card">
+      <div class="ps-head-fields">
+        <div class="field">
+          <label for="templateName">{{ 'Name' | t }} <span class="required-mark">*</span></label>
+          <input
+            id="templateName"
+            class="text-input"
+            maxlength="150"
+            autocomplete="off"
+            [class.ps-invalid]="nameError()"
+            [disabled]="!canEdit()"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event); nameError.set('')"
+          />
+          @if (nameError()) {
+            <span class="field-error">{{ nameError() | t }}</span>
+          }
+        </div>
+        <div class="field">
+          <label for="templateType">{{ 'Project type' | t }} <span class="required-mark">*</span></label>
+          @if (canEdit()) {
+            <select
+              id="templateType"
+              class="text-select"
+              [class.ps-invalid]="typeError()"
+              [ngModel]="typeId()"
+              (ngModelChange)="typeId.set($event); typeError.set('')"
+            >
+              <option value="" disabled>{{ 'Choose the project type' | t }}</option>
+              @for (type of types(); track type.id) {
+                <option [value]="type.id">{{ type.name }}{{ type.status === 'inactive' ? ' (' + ('inactive' | t) + ')' : '' }}</option>
+              }
+            </select>
+          } @else {
+            <input id="templateType" class="text-input" disabled [value]="current()?.name ?? ''" />
+          }
+          @if (typeError()) {
+            <span class="field-error">{{ typeError() | t }}</span>
+          }
+        </div>
+        <label class="ps-toggle">
+          <button
+            type="button"
+            role="switch"
+            class="ps-switch"
+            [class.ps-switch--on]="status() === 'active'"
+            [attr.aria-checked]="status() === 'active'"
+            [disabled]="!canEdit()"
+            (click)="status.set(status() === 'active' ? 'inactive' : 'active')"
+          ></button>
+          {{ 'Active' | t }}
+        </label>
+      </div>
+
+      <div class="ps-section">
+        <h2>{{ 'Team ({p0})' | t: { p0: teamSize() } }}</h2>
+        <div class="table-scroll">
+          <table class="data-table data-table--compact">
+            <thead>
+              <tr>
+                <th>{{ 'Employee' | t }}</th>
+                <th>{{ 'Role on the project' | t }}</th>
+                <th class="ps-trash-cell"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of members(); track member.employeeId) {
+                <tr>
+                  <td [class.ps-muted]="!member.active">
+                    {{ member.name }}@if (!member.active) { ({{ 'former' | t }}) }
+                  </td>
+                  <td>
+                    @if (canEdit()) {
+                      <input
+                        class="text-input ps-cell-input"
+                        maxlength="100"
+                        list="templateRoles"
+                        placeholder="—"
+                        [ngModel]="member.role ?? ''"
+                        (ngModelChange)="setRole(member.employeeId, $event)"
+                      />
+                    } @else {
+                      {{ member.role || '—' }}
+                    }
+                  </td>
+                  <td class="ps-trash-cell">
+                    <button type="button" class="ps-icon" [title]="'Remove' | t" [disabled]="!canEdit()" (click)="removeMember(member.employeeId)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+              @for (team of teams(); track team.id) {
+                <tr>
+                  <td>
+                    <button type="button" class="ps-team-toggle" (click)="toggleTeam(team.id)">
+                      {{ 'Team "{name}" · {n} members' | t: { name: team.name, n: team.members.length } }}
+                      <lucide-icon [img]="expanded().includes(team.id) ? OpenIcon : ClosedIcon" [size]="13"></lucide-icon>
+                    </button>
+                    @if (team.status === 'inactive') {
+                      <span class="ps-muted">({{ 'inactive' | t }})</span>
+                    }
+                  </td>
+                  <td class="ps-muted">—</td>
+                  <td class="ps-trash-cell">
+                    <button type="button" class="ps-icon" [title]="'Remove' | t" [disabled]="!canEdit()" (click)="removeTeam(team.id)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  </td>
+                </tr>
+                @if (expanded().includes(team.id)) {
+                  @for (person of team.members; track person.employeeId) {
+                    <tr class="ps-team-member">
+                      <td>{{ person.name }}@if (!person.active) { ({{ 'former' | t }}) }</td>
+                      <td class="ps-muted">{{ person.role || '—' }}</td>
+                      <td></td>
+                    </tr>
+                  }
+                }
+              }
+              @if (!members().length && !teams().length) {
+                <tr>
+                  <td colspan="3" class="ps-muted">{{ 'No one on the team yet' | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <datalist id="templateRoles">
+          @for (role of options()?.roles ?? []; track role) {
+            <option [value]="role"></option>
+          }
+        </datalist>
+        <div class="ps-links">
+          @switch (picking()) {
+            @case ('member') {
+              <select class="text-select ps-picker" [ngModel]="''" (ngModelChange)="addMember($event)">
+                <option value="" disabled>{{ 'Choose the employee' | t }}</option>
+                @for (person of availablePeople(); track person.id) {
+                  <option [value]="person.id">{{ person.name }}{{ person.position ? ' · ' + person.position : '' }}</option>
+                }
+              </select>
+              <button type="button" class="ps-link" (click)="picking.set(null)">{{ 'Cancel' | t }}</button>
+            }
+            @case ('team') {
+              <select class="text-select ps-picker" [ngModel]="''" (ngModelChange)="addTeam($event)">
+                <option value="" disabled>{{ 'Choose the team' | t }}</option>
+                @for (team of availableTeams(); track team.id) {
+                  <option [value]="team.id">{{ team.name }} · {{ '{n} members' | t: { n: team.members.length } }}</option>
+                }
+              </select>
+              <button type="button" class="ps-link" (click)="picking.set(null)">{{ 'Cancel' | t }}</button>
+            }
+            @default {
+              <button type="button" class="ps-link" [disabled]="!canEdit()" (click)="picking.set('member')">+ {{ 'Add employee' | t }}</button>
+              <button type="button" class="ps-link" [disabled]="!canEdit()" (click)="picking.set('team')">+ {{ 'Add team' | t }}</button>
+            }
+          }
+        </div>
+      </div>
+
+      <div class="ps-section">
+        <h2>{{ 'Stages ({p0})' | t: { p0: stages().length } }}</h2>
+        <p class="ps-section__hint">{{ 'Start and end are calculated from the new project\'s start, end and event dates' | t }}</p>
+        <div class="table-scroll">
+          <table class="data-table data-table--compact tf-stages">
+            <thead>
+              <tr>
+                <th class="tf-grip"></th>
+                <th>{{ 'Stage' | t }}</th>
+                <th>{{ 'Start' | t }}</th>
+                <th>{{ 'End' | t }}</th>
+                <th class="ps-trash-cell"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of stages(); track row.key) {
+                <tr
+                  [class.tf-dragging]="dragging() === row.key"
+                  (dragover)="dragOver($event, row)"
+                  (drop)="$event.preventDefault()"
+                >
+                  <td
+                    class="tf-grip"
+                    [attr.draggable]="canEdit()"
+                    (dragstart)="dragStart($event, row)"
+                    (dragend)="dragEnd()"
+                  >
+                    <lucide-icon [img]="GripIcon" [size]="14"></lucide-icon>
+                  </td>
+                  <td>
+                    <input
+                      class="text-input tf-name"
+                      maxlength="100"
+                      [class.ps-invalid]="problem(row.key, 'name')"
+                      [disabled]="!canEdit()"
+                      [placeholder]="'Stage name' | t"
+                      [ngModel]="row.name"
+                      (ngModelChange)="setStageName(row.key, $event)"
+                    />
+                    @if (problem(row.key, 'name'); as message) {
+                      <span class="field-error">{{ message | t }}</span>
+                    }
+                  </td>
+                  @for (side of ['start', 'end']; track side) {
+                    @let date = side === 'start' ? row.start : row.end;
+                    <td>
+                      <div class="tf-rule">
+                        <select
+                          class="text-select tf-select"
+                          [disabled]="!canEdit()"
+                          [ngModel]="date.rule"
+                          (ngModelChange)="setDate(row.key, $any(side), { rule: $event })"
+                        >
+                          @for (rule of rulesFor(row, $any(side)); track rule) {
+                            <option [value]="rule">{{ ruleLabels[rule] | t }}</option>
+                          }
+                        </select>
+                        @if (date.rule === 'after_stage') {
+                          <div class="tf-stage-pick">
+                          <select
+                            class="text-select tf-select tf-select--stage"
+                            [class.ps-invalid]="stageError(problem(row.key, $any(side)))"
+                            [disabled]="!canEdit()"
+                            [ngModel]="date.stage"
+                            (ngModelChange)="setDate(row.key, $any(side), { stage: $event })"
+                          >
+                            <option value="" disabled>{{ 'Choose' | t }}</option>
+                            @for (above of stagesAbove(row.key, date.stage); track above.key) {
+                              <option [value]="above.key">{{ above.name || ('Stage' | t) }}</option>
+                            }
+                          </select>
+                          @if (stageError(problem(row.key, $any(side))); as message) {
+                            <span class="field-error">{{ message | t }}</span>
+                          }
+                          </div>
+                        }
+                        @if (hasDays(date.rule)) {
+                          <input
+                            class="text-input tf-days"
+                            type="number"
+                            min="0"
+                            max="365"
+                            [disabled]="!canEdit()"
+                            [ngModel]="date.days"
+                            (ngModelChange)="setDays(row.key, $any(side), $event)"
+                          />
+                          <span class="ps-muted">{{ daysLabel(date.rule) | t }}</span>
+                        }
+                      </div>
+                      @if (problem(row.key, $any(side)); as message) {
+                        @if (!stageError(message)) {
+                          <span class="field-error">{{ message | t }}</span>
+                        }
+                      }
+                    </td>
+                  }
+                  <td class="ps-trash-cell">
+                    <button type="button" class="ps-icon" [title]="'Remove' | t" [disabled]="!canEdit()" (click)="removeStage(row.key)">
+                      <lucide-icon [img]="DeleteIcon" [size]="14"></lucide-icon>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="ps-muted">{{ 'No stages yet' | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (dragBlocked()) {
+          <p class="field-error">{{ "A stage can't move above the stage it comes after" | t }}</p>
+        }
+        <div class="ps-links">
+          <button type="button" class="ps-link" [disabled]="!canEdit()" (click)="addStage()">+ {{ 'Add stage' | t }}</button>
+        </div>
+      </div>
+
+      <div class="ps-form-actions">
+        <button type="button" class="button button--secondary" (click)="back()">{{ 'Cancel' | t }}</button>
+        @if (canEdit()) {
+          <button type="button" class="button button--primary" [disabled]="saving()" (click)="save()">{{ 'Save' | t }}</button>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+@if (historyOpen()) {
+  <app-setup-history
+    kind="template"
+    [subtitle]="title()"
+    [entries]="history()"
+    [error]="historyError()"
+    (closed)="historyOpen.set(false)"
+  />
+}

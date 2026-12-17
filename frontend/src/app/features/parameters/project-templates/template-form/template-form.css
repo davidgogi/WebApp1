@@ -1,0 +1,47 @@
+.tf-grip {
+  width: 28px;
+  color: var(--ink-faint);
+  text-align: center;
+  cursor: grab;
+}
+
+.tf-dragging > td {
+  background: var(--accent-soft);
+}
+
+.tf-name {
+  width: 100%;
+  min-width: 160px;
+}
+
+.tf-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tf-rule > .ps-muted {
+  line-height: var(--control-height);
+}
+
+.tf-stage-pick {
+  display: grid;
+  gap: 2px;
+}
+
+.tf-select {
+  width: 200px;
+}
+
+.tf-select--stage {
+  width: 150px;
+}
+
+.tf-days {
+  width: 64px;
+}
+
+.tf-stages td {
+  vertical-align: top;
+}
