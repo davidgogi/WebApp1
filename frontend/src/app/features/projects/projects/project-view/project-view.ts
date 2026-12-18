@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Check, Flag, History, LucideAngularModule, Pencil, Plus, X } from 'lucide-angular';
@@ -21,6 +21,7 @@ import {
 } from '../project.model';
 import { ProjectService } from '../project.service';
 import { ProjectStages } from '../project-stages/project-stages';
+import { TaskStages } from '../task-stages/task-stages';
 import { ProjectForm } from '../project-form/project-form';
 import { CancelDialog } from '../cancel-dialog/cancel-dialog';
 
@@ -55,6 +56,8 @@ const FIELD_LABELS: Record<string, string> = {
   description: 'Description',
   cancelReason: 'Cancellation reason',
   team: 'Team',
+  taskStage: 'Task stage',
+  taskStageOrder: 'Order of the task stages',
 };
 
 const TRANSLATED_FIELDS = new Set(['type', 'isInternal', 'status', 'priority']);
@@ -63,7 +66,7 @@ const DAY_MS = 86_400_000;
 
 @Component({
   selector: 'app-project-view',
-  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TranslatePipe],
+  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TaskStages, TranslatePipe],
   templateUrl: './project-view.html',
   styleUrl: './project-view.css',
 })
@@ -91,6 +94,7 @@ export class ProjectView {
   protected readonly loadError = signal('');
   protected readonly error = signal('');
   protected readonly tab = signal<Tab>('overview');
+  private readonly taskStages = viewChild(TaskStages);
   protected readonly tasksView = signal<TasksView>(
     localStorage.getItem('projects:tasksView') === 'board' ? 'board' : 'table',
   );
@@ -291,6 +295,10 @@ export class ProjectView {
       next: (saved) => this.updated(saved),
       error: (error: HttpErrorResponse) => this.error.set(this.messageOf(error, 'Could not remove the team member.')),
     });
+  }
+
+  protected addTaskStage(): void {
+    this.taskStages()?.startAdd();
   }
 
   protected fieldLabel(field: string): string {

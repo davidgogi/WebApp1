@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 import { Counterparty, CounterpartyPayload } from '../../../shared/counterparties/counterparty.model';
-import { Project, ProjectHistoryEntry, ProjectOptions, ProjectPayload } from './project.model';
+import { Project, ProjectHistoryEntry, ProjectOptions, ProjectPayload, TaskStagePayload } from './project.model';
 
 export interface StagePayload {
   name: string;
@@ -43,6 +43,22 @@ export class ProjectService {
 
   removeStage(id: string, stageId: string): Observable<Project> {
     return this.http.delete<Project>(`${API_URL}/${id}/stages/${stageId}`);
+  }
+
+  addTaskStage(id: string, stage: TaskStagePayload): Observable<Project> {
+    return this.http.post<Project>(`${API_URL}/${id}/task-stages`, stage);
+  }
+
+  updateTaskStage(id: string, stageId: string, stage: TaskStagePayload): Observable<Project> {
+    return this.http.patch<Project>(`${API_URL}/${id}/task-stages/${stageId}`, stage);
+  }
+
+  orderTaskStages(id: string, ids: string[]): Observable<Project> {
+    return this.http.put<Project>(`${API_URL}/${id}/task-stages/order`, { ids });
+  }
+
+  removeTaskStage(id: string, stageId: string): Observable<Project> {
+    return this.http.delete<Project>(`${API_URL}/${id}/task-stages/${stageId}`);
   }
 
   removeMember(id: string, memberId: string): Observable<Project> {

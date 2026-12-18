@@ -202,3 +202,54 @@ export class ProjectStageDto {
   @IsISO8601({ strict: true }, { message: 'Enter a valid date' })
   endDate?: string | null;
 }
+
+export class TaskStageDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Enter the stage name' })
+  @MaxLength(100)
+  name!: string;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  @IsISO8601({ strict: true }, { message: 'Enter a valid date' })
+  startDate?: string | null;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @IsUUID('all', { message: 'Choose the stage' })
+  afterStageId?: string | null;
+
+  @IsOptional()
+  @ValidateIf(given)
+  @Type(() => Number)
+  @IsInt({ message: 'Enter the days, from 0 to 365' })
+  @Min(0, { message: 'Enter the days, from 0 to 365' })
+  @Max(365, { message: 'Enter the days, from 0 to 365' })
+  afterDays?: number | null;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  @IsISO8601({ strict: true }, { message: 'Enter a valid date' })
+  endDate?: string | null;
+
+  @IsOptional()
+  @ValidateIf(given)
+  @Type(() => Number)
+  @IsInt({ message: 'Enter the duration, from 1 to 365 days' })
+  @Min(1, { message: 'Enter the duration, from 1 to 365 days' })
+  @Max(365, { message: 'Enter the duration, from 1 to 365 days' })
+  durationDays?: number | null;
+}
+
+export class TaskStageOrderDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  ids!: string[];
+}

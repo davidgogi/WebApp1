@@ -1,0 +1,307 @@
+.ts-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ts-row {
+  display: grid;
+  grid-template-columns: 16px 20px minmax(160px, 1fr) minmax(220px, 1.4fr) 32px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-muted);
+}
+
+.ts-row--dragging {
+  opacity: 0.5;
+}
+
+.ts-grip {
+  display: inline-flex;
+  color: var(--ink-faint);
+  cursor: grab;
+}
+
+.ts-caret,
+.ts-menu__button,
+.ts-toast button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 2px;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.ts-name {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ts-name:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.ts-dates {
+  display: grid;
+  gap: 2px;
+}
+
+.ts-period {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ts-note {
+  color: var(--ink-muted);
+  font-size: 0.85em;
+}
+
+.ts-warning {
+  position: relative;
+  display: inline-flex;
+  color: var(--warning);
+  cursor: help;
+}
+
+.ts-warning:hover::after,
+.ts-warning:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  background: var(--dark);
+  color: var(--surface);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.ts-menu {
+  position: relative;
+  justify-self: end;
+}
+
+.ts-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 140px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.ts-menu__list button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ts-menu__list button:hover {
+  background: var(--surface-muted);
+}
+
+.ts-menu__list .ts-menu__danger {
+  color: var(--danger);
+}
+
+.ts-tasks,
+.ts-empty {
+  padding: 10px 12px 10px 56px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-muted);
+}
+
+.ts-empty {
+  padding-left: 12px;
+}
+
+.ts-add {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 10px 12px 10px 56px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ts-add:hover {
+  color: var(--accent-strong);
+}
+
+.ts-form {
+  display: grid;
+  gap: 14px;
+  min-width: min(620px, 80vw);
+}
+
+.ts-form p {
+  margin: 0;
+}
+
+.ts-fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.ts-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.ts-side {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--surface-muted);
+}
+
+.ts-side__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ts-side__title {
+  font-weight: 600;
+}
+
+.ts-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ts-switch button {
+  border: 0;
+  padding: 4px 8px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.ts-switch button.ts-switch--active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.ts-pair {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 8px;
+}
+
+.ts-suffix {
+  position: relative;
+  display: block;
+}
+
+.ts-suffix input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.ts-suffix span {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  color: var(--ink-faint);
+  font-size: 0.85em;
+  pointer-events: none;
+}
+
+.ts-result {
+  color: var(--ink-muted);
+  font-size: 0.9em;
+}
+
+.ts-alert {
+  display: flex;
+  gap: 8px;
+  border: 1px solid #fde3b5;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: #fffbeb;
+  color: var(--warning-strong);
+}
+
+.ts-alert lucide-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ts-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ts-toasts {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.ts-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  border-radius: var(--radius);
+  padding: 9px 10px 9px 12px;
+  background: var(--dark);
+  color: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.ts-toast button {
+  color: inherit;
+}

@@ -56,6 +56,10 @@ interface Tenant {
   requestId: string;
   reasonId: string;
   typeId: string;
+  teamId: string;
+  templateId: string;
+  stageId: string;
+  taskStageId: string;
 }
 
 interface Reply {
@@ -386,6 +390,11 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     eventDate: today,
     templateId: template.id,
   });
+  const withTaskStage = await ok('POST', `/projects/projects/${project.id}/task-stages`, systemAdmin, {
+    name: `${secret} task stage`,
+    startDate: today,
+    durationDays: 2,
+  });
   const request = await ok('POST', '/projects/requests', systemAdmin, {
     name: `${secret} request`,
     clientId: client.id,
@@ -407,6 +416,7 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     teamId: team.id,
     templateId: template.id,
     stageId: project.stages[0].id,
+    taskStageId: withTaskStage.taskStages[0].id,
     companyId: company.id,
     systemAdmin,
     wmsAdmin,
@@ -1111,6 +1121,39 @@ describe('tenant isolation', () => {
     expectRefused(await call('DELETE', `/projects/projects/${a.projectId}/stages/${b.stageId}`, a.systemAdmin), b);
     expectRefused(await call('DELETE', `/projects/projects/${b.projectId}/stages/${b.stageId}`, a.projectManager), b);
 
+    expectRefused(
+      await call('POST', `/projects/projects/${b.projectId}/task-stages`, a.systemAdmin, { name: 'hacked', startDate: today, durationDays: 1 }),
+      b,
+    );
+    expectRefused(
+      await call('POST', `/projects/projects/${a.projectId}/task-stages`, a.systemAdmin, {
+        name: 'hacked',
+        afterStageId: b.taskStageId,
+        afterDays: 1,
+        durationDays: 1,
+      }),
+      b,
+    );
+    expectRefused(
+      await call('PATCH', `/projects/projects/${b.projectId}/task-stages/${b.taskStageId}`, a.systemAdmin, {
+        name: 'hacked',
+        startDate: today,
+        durationDays: 1,
+      }),
+      b,
+    );
+    expectRefused(
+      await call('PATCH', `/projects/projects/${a.projectId}/task-stages/${b.taskStageId}`, a.systemAdmin, {
+        name: 'hacked',
+        startDate: today,
+        durationDays: 1,
+      }),
+      b,
+    );
+    expectRefused(await call('PUT', `/projects/projects/${b.projectId}/task-stages/order`, a.systemAdmin, { ids: [b.taskStageId] }), b);
+    expectRefused(await call('DELETE', `/projects/projects/${a.projectId}/task-stages/${b.taskStageId}`, a.systemAdmin), b);
+    expectRefused(await call('DELETE', `/projects/projects/${b.projectId}/task-stages/${b.taskStageId}`, a.projectManager), b);
+
     const bTemplate = await call('GET', `/projects/templates/${b.templateId}`, b.systemAdmin);
     expect(bTemplate.status).toBe(200);
     expect(bTemplate.body.status).toBe('active');
@@ -1122,6 +1165,7 @@ describe('tenant isolation', () => {
     expect(bTeam.text).not.toContain('hacked');
     const bProject = await call('GET', `/projects/projects/${b.projectId}`, b.systemAdmin);
     expect(bProject.body.stages.map((stage: { name: string }) => stage.name)).toEqual([`${b.secret} stage`]);
+    expect(bProject.body.taskStages.map((stage: { name: string }) => stage.name)).toEqual([`${b.secret} task stage`]);
   });
 
   it("the other company's requests stay out of reach", async () => {
@@ -1220,6 +1264,7 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM project_templates WHERE id = $1', [b.templateId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_teams WHERE id = $1', [b.teamId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_stages WHERE id = $1', [b.stageId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_task_stages WHERE id = $1', [b.taskStageId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_team_members WHERE team_id = $1', [b.teamId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_template_teams WHERE template_id = $1', [b.templateId])).toBe(0);
       expect(

@@ -886,8 +886,32 @@ submodules are planned, so keep to the structure below.
     (`ProjectsService.teamPool`, also enforced on add); the initiator list (`options.employees`) still
     offers every active employee. Someone already manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
     CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
-    `projects:tasksView`) and "No tasks on this project yet": tasks, stages, Kanban and timeline come
-    later. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
+    `projects:tasksView`); Board says "No tasks on this project yet", Table shows the **task stages**
+    (mockups E1–E5, 2026-12-17, see below). Tasks themselves, Kanban and a Gantt timeline come later.
+  - **Task stages** (`project_task_stages`, `project-task-stage.entity.ts`, `TaskStagesService` in
+    `projects/projects/task-stages.service.ts`, migration `ProjectTaskStages`; frontend
+    `features/projects/projects/task-stages/`). **Completely separate from project stages** (the Timeline
+    ones made from templates; the user's decision, 2026-12-17): templates don't create them, and neither
+    list knows the other. A stage always has a start and an end. Start: a date, or **after an earlier
+    stage** (`after_stage_id` + `after_days` 0–365: start = that stage's end + N days; only a stage above
+    it, no FK, cleared in code). End: a date, or a **duration** (`duration_days` 1–365, **counting the
+    start day**: 2 days from 27.12 = 27–28, the user's choice following the mockup's example).
+    **Gentle shifting** (`pushDependents`): when a stage is saved, every later stage that follows it
+    (chained) moves **only if** the rule would put its start later than it is now, and then exactly to
+    the rule date; an end by duration is recomputed, an end by date moves by the same days; never moves
+    earlier. Saving a stage itself recomputes its own start from its rule exactly (the form shows it). No
+    question asked; the toast says how many dependent stages moved; the History entry lists every moved
+    stage (field `taskStage`). A start later than its rule shows "No earlier than N days after …". Rows:
+    grip (drag to reorder, `PUT .../task-stages/order` with every id; a stage can't move above the stage
+    it follows), open / close arrow ("No tasks in this stage yet"), name (opens the form), dates with the
+    rule under them and a ⚠ + tooltip when outside the project dates (a warning, saving isn't blocked),
+    ⋯ Edit / Delete, "+ Add stage" and "+ Stage". Delete warns which stages depend on it; their rule is
+    removed, dates stay. Endpoints `POST|PATCH|DELETE /projects/projects/:id/task-stages[/:stageId]`,
+    same access as the project (manager on his projects / admins edit; viewers ["Director" in the
+    mockup], team members and others read-only, the form opens with only Close). Audit
+    `project.task_stage_add|update|remove|order`. **Not built (wait for tasks)**: stage status,
+    progress, red "overdue", "move the tasks to…" on delete and the "No stage" group. Covered by the
+    cross-company test. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
   - **Change history** (P3c): a drawer from the right (overlay; closes with ×, a click outside or Esc),
     `GET /projects/projects/:id/history` (viewers too). `audit_log.changes` (jsonb, migration
     `ProjectCard`) holds `{ field, from, to }` lines: `update` diffs a display snapshot of the project
@@ -1148,7 +1172,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 
@@ -1480,6 +1504,27 @@ the WebappOne commit.
 - RS only answers from allowed IPs, so the cluster's outgoing IP must be added to the RS service user.
 - Data: run `data:import` against the cluster database (through `kubectl port-forward`) or create
   companies by hand in the superuser area.
+
+## Logs, request IDs and monitoring
+
+Added 2026-12-18 for the user's own AWS server; the app part runs everywhere. Guide with setup, searches and
+practice scenarios: `deploy/aws/MONITORING.md`.
+- Backend `common/logging/`: `request-log.middleware.ts` gives each request an ID (takes nginx's `X-Request-Id`, else a
+  UUID; sent back in that header) and writes one line per finished request (5xx error, 4xx warn with the
+  `reason`, 499 = the client gave up; successful `/health*` calls are skipped). `request-context.ts` is an
+  `AsyncLocalStorage` separate from the RLS one; the auth guard adds user + company. `AppLogger` writes JSON when
+  `NODE_ENV=production`, else Nest's normal text with the short ID. Use Nest's `new Logger('X')`: the request's
+  fields are added automatically. **Never log bodies, passwords, tokens or query strings.**
+- `TranslateExceptionFilter` now catches everything: an unexpected error is logged with its stack and answered "Something
+  went wrong on our side. Code: <first 8 of the ID>".
+- Frontend `core/error-code.interceptor.ts` gives the same text for failures without a JSON message (nginx
+  502 / 413); `core/error-reporter.ts` (the `ErrorHandler`) sends JavaScript errors of logged-in users to
+  `POST /client-errors` (once per message, at most 20 per page load).
+- Health: `/health/live` (no database), `/health/ready` = `/health` (database, 2 s timeout).
+- nginx logs JSON for API calls and failures. `deploy/aws/`: container logs are capped (5 × 10 MB); `config.alloy`
+  sends them to Loki, only with `COMPOSE_PROFILES=monitoring` in the server's `.env`. `deploy-aws.yml` checks that one ID
+  is in both logs and validates the Alloy config.
+- Known, left for the user to find (scenario 1): nginx allows 6 MB, counterparty files 10 MB.
 
 ## Git
 

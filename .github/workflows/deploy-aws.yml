@@ -123,6 +123,21 @@ jobs:
 
           curl --fail --silent http://127.0.0.1:8080/wms/products | grep --quiet '<app-root'
 
+          id=$(curl --silent --dump-header - --output /dev/null http://127.0.0.1:8080/api/projects/projects \
+            | tr -d '\r' | awk 'tolower($1) == "x-request-id:" {print $2}')
+          test -n "$id"
+          for attempt in {1..10}; do
+            docker logs smoke-web 2>&1 | grep --quiet "$id" && docker logs smoke-api 2>&1 | grep --quiet "$id" && break
+            if [ "${attempt}" -eq 10 ]; then echo "Request $id is not in both logs"; exit 1; fi
+            sleep 1
+          done
+
+      - name: Check the log collector's config
+        run: |
+          image=$(sed -n 's/^ *image: \(grafana\/alloy:.*\)$/\1/p' deploy/aws/docker-compose.yml)
+          docker run --rm -e LOKI_URL=http://loki -e LOKI_USER=u -e LOKI_TOKEN=t \
+            -v "$PWD/deploy/aws/config.alloy:/config.alloy:ro" "$image" validate /config.alloy
+
       - name: Log in to AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -159,15 +174,18 @@ jobs:
           set -euo pipefail
           compose=$(base64 -w0 deploy/aws/docker-compose.yml)
           caddy=$(base64 -w0 deploy/aws/Caddyfile)
-          jq -n --arg compose "$compose" --arg caddy "$caddy" --arg tag "$TAG" '{commands: [
+          alloy=$(base64 -w0 deploy/aws/config.alloy)
+          jq -n --arg compose "$compose" --arg caddy "$caddy" --arg alloy "$alloy" --arg tag "$TAG" '{commands: [
             "set -eu",
             "cd /opt/webapp1",
             "echo \($compose) | base64 -d > docker-compose.yml",
             "echo \($caddy) | base64 -d > Caddyfile",
+            "echo \($alloy) | base64 -d > config.alloy",
             "sed -i \"s/^IMAGE_TAG=.*/IMAGE_TAG=\($tag)/\" .env",
             "docker compose pull --quiet",
             "docker compose up -d --remove-orphans",
             "docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true",
+            "docker compose restart alloy || true",
             "docker image prune -af --filter until=168h"
           ]}' > params.json
 

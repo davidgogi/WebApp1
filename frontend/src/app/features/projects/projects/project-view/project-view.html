@@ -310,25 +310,36 @@
         </div>
       }
       @case ('tasks') {
-        <div class="pill-tabs pv-switch">
-          <button
-            type="button"
-            class="pill-tabs__tab"
-            [class.pill-tabs__tab--active]="tasksView() === 'table'"
-            (click)="tasksView.set('table')"
-          >
-            {{ 'Table' | t }}
-          </button>
-          <button
-            type="button"
-            class="pill-tabs__tab"
-            [class.pill-tabs__tab--active]="tasksView() === 'board'"
-            (click)="tasksView.set('board')"
-          >
-            {{ 'Board' | t }}
-          </button>
+        <div class="pv-tasks-bar">
+          <div class="pill-tabs pv-switch">
+            <button
+              type="button"
+              class="pill-tabs__tab"
+              [class.pill-tabs__tab--active]="tasksView() === 'table'"
+              (click)="tasksView.set('table')"
+            >
+              {{ 'Table' | t }}
+            </button>
+            <button
+              type="button"
+              class="pill-tabs__tab"
+              [class.pill-tabs__tab--active]="tasksView() === 'board'"
+              (click)="tasksView.set('board')"
+            >
+              {{ 'Board' | t }}
+            </button>
+          </div>
+          @if (tasksView() === 'table' && p.canEdit) {
+            <button type="button" class="button button--secondary" (click)="addTaskStage()">
+              + {{ 'Stage' | t }}
+            </button>
+          }
         </div>
-        <section class="pv-card pv-empty">{{ 'No tasks on this project yet' | t }}</section>
+        @if (tasksView() === 'table') {
+          <app-task-stages [project]="p" (changed)="updated($event)" />
+        } @else {
+          <section class="pv-card pv-empty">{{ 'No tasks on this project yet' | t }}</section>
+        }
       }
       @case ('timeline') {
         <app-project-stages [project]="p" (changed)="updated($event)" />

@@ -68,6 +68,7 @@ export interface Project {
   assistants: ProjectPerson[];
   members: ProjectMember[];
   stages: ProjectStage[];
+  taskStages: TaskStage[];
   status: ProjectStatus;
   priority: ProjectPriority;
   startDate: string;
@@ -117,6 +118,25 @@ export interface ProjectStage {
   ruled: boolean;
   startNote: StageNote | null;
   endNote: StageNote | null;
+}
+
+export interface TaskStage {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  afterStageId: string | null;
+  afterDays: number | null;
+  durationDays: number | null;
+}
+
+export interface TaskStagePayload {
+  name: string;
+  startDate: string | null;
+  afterStageId: string | null;
+  afterDays: number | null;
+  endDate: string | null;
+  durationDays: number | null;
 }
 
 export interface ProjectOptions {

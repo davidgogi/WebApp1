@@ -66,6 +66,16 @@ export interface ProjectStageView {
   endNote: StageNote | null;
 }
 
+export interface ProjectTaskStageView {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  afterStageId: string | null;
+  afterDays: number | null;
+  durationDays: number | null;
+}
+
 export interface ProjectHistoryEntry {
   id: string;
   createdAt: Date;
@@ -90,6 +100,7 @@ export interface ProjectView {
   assistants: ProjectPerson[];
   members: ProjectMemberView[];
   stages: ProjectStageView[];
+  taskStages: ProjectTaskStageView[];
   status: ProjectStatus;
   priority: ProjectPriority;
   startDate: string;
@@ -137,6 +148,7 @@ const RELATIONS = {
   request: true,
   projectType: true,
   stages: true,
+  taskStages: true,
   client: true,
   initiator: true,
   manager: true,
@@ -725,7 +737,7 @@ export class ProjectsService {
     return this.isAdmin(actor) || (isAtLeast(actor, UserRole.MANAGER) && this.runs(actor, project));
   }
 
-  private async findEditable(actor: AuthUser, id: string): Promise<Project> {
+  async findEditable(actor: AuthUser, id: string): Promise<Project> {
     const project = await this.findEntity(actor, id);
     if (!this.canEdit(actor, project)) {
       throw new ForbiddenException('Your role cannot do this');
@@ -948,6 +960,17 @@ export class ProjectsService {
           role: member.role,
         })),
       stages: this.stageViews(project),
+      taskStages: [...(project.taskStages ?? [])]
+        .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())
+        .map(({ id, name, startDate, endDate, afterStageId, afterDays, durationDays }) => ({
+          id,
+          name,
+          startDate,
+          endDate,
+          afterStageId,
+          afterDays,
+          durationDays,
+        })),
       status: project.status,
       priority: project.priority,
       startDate: project.startDate,

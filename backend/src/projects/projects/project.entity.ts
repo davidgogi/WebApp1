@@ -21,6 +21,7 @@ import { ProjectType } from '../types/project-type.entity.js';
 import { ProjectAssistant } from './project-assistant.entity.js';
 import { ProjectMember } from './project-member.entity.js';
 import { ProjectStage } from './project-stage.entity.js';
+import { ProjectTaskStage } from './project-task-stage.entity.js';
 import { ProjectPriority } from './project-priority.enum.js';
 import { ProjectStatus } from './project-status.enum.js';
 
@@ -107,6 +108,9 @@ export class Project extends TenantEntity {
 
   @OneToMany(() => ProjectStage, (stage) => stage.project)
   stages?: Relation<ProjectStage[]>;
+
+  @OneToMany(() => ProjectTaskStage, (stage) => stage.project)
+  taskStages?: Relation<ProjectTaskStage[]>;
 
   @Column({ type: 'enum', enum: ProjectStatus, enumName: 'project_status', default: ProjectStatus.PLANNED })
   status!: ProjectStatus;

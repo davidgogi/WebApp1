@@ -784,4 +784,10 @@ export const RU: Record<string, string> = {
   "Enter a valid date": "Введите правильную дату",
   "The chosen stage has no end": "У выбранного этапа нет окончания",
   "Choose how the stage starts first": "Сначала выберите, когда начинается этап",
+  "Enter the duration, from 1 to 365 days": "Введите длительность, от 1 до 365 дней",
+  "Choose one of the stages above": "Выберите один из этапов выше",
+  "Enter the end date": "Введите дату окончания",
+  "The list of stages changed. Reload the page": "Список этапов изменился. Обновите страницу",
+  "A stage can't move above the stage it comes after": "Этап нельзя переместить выше этапа, после которого он начинается",
+  "Something went wrong on our side. Code: {code}": "У нас произошла ошибка. Код: {code}",
 };

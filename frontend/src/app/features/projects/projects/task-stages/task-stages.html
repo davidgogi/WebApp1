@@ -1,0 +1,319 @@
+<div class="ts-table" role="table">
+  @for (stage of stages(); track stage.id) {
+    <div
+      class="ts-row"
+      role="row"
+      [class.ts-row--dragging]="dragging() === stage.id"
+      (dragover)="dragOver($event, stage)"
+      (drop)="$event.preventDefault()"
+    >
+      <span
+        class="ts-grip"
+        [attr.draggable]="!readOnly()"
+        [attr.title]="readOnly() ? null : ('Drag to reorder' | t)"
+        (dragstart)="dragStart($event, stage)"
+        (dragend)="dragEnd()"
+      >
+        @if (!readOnly()) {
+          <lucide-icon [img]="GripIcon" [size]="14"></lucide-icon>
+        }
+      </span>
+      <button
+        type="button"
+        class="ts-caret"
+        [attr.aria-expanded]="expanded().has(stage.id)"
+        [attr.aria-label]="(expanded().has(stage.id) ? 'Collapse' : 'Expand') | t"
+        (click)="toggle(stage)"
+      >
+        <lucide-icon [img]="expanded().has(stage.id) ? OpenIcon : ClosedIcon" [size]="14"></lucide-icon>
+      </button>
+      <button type="button" class="ts-name" (click)="openStage(stage)">{{ stage.name }}</button>
+      <div class="ts-dates">
+        <span class="ts-period">
+          {{ stage.startDate | date: 'dd.MM.yyyy' }} – {{ stage.endDate | date: 'dd.MM.yyyy' }}
+          @if (outside(stage)) {
+            <span class="ts-warning" tabindex="0" [attr.data-tip]="'Stage dates go beyond the project dates' | t">
+              <lucide-icon [img]="WarningIcon" [size]="14"></lucide-icon>
+            </span>
+          }
+        </span>
+        @if (previous(stage); as before) {
+          <span class="ts-note">
+            @if (laterThanRule(stage)) {
+              {{
+                (stage.afterDays === 1 ? 'No earlier than 1 day after "{name}" ends' : 'No earlier than {days} days after "{name}" ends')
+                  | t: { days: stage.afterDays, name: before.name }
+              }}
+            } @else {
+              {{
+                (stage.afterDays === 1 ? '1 day after "{name}" ends' : '{days} days after "{name}" ends')
+                  | t: { days: stage.afterDays, name: before.name }
+              }}
+            }
+          </span>
+        }
+      </div>
+      @if (!readOnly()) {
+        <div class="ts-menu">
+          <button
+            type="button"
+            class="ts-menu__button"
+            [attr.aria-label]="'Actions' | t"
+            (click)="openMenu($event, stage)"
+          >
+            <lucide-icon [img]="MenuIcon" [size]="16"></lucide-icon>
+          </button>
+          @if (menuFor() === stage.id) {
+            <div class="ts-menu__list" role="menu" (click)="$event.stopPropagation()">
+              <button type="button" role="menuitem" (click)="openStage(stage)">{{ 'Edit' | t }}</button>
+              <button type="button" role="menuitem" class="ts-menu__danger" (click)="askDelete(stage)">
+                {{ 'Delete' | t }}
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+    @if (expanded().has(stage.id)) {
+      <div class="ts-tasks">{{ 'No tasks in this stage yet' | t }}</div>
+    }
+  } @empty {
+    <div class="ts-empty">{{ 'No stages yet' | t }}</div>
+  }
+  @if (!readOnly()) {
+    <button type="button" class="ts-add" (click)="startAdd()">+ {{ 'Add stage' | t }}</button>
+  }
+</div>
+@if (dragBlocked()) {
+  <p class="field-error">{{ "A stage can't move above the stage it comes after" | t }}</p>
+}
+
+@if (formOpen()) {
+  <app-modal
+    [open]="true"
+    [title]="(readOnly() ? 'Stage' : editingId() ? 'Edit stage' : 'New stage') | t"
+    (closed)="closeForm()"
+  >
+    <form class="ts-form" (ngSubmit)="save()">
+      <fieldset class="ts-fieldset" [disabled]="readOnly() || busy()">
+        <div class="field">
+          <label for="taskStageName">{{ 'Stage' | t }} <span class="required-mark">*</span></label>
+          <input
+            id="taskStageName"
+            name="name"
+            class="text-input"
+            maxlength="100"
+            [class.invalid]="problem('name')"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+          />
+          @if (problem('name'); as message) {
+            <span class="field-error">{{ message | t }}</span>
+          }
+        </div>
+
+        <div class="ts-sides">
+          <div class="ts-side">
+            <div class="ts-side__head">
+              <span class="ts-side__title">{{ 'Start' | t }}</span>
+              <div class="ts-switch">
+                <button
+                  type="button"
+                  [class.ts-switch--active]="startMode() === 'date'"
+                  (click)="setStartMode('date')"
+                >
+                  {{ 'Date' | t }}
+                </button>
+                @if (stagesAbove().length || startMode() === 'after') {
+                  <button
+                    type="button"
+                    [class.ts-switch--active]="startMode() === 'after'"
+                    (click)="setStartMode('after')"
+                  >
+                    {{ 'After the previous stage' | t }}
+                  </button>
+                }
+              </div>
+            </div>
+            @if (startMode() === 'date') {
+              <div class="field">
+                <label for="taskStageStart">{{ 'Date' | t }} <span class="required-mark">*</span></label>
+                <input
+                  id="taskStageStart"
+                  name="startDate"
+                  type="date"
+                  class="text-input"
+                  [class.invalid]="problem('startDate')"
+                  [ngModel]="startDate()"
+                  (ngModelChange)="startDate.set($event)"
+                />
+                @if (problem('startDate'); as message) {
+                  <span class="field-error">{{ message | t }}</span>
+                }
+              </div>
+            } @else {
+              <div class="ts-pair">
+                <div class="field">
+                  <label for="taskStageAfter">{{ 'Previous stage' | t }} <span class="required-mark">*</span></label>
+                  <select
+                    id="taskStageAfter"
+                    name="afterStageId"
+                    class="text-input"
+                    [class.invalid]="problem('afterStage')"
+                    [ngModel]="afterStageId()"
+                    (ngModelChange)="afterStageId.set($event)"
+                  >
+                    <option value="">{{ 'Choose the stage' | t }}</option>
+                    @for (option of stagesAbove(); track option.id) {
+                      <option [value]="option.id">{{ option.name }}</option>
+                    }
+                  </select>
+                  @if (problem('afterStage'); as message) {
+                    <span class="field-error">{{ message | t }}</span>
+                  }
+                </div>
+                <div class="field ts-days">
+                  <label for="taskStageAfterDays">{{ 'Days' | t }} <span class="required-mark">*</span></label>
+                  <span class="ts-suffix">
+                    <input
+                      id="taskStageAfterDays"
+                      name="afterDays"
+                      type="number"
+                      min="0"
+                      max="365"
+                      class="text-input"
+                      [class.invalid]="problem('afterDays')"
+                      [ngModel]="afterDays()"
+                      (ngModelChange)="afterDays.set($event)"
+                    />
+                    <span>{{ 'days' | t }}</span>
+                  </span>
+                </div>
+              </div>
+              @if (problem('afterDays'); as message) {
+                <span class="field-error">{{ message | t }}</span>
+              }
+            }
+            <span class="ts-result">
+              {{ 'Start' | t }}: {{ computedStart() ? (computedStart() | date: 'dd.MM.yyyy') : '—' }}
+            </span>
+          </div>
+
+          <div class="ts-side">
+            <div class="ts-side__head">
+              <span class="ts-side__title">{{ 'End' | t }}</span>
+              <div class="ts-switch">
+                <button type="button" [class.ts-switch--active]="endMode() === 'date'" (click)="setEndMode('date')">
+                  {{ 'Date' | t }}
+                </button>
+                <button
+                  type="button"
+                  [class.ts-switch--active]="endMode() === 'duration'"
+                  (click)="setEndMode('duration')"
+                >
+                  {{ 'Duration' | t }}
+                </button>
+              </div>
+            </div>
+            @if (endMode() === 'date') {
+              <div class="field">
+                <label for="taskStageEnd">{{ 'Date' | t }} <span class="required-mark">*</span></label>
+                <input
+                  id="taskStageEnd"
+                  name="endDate"
+                  type="date"
+                  class="text-input"
+                  [class.invalid]="problem('endDate')"
+                  [ngModel]="endDate()"
+                  (ngModelChange)="endDate.set($event)"
+                />
+                @if (problem('endDate'); as message) {
+                  <span class="field-error">{{ message | t }}</span>
+                }
+              </div>
+            } @else {
+              <div class="field">
+                <label for="taskStageDuration">{{ 'Days' | t }} <span class="required-mark">*</span></label>
+                <span class="ts-suffix">
+                  <input
+                    id="taskStageDuration"
+                    name="durationDays"
+                    type="number"
+                    min="1"
+                    max="365"
+                    class="text-input"
+                    [class.invalid]="problem('duration')"
+                    [ngModel]="durationDays()"
+                    (ngModelChange)="durationDays.set($event)"
+                  />
+                  <span>{{ 'days' | t }}</span>
+                </span>
+                @if (problem('duration'); as message) {
+                  <span class="field-error">{{ message | t }}</span>
+                }
+              </div>
+            }
+            <span class="ts-result">
+              {{ 'End' | t }}: {{ computedEnd() ? (computedEnd() | date: 'dd.MM.yyyy') : '—' }}
+            </span>
+          </div>
+        </div>
+      </fieldset>
+
+      @if (error()) {
+        <p class="field-error">{{ error() | t }}</p>
+      }
+      <div class="ts-actions">
+        @if (readOnly()) {
+          <button type="button" class="button button--secondary" (click)="closeForm()">{{ 'Close' | t }}</button>
+        } @else {
+          <button type="button" class="button button--secondary" [disabled]="busy()" (click)="closeForm()">
+            {{ 'Cancel' | t }}
+          </button>
+          <button type="submit" class="button button--primary" [disabled]="busy()">{{ 'Save' | t }}</button>
+        }
+      </div>
+    </form>
+  </app-modal>
+}
+
+@if (deleting(); as stage) {
+  <app-modal [open]="true" [title]="'Delete stage' | t" (closed)="deleting.set(null)">
+    <div class="ts-form">
+      <p>{{ 'Stage "{name}" will be deleted.' | t: { name: stage.name } }}</p>
+      @if (dependents().length) {
+        <div class="ts-alert">
+          <lucide-icon [img]="WarningIcon" [size]="14"></lucide-icon>
+          <span>
+            {{
+              "These stages depend on it: {names}. Their previous-stage rule will be removed; the dates won't change."
+                | t: { names: dependents().map(quoted).join(', ') }
+            }}
+          </span>
+        </div>
+      }
+      @if (deleteError()) {
+        <p class="field-error">{{ deleteError() | t }}</p>
+      }
+      <div class="ts-actions">
+        <button type="button" class="button button--secondary" [disabled]="busy()" (click)="deleting.set(null)">
+          {{ 'Cancel' | t }}
+        </button>
+        <button type="button" class="button button--danger-outline" [disabled]="busy()" (click)="confirmDelete()">
+          {{ 'Delete' | t }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+}
+
+<div class="ts-toasts" aria-live="polite">
+  @for (toast of toasts(); track toast.id) {
+    <div class="ts-toast" role="status">
+      <span>✓ {{ toast.text }}</span>
+      <button type="button" [attr.aria-label]="'Close' | t" (click)="dismiss(toast.id)">
+        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+      </button>
+    </div>
+  }
+</div>

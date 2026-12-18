@@ -1,6 +1,28 @@
+# One JSON line per API call or failed request. $request_id is also sent to the backend, so one id finds both lines.
+map $status $log_level {
+  ~^5 error;
+  ~^4 warn;
+  default log;
+}
+# Without the query string: it can hold personal data.
+map $request_uri $log_path {
+  "~^(?<path_only>[^?]*)" $path_only;
+}
+map "$status $log_path" $log_this {
+  "~^[45]" 1;
+  "~ /api/health" 0;
+  "~ /api/" 1;
+  default 0;
+}
+log_format json_line escape=json
+  '{"timestamp":"$time_iso8601","level":"$log_level","requestId":"$request_id",'
+  '"method":"$request_method","path":"$log_path","status":$status,'
+  '"seconds":$request_time,"bytesIn":$request_length,"upstreamStatus":"$upstream_status"}';
+
 server {
   listen 80;
   root /usr/share/nginx/html;
+  access_log /dev/stdout json_line if=$log_this;
 
   # Excel imports are up to 5 MB.
   client_max_body_size 6m;
@@ -12,6 +34,9 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_hide_header X-Request-Id;
+    add_header X-Request-Id $request_id always;
     # RS waybill lists can take up to 90 s.
     proxy_read_timeout 120s;
   }

@@ -11,11 +11,13 @@ import { ProjectsService } from './projects.service.js';
 import { ProjectTypesSubmodule } from '../types/project-types.module.js';
 import { ProjectTemplatesSubmodule } from '../templates/project-templates.module.js';
 import { ProjectStage } from './project-stage.entity.js';
+import { ProjectTaskStage } from './project-task-stage.entity.js';
+import { TaskStagesService } from './task-stages.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project, ProjectAssistant, ProjectMember, ProjectStage, Counterparty, Employee]), CounterpartiesModule, ProjectTypesSubmodule, ProjectTemplatesSubmodule],
+  imports: [TypeOrmModule.forFeature([Project, ProjectAssistant, ProjectMember, ProjectStage, ProjectTaskStage, Counterparty, Employee]), CounterpartiesModule, ProjectTypesSubmodule, ProjectTemplatesSubmodule],
   controllers: [ProjectsController],
-  providers: [ProjectsService],
+  providers: [ProjectsService, TaskStagesService],
   exports: [ProjectsService],
 })
 export class ProjectsSubmodule {}

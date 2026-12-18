@@ -11,6 +11,7 @@ import { AuthService } from './auth.service.js';
 import { AuthUser } from './auth-user.js';
 import { ACCESS_MODULE, AccessModule, IS_PUBLIC, ROLES } from './decorators.js';
 import { UserRole } from './user-role.enum.js';
+import { currentRequest } from '../common/logging/request-context.js';
 import { scopeTo } from '../database/tenant-scope.js';
 
 @Injectable()
@@ -38,6 +39,11 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Please log in');
     }
     scopeTo(user);
+    const logged = currentRequest();
+    if (logged) {
+      logged.user = user.username;
+      logged.companyId = user.companyId;
+    }
 
     const module = this.reflector.getAllAndOverride<AccessModule | undefined>(
       ACCESS_MODULE,

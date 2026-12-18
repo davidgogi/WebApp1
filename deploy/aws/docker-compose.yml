@@ -1,9 +1,17 @@
 name: webapp1
 
+# Without a limit, container logs grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: webapp1
       POSTGRES_USER: postgres
@@ -18,6 +26,7 @@ services:
   backend:
     image: ${REGISTRY}/webapp1-backend:${IMAGE_TAG}
     restart: unless-stopped
+    logging: *logging
     env_file: .env
     environment:
       DB_HOST: db
@@ -31,6 +40,7 @@ services:
   frontend:
     image: ${REGISTRY}/webapp1-frontend:${IMAGE_TAG}
     restart: unless-stopped
+    logging: *logging
     environment:
       BACKEND_URL: http://backend:3000
     depends_on:
@@ -39,6 +49,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"
@@ -49,7 +60,26 @@ services:
       - caddy-data:/data
       - caddy-config:/config
 
+  # Sends every container's log to Loki. Starts only with COMPOSE_PROFILES=monitoring in .env.
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    environment:
+      GOMEMLIMIT: 200MiB
+      LOKI_URL: ${LOKI_URL:-}
+      LOKI_USER: ${LOKI_USER:-}
+      LOKI_TOKEN: ${LOKI_TOKEN:-}
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+
 volumes:
+  alloy-data:
   db-data:
   caddy-data:
   caddy-config:

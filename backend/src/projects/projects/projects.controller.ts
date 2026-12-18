@@ -1,19 +1,23 @@
 import { Counterparty } from '../../counterparties/counterparty.entity.js';
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Lang, type Language } from '../../common/i18n/translate.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { ADMIN_ROLES, atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
 import { CreateCounterpartyDto } from '../../counterparties/dto/counterparty.dto.js';
-import { AddMemberDto, CreateProjectDto, ProjectStageDto, UpdateProjectDto } from './dto/project.dto.js';
+import { AddMemberDto, CreateProjectDto, ProjectStageDto, TaskStageDto, TaskStageOrderDto, UpdateProjectDto } from './dto/project.dto.js';
+import { TaskStagesService } from './task-stages.service.js';
 import { ProjectHistoryEntry, ProjectOptions, ProjectView, ProjectsService } from './projects.service.js';
 
 @Controller('projects')
 @Access(AppModuleName.PROJECTS)
 @Roles(...atLeast(UserRole.VIEWER))
 export class ProjectsController {
-  constructor(private readonly projectsService: ProjectsService) {}
+  constructor(
+    private readonly projectsService: ProjectsService,
+    private readonly taskStages: TaskStagesService,
+  ) {}
 
   @Get()
   list(
@@ -94,6 +98,47 @@ export class ProjectsController {
     @Param('stageId', ParseUUIDPipe) stageId: string,
   ): Promise<ProjectView> {
     return this.projectsService.removeStage(user, id, stageId);
+  }
+
+  @Post(':id/task-stages')
+  @Roles(...atLeast(UserRole.MANAGER))
+  addTaskStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TaskStageDto,
+  ): Promise<ProjectView> {
+    return this.taskStages.add(user, id, dto);
+  }
+
+  @Put(':id/task-stages/order')
+  @Roles(...atLeast(UserRole.MANAGER))
+  orderTaskStages(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TaskStageOrderDto,
+  ): Promise<ProjectView> {
+    return this.taskStages.order(user, id, dto.ids);
+  }
+
+  @Patch(':id/task-stages/:stageId')
+  @Roles(...atLeast(UserRole.MANAGER))
+  updateTaskStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('stageId', ParseUUIDPipe) stageId: string,
+    @Body() dto: TaskStageDto,
+  ): Promise<ProjectView> {
+    return this.taskStages.update(user, id, stageId, dto);
+  }
+
+  @Delete(':id/task-stages/:stageId')
+  @Roles(...atLeast(UserRole.MANAGER))
+  removeTaskStage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('stageId', ParseUUIDPipe) stageId: string,
+  ): Promise<ProjectView> {
+    return this.taskStages.remove(user, id, stageId);
   }
 
   @Post()

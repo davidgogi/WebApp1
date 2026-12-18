@@ -784,4 +784,10 @@ export const KA: Record<string, string> = {
   "Enter a valid date": "შეიყვანეთ სწორი თარიღი",
   "The chosen stage has no end": "ამ ეტაპს დასრულება არ აქვს",
   "Choose how the stage starts first": "ჯერ აირჩიეთ, როდის იწყება ეტაპი",
+  "Enter the duration, from 1 to 365 days": "შეიყვანეთ ხანგრძლივობა, 1-დან 365 დღემდე",
+  "Choose one of the stages above": "აირჩიეთ ზემოთ მოცემული ეტაპებიდან ერთ-ერთი",
+  "Enter the end date": "შეიყვანეთ დასრულების თარიღი",
+  "The list of stages changed. Reload the page": "ეტაპების სია შეიცვალა. განაახლეთ გვერდი",
+  "A stage can't move above the stage it comes after": "ეტაპი ვერ გადავა იმ ეტაპის ზემოთ, რომლის შემდეგაც იწყება",
+  "Something went wrong on our side. Code: {code}": "ჩვენს მხარეს შეცდომა მოხდა. კოდი: {code}",
 };

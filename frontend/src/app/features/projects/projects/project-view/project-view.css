@@ -338,6 +338,12 @@ button.pj-badge:hover {
   align-self: start;
 }
 
+.pv-tasks-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .pv-empty {
   padding: 40px 16px;
   color: var(--ink-strong);

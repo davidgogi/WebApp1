@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ClientErrorsController } from './common/logging/client-errors.controller.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import {
@@ -62,7 +63,7 @@ import { ProjectsModule } from './projects/projects.module.js';
     WmsModule,
     StoreModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, ClientErrorsController],
   providers: [AppService],
 })
 export class AppModule {}
