@@ -132,11 +132,21 @@ jobs:
             sleep 1
           done
 
-      - name: Check the log collector's config
+      - name: Check the server's Compose files
+        working-directory: deploy/aws
+        env:
+          REGISTRY: registry
+          IMAGE_TAG: tag
+          DOMAIN: localhost
+          DB_PASSWORD: check
         run: |
-          image=$(sed -n 's/^ *image: \(grafana\/alloy:.*\)$/\1/p' deploy/aws/docker-compose.yml)
-          docker run --rm -e LOKI_URL=http://loki -e LOKI_USER=u -e LOKI_TOKEN=t \
-            -v "$PWD/deploy/aws/config.alloy:/config.alloy:ro" "$image" validate /config.alloy
+          set -euo pipefail
+          touch .env
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.cloudwatch.yml config --format json \
+            | jq -e '.services
+                | ([.backend, .frontend, .caddy] | all(.logging.driver == "awslogs" and (.logging.options | has("max-size") | not)))
+                  and .db.logging.driver == "json-file"'
 
       - name: Log in to AWS
         uses: aws-actions/configure-aws-credentials@v4
@@ -174,18 +184,17 @@ jobs:
           set -euo pipefail
           compose=$(base64 -w0 deploy/aws/docker-compose.yml)
           caddy=$(base64 -w0 deploy/aws/Caddyfile)
-          alloy=$(base64 -w0 deploy/aws/config.alloy)
-          jq -n --arg compose "$compose" --arg caddy "$caddy" --arg alloy "$alloy" --arg tag "$TAG" '{commands: [
+          cloudwatch=$(base64 -w0 deploy/aws/docker-compose.cloudwatch.yml)
+          jq -n --arg compose "$compose" --arg caddy "$caddy" --arg cloudwatch "$cloudwatch" --arg tag "$TAG" '{commands: [
             "set -eu",
             "cd /opt/webapp1",
             "echo \($compose) | base64 -d > docker-compose.yml",
             "echo \($caddy) | base64 -d > Caddyfile",
-            "echo \($alloy) | base64 -d > config.alloy",
+            "echo \($cloudwatch) | base64 -d > docker-compose.cloudwatch.yml",
             "sed -i \"s/^IMAGE_TAG=.*/IMAGE_TAG=\($tag)/\" .env",
             "docker compose pull --quiet",
             "docker compose up -d --remove-orphans",
             "docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true",
-            "docker compose restart alloy || true",
             "docker image prune -af --filter until=168h"
           ]}' > params.json
 

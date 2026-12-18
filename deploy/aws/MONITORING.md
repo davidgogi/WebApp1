@@ -10,57 +10,107 @@
 | Browser errors | JavaScript errors of logged-in users are sent to `POST /client-errors` and logged with the context `Browser`. |
 | nginx log | One JSON line per API call or failed request, including those that never reached the backend. |
 | Health | `/health/live` = the backend runs. `/health/ready` and `/health` = the database also answers, within 2 seconds. |
-| Alloy | Reads all container logs and sends them to Loki, where Grafana searches them. |
+| CloudWatch | Docker sends the backend, nginx and Caddy logs to the CloudWatch log group `webapp1`, one log stream each. The database log stays on the server (`docker compose logs db`), so the database can start without CloudWatch. |
 
 Never logged: request bodies, passwords, tokens, query strings.
 
 ## Setup (once)
 
-1. Check for free memory on the server with `free -h`. Alloy is limited to 256 MB; with less than about 300 MB "available", use a bigger instance first.
-2. Create a free Grafana Cloud account, in an EU region. Usernames and error texts will be stored there.
-3. In the Grafana Cloud portal, open your stack's **Loki** details. Note the URL and the user (a number), and create a token that may write logs (`logs:write`).
-4. Deploy this version. Nothing is sent yet.
-5. On the server, add to `/opt/webapp1/.env`:
+Keep this order. With CloudWatch switched on, Docker refuses to start a container if it can't reach the log group, so the permission comes first and step 4 proves it works.
+
+1. **Log group.** AWS console, region Stockholm (eu-north-1) → CloudWatch → Log groups → Create log group. Name `webapp1`, retention 1 month. (The default, "Never expire", keeps and bills everything forever.)
+2. **Permission.** IAM → Roles → `WebApp1` → Add permissions → Create inline policy → JSON. Use your account ID without dashes, and name the policy `write-logs`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+         "Resource": "arn:aws:logs:eu-north-1:<account id>:log-group:webapp1:*"
+       }
+     ]
+   }
+   ```
+
+3. **Deploy this version** (push, as usual). Logs still stay on the server.
+4. **Test the permission** on the server, without touching the app:
+
+   ```bash
+   docker run --rm --log-driver awslogs --log-opt awslogs-region=eu-north-1 \
+     --log-opt awslogs-group=webapp1 --log-opt awslogs-stream=test \
+     postgres:16-alpine echo hello
+   ```
+
+   Continue only if it prints `hello` with no error, and the log group has a stream `test` with that line. After `AccessDeniedException`, wait a minute and try again, then check the policy.
+5. **Switch it on.** Add this line to `/opt/webapp1/.env`:
 
    ```
-   COMPOSE_PROFILES=monitoring
-   LOKI_URL=https://<your loki host>/loki/api/v1/push
-   LOKI_USER=<the number>
-   LOKI_TOKEN=<the token>
+   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudwatch.yml
    ```
 
-6. Start it and look for errors:
+   Then start it. The site is down for a few seconds:
 
    ```bash
    cd /opt/webapp1
    docker compose up -d
-   docker compose logs --tail 30 alloy
+   docker compose ps
    ```
 
-7. In Grafana → Explore → your Loki data source, run `{app="webapp1"}`. Log lines should appear within a minute.
+6. Use the site a little. The log group should now have the streams `backend`, `frontend` and `caddy`.
+
+**To switch it off:** delete the `COMPOSE_FILE` line and run `docker compose up -d`.
 
 ### Alerts
 
-- **Errors:** an alert rule with the query below, condition "above 0", treating "no data" as normal, sent to your email.
+**Errors**
 
-  ```
-  sum(count_over_time({app="webapp1", service="backend", level="error"}[5m]))
-  ```
+1. Log group `webapp1` → Metric filters → Create metric filter. Pattern `{ $.level = "error" }`, namespace `WebApp1`, metric name `Errors`, metric value `1`.
+2. Select the filter → Create alarm. Statistic Sum, period 5 minutes, Greater/Equal 1, missing data treated as **good**.
+3. Notification: create a new SNS topic with your email. AWS then emails you a confirmation link; until you click it, no alert arrives.
 
-- **Site down:** an uptime check from outside the server on `https://webapp1.flightsguide.org/api/health`. If the whole server dies, it can't report that itself.
+One failed request can count as two errors, because nginx and the backend both log it.
+
+**Site down**
+
+A dead server sends no logs, so the alarm above stays quiet. Something outside the server has to open `https://webapp1.flightsguide.org/api/health` regularly: a Route 53 health check (AWS, a paid extra) or a free uptime-checking website.
 
 ## Searches
 
+CloudWatch → Logs Insights, log group `webapp1`. **Set the time range at the top right first**: the default is short, and a wrong range looks like "no logs". Logs take a few seconds to arrive.
+
+Everything about one request:
+
 ```
-{app="webapp1"} |= "a1f3c2d4"                                   everything about one request
-{app="webapp1", service="backend", level="error"}              all errors
-{app="webapp1", service="backend"} | json | user="admin.demo"  what one user did
-{app="webapp1", service="backend"} | json | ms > 2000          slow requests
-{app="webapp1", service="backend"} | json | context="Browser"  JavaScript errors
-{app="webapp1", service="frontend"} | json | status >= 400     failures as nginx saw them
+fields @timestamp, @logStream, level, status, message, @message
+| filter @message like "a1f3c2d4"
+| sort @timestamp asc
 ```
 
-Without Grafana, on the server: `docker compose logs backend frontend | grep a1f3c2d4`
+For the searches below, replace the `filter` line and use `sort @timestamp desc`:
+
+```
+| filter @logStream = "backend" and level = "error"          all errors
+| filter @logStream = "backend" and user = "admin.demo"      what one user did
+| filter @logStream = "backend" and ms > 2000                slow requests
+| filter @logStream = "backend" and context = "Browser"      JavaScript errors
+| filter @logStream = "frontend" and status >= 400           failures as nginx saw them
+```
+
+The text on the right is an explanation, not part of the query.
+
+Which pages fail most:
+
+```
+filter @logStream = "frontend" and status >= 400
+| stats count(*) as failures by path, status
+| sort failures desc
+```
+
+To watch logs arrive live, use CloudWatch → Live Tail. It is billed per minute after a free allowance, so close it when you're done.
+
+On the server, `docker compose logs backend frontend | grep a1f3c2d4` still works.
 
 ## Practice
 
@@ -116,7 +166,7 @@ It undoes itself after 90 seconds. Open the projects page meanwhile. Wait on one
 
 <details><summary>Answer</summary>
 
-There is no error. The `ms > 2000` search finds the request: 200 with a huge `ms` for the tab that waited, 499 (the user gave up) for the closed one. During the lock, this shows who is waiting and who blocks them:
+There is no error. The slow requests search finds the request: 200 with a huge `ms` for the tab that waited, 499 (the user gave up) for the closed one. During the lock, this shows who is waiting and who blocks them:
 
 ```sql
 SELECT pid, pg_blocking_pids(pid) AS blocked_by, state, query FROM pg_stat_activity WHERE datname = 'webapp1';
@@ -147,7 +197,7 @@ setTimeout(() => { throw new Error('Practice error') })
 
 <details><summary>Answer</summary>
 
-No request failed, so there is no code and no 4xx / 5xx. The `context="Browser"` search shows the error with the user and the page.
+No request failed, so there is no code and no 4xx / 5xx. The JavaScript errors search shows the error with the user and the page.
 </details>
 
 ### 7. "I was working and suddenly got logged out"

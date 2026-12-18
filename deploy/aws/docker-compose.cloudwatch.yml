@@ -1,0 +1,30 @@
+services:
+  backend:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: webapp1
+        awslogs-stream: backend
+        mode: non-blocking
+        max-buffer-size: 4m
+
+  frontend:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: webapp1
+        awslogs-stream: frontend
+        mode: non-blocking
+        max-buffer-size: 4m
+
+  caddy:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: webapp1
+        awslogs-stream: caddy
+        mode: non-blocking
+        max-buffer-size: 4m

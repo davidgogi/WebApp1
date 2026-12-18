@@ -1521,9 +1521,12 @@ practice scenarios: `deploy/aws/MONITORING.md`.
   502 / 413); `core/error-reporter.ts` (the `ErrorHandler`) sends JavaScript errors of logged-in users to
   `POST /client-errors` (once per message, at most 20 per page load).
 - Health: `/health/live` (no database), `/health/ready` = `/health` (database, 2 s timeout).
-- nginx logs JSON for API calls and failures. `deploy/aws/`: container logs are capped (5 × 10 MB); `config.alloy`
-  sends them to Loki, only with `COMPOSE_PROFILES=monitoring` in the server's `.env`. `deploy-aws.yml` checks that one ID
-  is in both logs and validates the Alloy config.
+- nginx logs JSON for API calls and failures. `deploy/aws/`: container logs are capped (5 × 10 MB). **CloudWatch** (the
+  user's choice over Grafana Cloud, 2026-12-18): `docker-compose.cloudwatch.yml` switches backend, frontend and caddy to
+  Docker's `awslogs` driver (log group `webapp1`, one stream per service), only when the server's `.env` has
+  `COMPOSE_FILE=docker-compose.yml:docker-compose.cloudwatch.yml`. It is opt-in because a container with that driver won't
+  start without the log group and the role's permission; the database log stays local for the same reason.
+  `deploy-aws.yml` checks that one ID is in both logs and that the two Compose files merge correctly.
 - Known, left for the user to find (scenario 1): nginx allows 6 MB, counterparty files 10 MB.
 
 ## Git
