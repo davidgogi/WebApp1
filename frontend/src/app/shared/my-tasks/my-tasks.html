@@ -1,0 +1,65 @@
+<button type="button" class="button button--outline mt-button" (click)="show()">
+  <lucide-icon [img]="TasksIcon" [size]="14"></lucide-icon>
+  {{ 'My tasks' | t }}
+  <span class="mt-count">{{ count() }}</span>
+</button>
+
+@if (open()) {
+  <div class="mt-overlay" (click)="close()"></div>
+  <aside class="mt-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'My tasks' | t">
+    <header>
+      <h2>
+        {{ 'My tasks' | t }} <span>{{ count() }}</span>
+      </h2>
+      <button type="button" class="mt-close" [attr.aria-label]="'Close' | t" (click)="close()">
+        <lucide-icon [img]="XIcon" [size]="17"></lucide-icon>
+      </button>
+    </header>
+    <div class="mt-list">
+      @if (service.failed()) {
+        <p class="field-error">{{ 'Could not load your tasks.' | t }}</p>
+      }
+      @for (group of groups(); track group.label) {
+        <h3 [class.mt-late]="group.late">
+          {{ group.label | t }} <span>{{ group.tasks.length }}</span>
+        </h3>
+        @for (task of group.tasks; track task.id) {
+          <button type="button" class="mt-item" (click)="go(task)">
+            <span class="mt-text">
+              <strong>{{ task.name }}</strong>
+              @if (task.kind === 'subtask') {
+                <small>↳ {{ 'Subtask of: {name}' | t: { name: task.taskName } }}</small>
+              }
+              <small>{{ task.projectCode }} · {{ task.projectName }} · {{ task.stage ?? ('No stage' | t) }}</small>
+            </span>
+            <span class="mt-meta">
+              <span class="mt-line">
+                @if (task.priority; as priority) {
+                  <span class="task-flag task-flag--{{ priority }}">
+                    <lucide-icon [img]="FlagIcon" [size]="12"></lucide-icon>{{ priorityLabels[priority] | t }}
+                  </span>
+                }
+                <span [class.mt-late]="group.late">{{ task.dueDate ? (task.dueDate | date: 'dd.MM.yyyy') : '-' }}</span>
+                @if (task.kind === 'task') {
+                  <span class="task-badge task-badge--{{ task.status }}">{{ statusLabels[task.status] | t }}</span>
+                }
+              </span>
+              @if (group.late) {
+                <small class="mt-late">
+                  {{
+                    (daysLate(task) === 1 ? 'The deadline passed 1 day ago' : 'The deadline passed {days} days ago')
+                      | t: { days: daysLate(task) }
+                  }}
+                </small>
+              }
+            </span>
+          </button>
+        }
+      } @empty {
+        @if (service.tasks()) {
+          <p class="muted mt-none">{{ 'You have no open tasks' | t }}</p>
+        }
+      }
+    </div>
+  </aside>
+}

@@ -299,6 +299,8 @@ textarea {
 .shell-topbar {
   flex-shrink: 0;
   display: flex;
+  align-items: center;
+  gap: 12px;
   justify-content: flex-end;
   padding: 10px 20px 0;
 }
@@ -1252,10 +1254,14 @@ lucide-icon.search-input__icon {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  border: 0;
   border-radius: 8px;
+  padding: 6px 12px;
+  background: none;
   color: var(--ink);
+  font: inherit;
   font-weight: 500;
+  cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -1703,4 +1709,89 @@ lucide-icon.cell-arrow {
   margin: 4px 2px 0;
   font-size: 0.84rem;
   color: var(--ink-faint);
+}
+
+.task-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-sm);
+  padding: 1px 7px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.task-badge--in_progress {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.task-badge--in_progress::before {
+  background: var(--accent);
+}
+
+.task-badge--completed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.task-badge--completed::before {
+  background: var(--success);
+}
+
+.task-badge--cancelled {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.task-badge--cancelled::before {
+  background: var(--danger);
+}
+
+.task-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-strong);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task-flag--medium {
+  color: var(--warning-strong);
+}
+
+.task-flag--high {
+  color: #b91c1c;
+}
+
+.task-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.task-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(110px, 170px) 140px 105px 125px minmax(125px, 170px);
+  align-items: center;
 }

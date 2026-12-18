@@ -137,8 +137,9 @@ export class ProjectsController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('stageId', ParseUUIDPipe) stageId: string,
+    @Query('moveToStageId', new ParseUUIDPipe({ optional: true })) moveToStageId?: string,
   ): Promise<ProjectView> {
-    return this.taskStages.remove(user, id, stageId);
+    return this.taskStages.remove(user, id, stageId, moveToStageId);
   }
 
   @Post()

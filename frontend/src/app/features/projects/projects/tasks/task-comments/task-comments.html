@@ -1,0 +1,89 @@
+<h3 class="tc-title">
+  {{ 'Comments' | t }} <span>{{ comments()?.length ?? '' }}</span>
+</h3>
+<div class="tc-list">
+  @for (comment of comments(); track comment.id) {
+    <article class="tc-item">
+      <header>
+        <strong>{{ comment.authorName }}</strong>
+        <time>
+          {{ comment.createdAt | date: 'dd.MM.yyyy HH:mm' }}
+          @if (comment.editedAt) {
+            ({{ 'edited' | t }})
+          }
+        </time>
+        @if (comment.canEdit || comment.canDelete) {
+          <div class="tc-menu">
+            <button type="button" class="tc-more" [attr.aria-label]="'Actions' | t" (click)="openMenu($event, comment)">
+              <lucide-icon [img]="MenuIcon" [size]="14"></lucide-icon>
+            </button>
+            @if (menuFor() === comment.id) {
+              <div class="tc-menu__list" role="menu">
+                @if (comment.canEdit) {
+                  <button type="button" role="menuitem" (click)="startEdit(comment)">{{ 'Edit' | t }}</button>
+                }
+                @if (comment.canDelete) {
+                  <button type="button" role="menuitem" class="tc-danger" (click)="remove(comment)">{{ 'Delete' | t }}</button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </header>
+      @if (editing() === comment.id) {
+        <textarea
+          class="text-input tc-box"
+          rows="3"
+          maxlength="5000"
+          [attr.aria-label]="'Comment' | t"
+          [value]="editText()"
+          (input)="editText.set($any($event.target).value)"
+          (keydown.escape)="cancelEdit($event)"
+          (keydown.control.enter)="saveEdit()"
+        ></textarea>
+        <div class="tc-actions">
+          <button type="button" class="button button--secondary button--sm" (click)="editing.set(null)">{{ 'Cancel' | t }}</button>
+          <button type="button" class="button button--primary button--sm" [disabled]="!editText().trim() || busy()" (click)="saveEdit()">
+            {{ 'Save' | t }}
+          </button>
+        </div>
+      } @else {
+        <p>
+          @for (piece of pieces(comment.text); track $index) {<span [class.tc-mention]="piece.mention">{{ piece.text }}</span>}
+        </p>
+      }
+    </article>
+  } @empty {
+    @if (comments()) {
+      <p class="muted">{{ 'No comments yet' | t }}</p>
+    }
+  }
+</div>
+@if (error()) {
+  <p class="field-error">{{ error() }}</p>
+}
+@if (store.canComment()) {
+  <div class="tc-new">
+    @if (suggestions().length) {
+      <div class="tc-people">
+        @for (person of suggestions(); track person.id) {
+          <button type="button" (click)="insert(person)">{{ person.name }}</button>
+        }
+      </div>
+    }
+    <textarea
+      #box
+      rows="2"
+      maxlength="5000"
+      [attr.aria-label]="'Comment' | t"
+      [placeholder]="'Write a comment…' | t"
+      [value]="text()"
+      (input)="typed($event)"
+      (keydown.escape)="escape($event)"
+      (keydown.control.enter)="send()"
+    ></textarea>
+    <button type="button" class="button button--primary" [disabled]="!text().trim() || busy()" (click)="send()">
+      {{ 'Send' | t }}
+    </button>
+  </div>
+}

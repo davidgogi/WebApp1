@@ -1,0 +1,43 @@
+:host {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tt-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tt-search {
+  width: 190px;
+}
+
+.tt-select {
+  width: auto;
+  max-width: 170px;
+}
+
+.tt-on {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.tt-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.tt-empty {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 30px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  text-align: center;
+}

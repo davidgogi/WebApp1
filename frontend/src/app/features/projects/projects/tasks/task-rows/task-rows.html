@@ -1,0 +1,79 @@
+@for (task of tasks(); track task.id) {
+  <div
+    class="task-grid tr-row"
+    [class.tr-row--open]="store.selectedId() === task.id"
+    [class.tr-row--dragging]="store.dragging() === task.id"
+    [class.tr-row--link]="!store.canEdit()"
+    [attr.draggable]="store.canEdit() && !cancelled() && renaming() !== task.id"
+    (dragstart)="dragStart($event, task)"
+    (dragend)="store.dragging.set(null)"
+    (click)="rowClick(task)"
+  >
+    <div class="tr-name" [class.tr-name--edit]="store.canEdit()" (click)="rename($event, task)">
+      <div class="tr-name__text">
+        @if (renaming() === task.id) {
+          <input
+            class="text-input tr-input"
+            maxlength="200"
+            [id]="'task-name-' + task.id"
+            [value]="task.name"
+            [attr.aria-label]="'Task name' | t"
+            (blur)="saveName($event, task)"
+            (keydown.enter)="saveName($event, task)"
+            (keydown.escape)="cancelName($event)"
+          />
+        } @else {
+          <span class="tr-title">
+            {{ task.name }}
+            @if (task.subtasks.length) {
+              <small [title]="'Subtasks' | t">{{ done(task) }} / {{ task.subtasks.length }}</small>
+            }
+            @if (cancelled() && store.stageOf(task); as stage) {
+              <small>{{ stage.name }}</small>
+            }
+          </span>
+          @if (waits(task); as names) {
+            <span class="tr-waits">{{ 'Waits for: {names}' | t: { names } }}</span>
+          }
+        }
+      </div>
+      <button
+        type="button"
+        class="tr-open"
+        [title]="'Open task' | t"
+        [attr.aria-label]="'Open task' | t"
+        (click)="$event.stopPropagation(); store.open(task)"
+      >
+        <lucide-icon [img]="OpenIcon" [size]="15"></lucide-icon>
+      </button>
+    </div>
+    <app-task-field
+      field="assignees"
+      [value]="task"
+      [people]="store.people()"
+      [editable]="store.canEdit()"
+      (changed)="store.patch(task, $event)"
+    />
+    <app-task-field field="status" [value]="task" [editable]="store.canSetStatus(task)" (changed)="store.patch(task, $event)" />
+    <app-task-field field="priority" [value]="task" [editable]="store.canEdit()" (changed)="store.patch(task, $event)" />
+    <app-task-field
+      field="startDate"
+      [value]="task"
+      [notes]="store.notes(task, 'startDate')"
+      [editable]="store.canEdit()"
+      (changed)="store.patch(task, $event)"
+    />
+    <app-task-field
+      field="dueDate"
+      [value]="task"
+      [notes]="store.notes(task, 'dueDate')"
+      [editable]="store.canEdit()"
+      (changed)="store.patch(task, $event)"
+    />
+  </div>
+}
+@if (store.canEdit() && !cancelled()) {
+  <button type="button" class="tr-add" (click)="store.startNew({ stageId: stageId() })">+ {{ 'Add task' | t }}</button>
+} @else if (!tasks().length) {
+  <div class="tr-empty">{{ 'No tasks here yet' | t }}</div>
+}

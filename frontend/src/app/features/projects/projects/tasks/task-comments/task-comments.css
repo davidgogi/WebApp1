@@ -1,0 +1,156 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  height: 100%;
+}
+
+.tc-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tc-title span {
+  margin-left: 4px;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.tc-list {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 8px;
+  min-height: 60px;
+  overflow-y: auto;
+}
+
+.tc-item {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  background: var(--surface);
+}
+
+.tc-item header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-right: 22px;
+}
+
+.tc-item time {
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.tc-item p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tc-mention {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.tc-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.tc-more {
+  display: inline-flex;
+  border: 0;
+  padding: 2px;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tc-menu__list,
+.tc-people {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.tc-menu__list {
+  right: 0;
+  min-width: 120px;
+}
+
+.tc-people {
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.tc-menu__list button,
+.tc-people button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tc-menu__list button:hover,
+.tc-people button:hover {
+  background: var(--surface-muted);
+}
+
+.tc-menu__list .tc-danger {
+  color: var(--danger);
+}
+
+.tc-box {
+  width: 100%;
+  resize: vertical;
+}
+
+.tc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.tc-new {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px;
+  background: var(--surface);
+}
+
+.tc-new:focus-within {
+  border-color: var(--accent);
+}
+
+.tc-new textarea {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  outline: none;
+  resize: vertical;
+}

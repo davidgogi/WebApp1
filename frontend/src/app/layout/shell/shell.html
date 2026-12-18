@@ -475,6 +475,9 @@
 
   <div class="shell-main">
     <div class="shell-topbar">
+      @if (showProjects()) {
+        <app-my-tasks />
+      }
       <app-language-switch />
     </div>
     <div class="shell-content">

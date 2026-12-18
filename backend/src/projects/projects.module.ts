@@ -5,6 +5,7 @@ import { ReasonsSubmodule } from './reasons/reasons.module.js';
 import { ProjectTypesSubmodule } from './types/project-types.module.js';
 import { ProjectTeamsSubmodule } from './teams/project-teams.module.js';
 import { ProjectTemplatesSubmodule } from './templates/project-templates.module.js';
+import { ProjectTasksSubmodule } from './tasks/tasks.module.js';
 import { RequestsSubmodule } from './requests/requests.module.js';
 
 @Module({
@@ -15,7 +16,8 @@ import { RequestsSubmodule } from './requests/requests.module.js';
     ProjectTypesSubmodule,
     ProjectTeamsSubmodule,
     ProjectTemplatesSubmodule,
-    RouterModule.register([{ path: 'projects', children: [ProjectsSubmodule, RequestsSubmodule, ReasonsSubmodule, ProjectTypesSubmodule, ProjectTeamsSubmodule, ProjectTemplatesSubmodule] }]),
+    ProjectTasksSubmodule,
+    RouterModule.register([{ path: 'projects', children: [ProjectsSubmodule, RequestsSubmodule, ReasonsSubmodule, ProjectTypesSubmodule, ProjectTeamsSubmodule, ProjectTemplatesSubmodule, ProjectTasksSubmodule] }]),
   ],
 })
 export class ProjectsModule {}

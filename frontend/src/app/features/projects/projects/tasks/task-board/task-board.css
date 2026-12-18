@@ -1,0 +1,144 @@
+.tb {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(210px, 1fr));
+  gap: 10px;
+  align-items: start;
+  overflow-x: auto;
+}
+
+.tb-column {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px;
+  background: var(--surface);
+}
+
+.tb-column--over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tb-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 0 4px;
+}
+
+.tb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.tb-dot--in_progress {
+  background: var(--accent);
+}
+
+.tb-dot--completed {
+  background: var(--success);
+}
+
+.tb-dot--cancelled {
+  background: var(--danger);
+}
+
+.tb-count {
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+}
+
+.tb-plus {
+  display: inline-flex;
+  margin-left: auto;
+  border: 0;
+  padding: 4px;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tb-card {
+  display: grid;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.tb-card:hover,
+.tb-card:focus-visible,
+.tb-card--open {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.tb-card--dragging {
+  opacity: 0.5;
+}
+
+.tb-muted {
+  color: var(--ink-muted);
+}
+
+.tb-name {
+  color: var(--ink-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tb-waits,
+.tb-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tb-waits,
+.tb-warning {
+  color: var(--warning-strong);
+  font-size: 0.88rem;
+}
+
+.tb-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.tb-icon {
+  color: var(--ink-muted);
+}
+
+.tb-people {
+  margin-left: auto;
+}
+
+.tb-late {
+  color: var(--danger);
+}
+
+.tb-add {
+  border: 0;
+  padding: 5px;
+  background: none;
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tb-add:hover,
+.tb-plus:hover {
+  color: var(--accent-strong);
+}

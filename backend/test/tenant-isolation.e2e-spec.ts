@@ -60,6 +60,9 @@ interface Tenant {
   templateId: string;
   stageId: string;
   taskStageId: string;
+  taskId: string;
+  subtaskId: string;
+  commentId: string;
 }
 
 interface Reply {
@@ -395,6 +398,15 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     startDate: today,
     durationDays: 2,
   });
+  const board = await ok('POST', `/projects/projects/${project.id}/tasks`, systemAdmin, {
+    name: `${secret} task`,
+    stageId: withTaskStage.taskStages[0].id,
+    assigneeIds: [projectManager.id],
+    subtasks: [{ name: `${secret} subtask` }],
+  });
+  const comments = await ok('POST', `/projects/projects/${project.id}/tasks/${board.taskId}/comments`, systemAdmin, {
+    text: `${secret} comment`,
+  });
   const request = await ok('POST', '/projects/requests', systemAdmin, {
     name: `${secret} request`,
     clientId: client.id,
@@ -417,6 +429,9 @@ async function buildTenant(label: string, superuser: string): Promise<Tenant> {
     templateId: template.id,
     stageId: project.stages[0].id,
     taskStageId: withTaskStage.taskStages[0].id,
+    taskId: board.taskId,
+    subtaskId: board.tasks[0].subtasks[0].id,
+    commentId: comments[0].id,
     companyId: company.id,
     systemAdmin,
     wmsAdmin,
@@ -971,6 +986,65 @@ describe('tenant isolation', () => {
     expect((await call('GET', '/store/expenses/workspace', b.storeAdmin)).text).not.toContain('hacked');
   });
 
+  it("the other company's tasks stay out of reach", async () => {
+    const own = `/projects/projects/${a.projectId}/tasks`;
+    const other = `/projects/projects/${b.projectId}/tasks`;
+
+    const mine = await call('GET', '/projects/my-tasks', a.projectManager);
+    expect(mine.status).toBe(200);
+    expect(mine.text).toContain(`${a.secret} task`);
+    expect(mine.text).not.toContain(b.secret);
+
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      expectRefused(await call('GET', other, token), b);
+      expectRefused(await call('POST', other, token, { name: 'hacked' }), b);
+
+      for (const base of [own, other]) {
+        const task = `${base}/${b.taskId}`;
+        expectRefused(await call('PATCH', task, token, { name: 'hacked', status: 'completed' }), b);
+        expectRefused(await call('DELETE', task, token), b);
+        expectRefused(await call('GET', `${task}/history`, token), b);
+        expectRefused(await call('POST', `${task}/subtasks`, token, { name: 'hacked' }), b);
+        expectRefused(await call('PATCH', `${task}/subtasks/${b.subtaskId}`, token, { name: 'hacked' }), b);
+        expectRefused(await call('DELETE', `${task}/subtasks/${b.subtaskId}`, token), b);
+        expectRefused(await call('POST', `${task}/dependencies`, token, { taskId: a.taskId, kind: 'blocks' }), b);
+        expectRefused(await call('GET', `${task}/comments`, token), b);
+        expectRefused(await call('POST', `${task}/comments`, token, { text: 'hacked' }), b);
+        expectRefused(await call('PATCH', `${task}/comments/${b.commentId}`, token, { text: 'hacked' }), b);
+        expectRefused(await call('DELETE', `${task}/comments/${b.commentId}`, token), b);
+      }
+
+      const task = `${own}/${a.taskId}`;
+      expectRefused(await call('POST', own, token, { name: 'hacked', stageId: b.taskStageId }), b);
+      expectRefused(await call('POST', own, token, { name: 'hacked', assigneeIds: [b.projectManagerId] }), b);
+      expectRefused(
+        await call('POST', own, token, { name: 'hacked', dependencies: [{ taskId: b.taskId, kind: 'waits_for' }] }),
+        b,
+      );
+      expectRefused(await call('PATCH', task, token, { stageId: b.taskStageId }), b);
+      expectRefused(await call('PATCH', task, token, { assigneeIds: [b.projectManagerId] }), b);
+      expectRefused(await call('POST', `${task}/dependencies`, token, { taskId: b.taskId, kind: 'waits_for' }), b);
+      expectRefused(await call('POST', `${task}/subtasks`, token, { name: 'hacked', assigneeId: b.projectManagerId }), b);
+      expectRefused(await call('PATCH', `${task}/subtasks/${b.subtaskId}`, token, { done: true }), b);
+      expectRefused(await call('DELETE', `${task}/subtasks/${b.subtaskId}`, token), b);
+      expectRefused(await call('PATCH', `${task}/comments/${b.commentId}`, token, { text: 'hacked' }), b);
+      expectRefused(await call('DELETE', `${task}/comments/${b.commentId}`, token), b);
+      expectRefused(
+        await call('DELETE', `/projects/projects/${a.projectId}/task-stages/${a.taskStageId}?moveToStageId=${b.taskStageId}`, token),
+        b,
+      );
+    }
+
+    const intact = await call('GET', other, b.systemAdmin);
+    expect(intact.status).toBe(200);
+    expect(intact.text).not.toContain('hacked');
+    expect(intact.body.tasks).toHaveLength(1);
+    expect(intact.body.tasks[0].subtasks).toHaveLength(1);
+    const kept = await call('GET', `${other}/${b.taskId}/comments`, b.systemAdmin);
+    expect(kept.body.map((comment: { text: string }) => comment.text)).toEqual([`${b.secret} comment`]);
+    expect((await call('GET', own, a.systemAdmin)).body.tasks).toHaveLength(1);
+  });
+
   it("the other company's projects stay out of reach", async () => {
     for (const token of [a.systemAdmin, a.projectManager]) {
       for (const path of ['/projects/projects', '/projects/projects/options']) {
@@ -1265,6 +1339,10 @@ describe('tenant isolation', () => {
       expect(await count('SELECT count(*) FROM project_teams WHERE id = $1', [b.teamId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_stages WHERE id = $1', [b.stageId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_task_stages WHERE id = $1', [b.taskStageId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_tasks WHERE id = $1', [b.taskId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_subtasks WHERE id = $1', [b.subtaskId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_task_assignees WHERE task_id = $1', [b.taskId])).toBe(0);
+      expect(await count('SELECT count(*) FROM project_task_comments WHERE id = $1', [b.commentId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_team_members WHERE team_id = $1', [b.teamId])).toBe(0);
       expect(await count('SELECT count(*) FROM project_template_teams WHERE template_id = $1', [b.templateId])).toBe(0);
       expect(

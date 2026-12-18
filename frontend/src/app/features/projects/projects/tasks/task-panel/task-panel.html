@@ -1,0 +1,316 @@
+@if (task(); as task) {
+  <div class="tp tp--{{ layout() }}">
+    <header class="tp-bar">
+      @if (creating()) {
+        <strong>{{ 'New task' | t }}</strong>
+      } @else {
+        <span class="tp-where">
+          @if (layout() === 'page') {
+            <a [routerLink]="['/projects/projects', store.project()!.id]" [queryParams]="{ task: task.id }">{{ store.project()!.name }}</a>
+          } @else {
+            {{ store.project()!.code }}
+          }
+          › {{ store.stageOf(task)?.name ?? ('No stage' | t) }}
+        </span>
+      }
+      <span class="tp-tools">
+        @if (!creating()) {
+          @if (layout() === 'panel') {
+            <button type="button" [title]="'Previous' | t" [attr.aria-label]="'Previous' | t" [disabled]="position() <= 0" (click)="step(-1)">
+              <lucide-icon [img]="UpIcon" [size]="15"></lucide-icon>
+            </button>
+            <button
+              type="button"
+              [title]="'Next' | t"
+              [attr.aria-label]="'Next' | t"
+              [disabled]="position() < 0 || position() >= store.sequence().length - 1"
+              (click)="step(1)"
+            >
+              <lucide-icon [img]="DownIcon" [size]="15"></lucide-icon>
+            </button>
+            <a
+              [routerLink]="['/projects/projects', store.project()!.id, 'tasks', task.id]"
+              [title]="'Open the full page' | t"
+              [attr.aria-label]="'Open the full page' | t"
+            >
+              <lucide-icon [img]="FullIcon" [size]="14"></lucide-icon>
+            </a>
+          }
+          <button type="button" [title]="'Change history' | t" [attr.aria-label]="'Change history' | t" (click)="openHistory()">
+            <lucide-icon [img]="HistoryIcon" [size]="15"></lucide-icon>
+          </button>
+          @if (canEdit()) {
+            <span class="tp-more">
+              <button type="button" [title]="'Actions' | t" [attr.aria-label]="'Actions' | t" (click)="toggleMenu($event)">
+                <lucide-icon [img]="MenuIcon" [size]="16"></lucide-icon>
+              </button>
+              @if (menuOpen()) {
+                <div class="tp-menu" role="menu">
+                  <button type="button" role="menuitem" (click)="store.deleting.set(task)">{{ 'Delete' | t }}</button>
+                </div>
+              }
+            </span>
+          }
+        }
+        @if (layout() === 'panel') {
+          <button type="button" [title]="'Close' | t" [attr.aria-label]="'Close' | t" (click)="store.closePanel()">
+            <lucide-icon [img]="XIcon" [size]="17"></lucide-icon>
+          </button>
+        }
+      </span>
+    </header>
+
+    <div class="tp-body" [class.tp-body--single]="creating()">
+      <div class="tp-main">
+        @if (creating()) {
+          <div>
+            <input
+              id="task-panel-name"
+              class="text-input tp-name-input"
+              maxlength="200"
+              autocomplete="off"
+              [class.invalid]="tried() && !task.name.trim()"
+              [placeholder]="('Task name' | t) + ' *'"
+              [value]="task.name"
+              (input)="apply({ name: $any($event.target).value })"
+              (keydown.enter)="save()"
+            />
+            @if (tried() && !task.name.trim()) {
+              <span class="field-error">{{ 'Enter the task name' | t }}</span>
+            }
+          </div>
+        } @else if (editing() === 'name') {
+          <input
+            id="task-panel-name"
+            class="text-input tp-name-input"
+            maxlength="200"
+            [value]="task.name"
+            (blur)="saveText($event)"
+            (keydown.enter)="saveText($event)"
+            (keydown.escape)="cancelText($event)"
+          />
+        } @else {
+          <h2 class="tp-title" [class.tp-editable]="canEdit()" (click)="edit('name')">{{ task.name }}</h2>
+        }
+
+        <div class="tp-fields">
+          <span class="tp-label">{{ 'Status' | t }}</span>
+          <app-task-field
+            field="status"
+            [value]="task"
+            [editable]="creating() || store.canSetStatus(task)"
+            (changed)="apply($event)"
+          />
+          <span class="tp-label">{{ 'Priority' | t }}</span>
+          <app-task-field field="priority" [avatars]="true" [value]="task" [editable]="canEdit()" (changed)="apply($event)" />
+          <span class="tp-label">{{ 'Start' | t }}</span>
+          <app-task-field
+            field="startDate"
+            [value]="task"
+            [notes]="store.notes(task, 'startDate')"
+            [editable]="canEdit()"
+            (changed)="apply($event)"
+          />
+          <span class="tp-label">{{ 'Due date' | t }}</span>
+          <app-task-field
+            field="dueDate"
+            [value]="task"
+            [notes]="store.notes(task, 'dueDate')"
+            [editable]="canEdit()"
+            (changed)="apply($event)"
+          />
+          <span class="tp-label">{{ 'Stage' | t }}</span>
+          <app-task-field field="stage" [value]="task" [stages]="store.stages()" [editable]="canEdit()" (changed)="apply($event)" />
+          <span class="tp-label">{{ 'Assignees' | t }}</span>
+          <app-task-field
+            field="assignees"
+            [avatars]="true"
+            [value]="task"
+            [people]="store.people()"
+            [editable]="canEdit()"
+            (changed)="apply($event)"
+          />
+        </div>
+
+        <section>
+          <h3>{{ 'Description' | t }}</h3>
+          @if (creating() || editing() === 'description') {
+            <textarea
+              id="task-panel-description"
+              class="text-input tp-description"
+              rows="4"
+              maxlength="5000"
+              [attr.aria-label]="'Description' | t"
+              [placeholder]="'Write a description…' | t"
+              [value]="task.description ?? ''"
+              (input)="creating() && apply({ description: $any($event.target).value })"
+              (blur)="!creating() && saveText($event)"
+              (keydown.escape)="!creating() && cancelText($event)"
+            ></textarea>
+          } @else {
+            <p class="tp-text" [class.tp-editable]="canEdit()" [class.muted]="!task.description" (click)="edit('description')">
+              {{ task.description ?? ((canEdit() ? 'Write a description…' : 'No description yet.') | t) }}
+            </p>
+          }
+        </section>
+
+        <section>
+          <h3>
+            {{ 'Subtasks' | t }}
+            @if (task.subtasks.length) {
+              <span>{{ doneCount() }} / {{ task.subtasks.length }}</span>
+            }
+          </h3>
+          @for (subtask of task.subtasks; track subtask.id) {
+            <div class="tp-subtask">
+              <input
+                type="checkbox"
+                [attr.aria-label]="subtask.name"
+                [checked]="subtask.done"
+                [disabled]="!creating() && !store.canTick(task, subtask.assignee?.id)"
+                (change)="changeSubtask(subtask, { done: $any($event.target).checked })"
+              />
+              @if (renamingSubtask() === subtask.id) {
+                <input
+                  id="task-panel-subtask-name"
+                  class="text-input tp-subtask__name"
+                  maxlength="200"
+                  [value]="subtask.name"
+                  (blur)="saveSubtaskName($event, subtask)"
+                  (keydown.enter)="saveSubtaskName($event, subtask)"
+                  (keydown.escape)="cancelSubtaskName($event)"
+                />
+              } @else {
+                <span
+                  class="tp-subtask__name"
+                  [class.tp-subtask__name--done]="subtask.done"
+                  [class.tp-editable]="canEdit()"
+                  (click)="renameSubtask(subtask)"
+                  >{{ subtask.name }}</span
+                >
+              }
+              @let value = { assignees: subtask.assignee ? [subtask.assignee] : [], dueDate: subtask.dueDate, priority: subtask.priority };
+              <app-task-field
+                field="assignees"
+                [avatars]="true"
+                [single]="true"
+                [value]="value"
+                [people]="store.people()"
+                [editable]="canEdit()"
+                (changed)="subtaskField(subtask, $event)"
+              />
+              <app-task-field field="dueDate" [value]="value" [editable]="canEdit()" (changed)="subtaskField(subtask, $event)" />
+              <app-task-field field="priority" [value]="value" [editable]="canEdit()" (changed)="subtaskField(subtask, $event)" />
+              @if (canEdit()) {
+                <button
+                  type="button"
+                  class="tp-icon"
+                  [title]="'Delete' | t"
+                  [attr.aria-label]="'Delete' | t"
+                  (click)="removeSubtask(subtask)"
+                >
+                  <lucide-icon [img]="TrashIcon" [size]="13"></lucide-icon>
+                </button>
+              }
+            </div>
+          } @empty {
+            @if (!canEdit()) {
+              <p class="muted">{{ 'No subtasks' | t }}</p>
+            }
+          }
+          @if (canEdit()) {
+            @if (addingSubtask()) {
+              <input
+                id="task-panel-subtask"
+                class="text-input"
+                maxlength="200"
+                autocomplete="off"
+                [placeholder]="'Subtask name' | t"
+                (keydown.enter)="addSubtask($event)"
+                (keydown.escape)="cancelSubtask($event)"
+                (blur)="leaveSubtask($event)"
+              />
+            } @else {
+              <button type="button" class="tp-add" (click)="startSubtask()">+ {{ 'Add subtask' | t }}</button>
+            }
+          }
+        </section>
+
+        <section>
+          <h3>
+            {{ 'Dependencies' | t }}
+            @if (canEdit()) {
+              <button type="button" class="link-button tp-link-add" (click)="linking.set(!linking())">+ {{ 'Add' | t }}</button>
+            }
+          </h3>
+          @if (linking()) {
+            <div class="tp-linking">
+              <select class="text-select" [attr.aria-label]="'Dependencies' | t" (change)="linkKind.set($any($event.target).value)">
+                <option value="waits_for" [selected]="linkKind() === 'waits_for'">{{ 'Waits for' | t }}</option>
+                <option value="blocks" [selected]="linkKind() === 'blocks'">{{ 'Blocks' | t }}</option>
+              </select>
+              <select class="text-select" [attr.aria-label]="'Task' | t" (change)="link($event)">
+                <option value="">{{ 'Choose a task' | t }}</option>
+                @for (choice of linkChoices(); track choice.id) {
+                  <option [value]="choice.id">{{ choice.name }}{{ store.stageOf(choice) ? ' · ' + store.stageOf(choice)!.name : '' }}</option>
+                }
+              </select>
+            </div>
+          }
+          @for (link of links(); track link.other.id) {
+            <div class="tp-dependency">
+              <span class="tp-label">{{ (link.kind === 'waits_for' ? 'Waits for' : 'Blocks') | t }}</span>
+              <button type="button" class="link-button tp-dependency__name" [title]="link.other.name" (click)="openLinked(link.other)">
+                {{ link.other.name }}
+              </button>
+              <small>{{ store.stageOf(link.other)?.name ?? ('No stage' | t) }}</small>
+              <span class="task-badge task-badge--{{ link.other.status }}">{{ statusLabels[link.other.status] | t }}</span>
+              <span>{{ link.other.dueDate ? (link.other.dueDate | date: 'dd.MM.yyyy') : '-' }}</span>
+              @if (canEdit()) {
+                <button
+                  type="button"
+                  class="tp-icon"
+                  [title]="'Remove' | t"
+                  [attr.aria-label]="'Remove' | t"
+                  (click)="unlink(link.other)"
+                >
+                  <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+                </button>
+              }
+            </div>
+          } @empty {
+            <p class="muted">{{ 'No dependencies' | t }}</p>
+          }
+        </section>
+      </div>
+      @if (!creating()) {
+        <app-task-comments class="tp-comments" [taskId]="task.id" />
+      }
+    </div>
+
+    @if (creating()) {
+      <footer class="tp-footer">
+        @if (error()) {
+          <span class="field-error">{{ error() }}</span>
+        }
+        <button type="button" class="button button--secondary" [disabled]="store.saving()" (click)="store.closePanel()">
+          {{ 'Cancel' | t }}
+        </button>
+        <button type="button" class="button button--primary" [disabled]="store.saving()" (click)="save()">{{ 'Save' | t }}</button>
+      </footer>
+    }
+  </div>
+
+  @if (historyOpen()) {
+    <app-history-drawer
+      [subtitle]="task.name"
+      [entries]="history()"
+      [error]="historyError()"
+      [labels]="labels"
+      [translated]="translated"
+      [dates]="dates"
+      createAction="project_task.create"
+      (closed)="historyOpen.set(false)"
+    />
+  }
+}

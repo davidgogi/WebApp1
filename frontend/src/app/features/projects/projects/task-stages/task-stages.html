@@ -1,87 +1,133 @@
-<div class="ts-table" role="table">
+<div class="ts-table">
+  <div class="task-grid ts-header">
+    @for (title of ['Task', 'Assignees', 'Status', 'Priority', 'Start', 'Due date']; track title) {
+      <span>{{ title | t }}</span>
+    }
+  </div>
   @for (stage of stages(); track stage.id) {
-    <div
-      class="ts-row"
-      role="row"
-      [class.ts-row--dragging]="dragging() === stage.id"
-      (dragover)="dragOver($event, stage)"
-      (drop)="$event.preventDefault()"
-    >
-      <span
-        class="ts-grip"
-        [attr.draggable]="!readOnly()"
-        [attr.title]="readOnly() ? null : ('Drag to reorder' | t)"
-        (dragstart)="dragStart($event, stage)"
-        (dragend)="dragEnd()"
+    @if (visible(stage.id)) {
+      @let progress = store.progress(stage.id);
+      @let late = progress.state === 'completed' ? null : store.overdue(stage.endDate);
+      <section
+        [class.ts-drop]="store.dragging() && dropTarget() === stage.id"
+        (dragover)="taskOver($event, stage.id)"
+        (drop)="taskDrop($event, stage.id)"
       >
-        @if (!readOnly()) {
-          <lucide-icon [img]="GripIcon" [size]="14"></lucide-icon>
-        }
-      </span>
-      <button
-        type="button"
-        class="ts-caret"
-        [attr.aria-expanded]="expanded().has(stage.id)"
-        [attr.aria-label]="(expanded().has(stage.id) ? 'Collapse' : 'Expand') | t"
-        (click)="toggle(stage)"
-      >
-        <lucide-icon [img]="expanded().has(stage.id) ? OpenIcon : ClosedIcon" [size]="14"></lucide-icon>
-      </button>
-      <button type="button" class="ts-name" (click)="openStage(stage)">{{ stage.name }}</button>
-      <div class="ts-dates">
-        <span class="ts-period">
-          {{ stage.startDate | date: 'dd.MM.yyyy' }} – {{ stage.endDate | date: 'dd.MM.yyyy' }}
-          @if (outside(stage)) {
-            <span class="ts-warning" tabindex="0" [attr.data-tip]="'Stage dates go beyond the project dates' | t">
-              <lucide-icon [img]="WarningIcon" [size]="14"></lucide-icon>
+        <div
+          class="ts-row"
+          [class.ts-row--dragging]="dragging() === stage.id"
+          (dragover)="dragOver($event, stage)"
+          (drop)="$event.preventDefault()"
+        >
+          @if (!readOnly() && !store.filtering()) {
+            <span
+              class="ts-grip"
+              draggable="true"
+              [title]="'Drag to reorder' | t"
+              (dragstart)="dragStart($event, stage)"
+              (dragend)="dragEnd()"
+            >
+              <lucide-icon [img]="GripIcon" [size]="14"></lucide-icon>
             </span>
           }
-        </span>
-        @if (previous(stage); as before) {
-          <span class="ts-note">
-            @if (laterThanRule(stage)) {
-              {{
-                (stage.afterDays === 1 ? 'No earlier than 1 day after "{name}" ends' : 'No earlier than {days} days after "{name}" ends')
-                  | t: { days: stage.afterDays, name: before.name }
-              }}
-            } @else {
-              {{
-                (stage.afterDays === 1 ? '1 day after "{name}" ends' : '{days} days after "{name}" ends')
-                  | t: { days: stage.afterDays, name: before.name }
-              }}
-            }
-          </span>
-        }
-      </div>
-      @if (!readOnly()) {
-        <div class="ts-menu">
           <button
             type="button"
-            class="ts-menu__button"
-            [attr.aria-label]="'Actions' | t"
-            (click)="openMenu($event, stage)"
+            class="ts-caret"
+            [attr.aria-expanded]="!collapsed().has(stage.id)"
+            [attr.aria-label]="(collapsed().has(stage.id) ? 'Expand' : 'Collapse') | t"
+            (click)="toggle(stage.id)"
           >
-            <lucide-icon [img]="MenuIcon" [size]="16"></lucide-icon>
+            <lucide-icon [img]="collapsed().has(stage.id) ? ClosedIcon : OpenIcon" [size]="14"></lucide-icon>
           </button>
-          @if (menuFor() === stage.id) {
-            <div class="ts-menu__list" role="menu" (click)="$event.stopPropagation()">
-              <button type="button" role="menuitem" (click)="openStage(stage)">{{ 'Edit' | t }}</button>
-              <button type="button" role="menuitem" class="ts-menu__danger" (click)="askDelete(stage)">
-                {{ 'Delete' | t }}
+          <button type="button" class="ts-name" (click)="openStage(stage)">{{ stage.name }}</button>
+          @if (progress.state === 'planned') {
+            <span class="task-badge">{{ 'Planned' | t }}</span>
+          } @else {
+            <span class="task-badge task-badge--{{ progress.state }}">
+              {{ (progress.state === 'completed' ? 'Completed' : 'In progress') | t }}
+            </span>
+          }
+          <span class="ts-progress">
+            {{ progress.done }} / {{ progress.total }}
+            <progress [value]="progress.done" [max]="progress.total || 1"></progress>
+          </span>
+          <span class="ts-period" [class.ts-late]="late">
+            {{ stage.startDate | date: 'dd.MM.yyyy' }} – {{ stage.endDate | date: 'dd.MM.yyyy' }}
+            @if (outside(stage)) {
+              <span class="ts-warning" tabindex="0" [attr.data-tip]="'Stage dates go beyond the project dates' | t">
+                <lucide-icon [img]="WarningIcon" [size]="14"></lucide-icon>
+              </span>
+            }
+          </span>
+          @if (late) {
+            <span class="ts-note ts-late">{{ late.short }}</span>
+          }
+          @if (previous(stage); as before) {
+            <span class="ts-note">
+              @if (laterThanRule(stage)) {
+                {{
+                  (stage.afterDays === 1 ? 'No earlier than 1 day after "{name}" ends' : 'No earlier than {days} days after "{name}" ends')
+                    | t: { days: stage.afterDays, name: before.name }
+                }}
+              } @else {
+                {{
+                  (stage.afterDays === 1 ? '1 day after "{name}" ends' : '{days} days after "{name}" ends')
+                    | t: { days: stage.afterDays, name: before.name }
+                }}
+              }
+            </span>
+          }
+          @if (!readOnly()) {
+            <div class="ts-menu">
+              <button type="button" class="ts-menu__button" [attr.aria-label]="'Actions' | t" (click)="openMenu($event, stage)">
+                <lucide-icon [img]="MenuIcon" [size]="16"></lucide-icon>
               </button>
+              @if (menuFor() === stage.id) {
+                <div class="ts-menu__list" role="menu" (click)="$event.stopPropagation()">
+                  <button type="button" role="menuitem" (click)="openStage(stage)">{{ 'Edit' | t }}</button>
+                  <button type="button" role="menuitem" class="ts-menu__danger" (click)="askDelete(stage)">
+                    {{ 'Delete' | t }}
+                  </button>
+                </div>
+              }
             </div>
           }
         </div>
-      }
-    </div>
-    @if (expanded().has(stage.id)) {
-      <div class="ts-tasks">{{ 'No tasks in this stage yet' | t }}</div>
+        @if (!collapsed().has(stage.id)) {
+          <app-task-rows [tasks]="tasksOf(stage.id)" [stageId]="stage.id" />
+        }
+      </section>
     }
-  } @empty {
-    <div class="ts-empty">{{ 'No stages yet' | t }}</div>
   }
-  @if (!readOnly()) {
+  @if (!readOnly() && !store.filtering()) {
     <button type="button" class="ts-add" (click)="startAdd()">+ {{ 'Add stage' | t }}</button>
+  }
+  @for (group of [noStage, cancelled]; track group) {
+    @let tasks = tasksOf(group);
+    @if (group === noStage ? visible(group) : tasks.length) {
+      <section
+        [class.ts-drop]="store.dragging() && dropTarget() === group"
+        (dragover)="group === noStage && taskOver($event, group)"
+        (drop)="group === noStage && taskDrop($event, group)"
+      >
+        <div class="ts-row ts-row--plain">
+          <button
+            type="button"
+            class="ts-caret"
+            [attr.aria-expanded]="!collapsed().has(group)"
+            [attr.aria-label]="(collapsed().has(group) ? 'Expand' : 'Collapse') | t"
+            (click)="toggle(group)"
+          >
+            <lucide-icon [img]="collapsed().has(group) ? ClosedIcon : OpenIcon" [size]="14"></lucide-icon>
+          </button>
+          <strong>{{ (group === noStage ? 'No stage' : 'Cancelled') | t }}</strong>
+          <span class="ts-note">{{ (tasks.length === 1 ? '1 task' : '{count} tasks') | t: { count: tasks.length } }}</span>
+        </div>
+        @if (!collapsed().has(group)) {
+          <app-task-rows [tasks]="tasks" [cancelled]="group === cancelled" />
+        }
+      </section>
+    }
   }
 </div>
 @if (dragBlocked()) {
@@ -281,6 +327,21 @@
   <app-modal [open]="true" [title]="'Delete stage' | t" (closed)="deleting.set(null)">
     <div class="ts-form">
       <p>{{ 'Stage "{name}" will be deleted.' | t: { name: stage.name } }}</p>
+      @if (deletingTasks()) {
+        <div class="field">
+          <label for="taskStageMove">
+            {{ 'Tasks in this stage: {count}. Move them to:' | t: { count: deletingTasks() } }}
+          </label>
+          <select id="taskStageMove" class="text-select" [ngModel]="moveTo()" (ngModelChange)="moveTo.set($event)">
+            <option value="">{{ 'No stage' | t }}</option>
+            @for (option of stages(); track option.id) {
+              @if (option.id !== stage.id) {
+                <option [value]="option.id">{{ option.name }}</option>
+              }
+            }
+          </select>
+        </div>
+      }
       @if (dependents().length) {
         <div class="ts-alert">
           <lucide-icon [img]="WarningIcon" [size]="14"></lucide-icon>
@@ -306,14 +367,3 @@
     </div>
   </app-modal>
 }
-
-<div class="ts-toasts" aria-live="polite">
-  @for (toast of toasts(); track toast.id) {
-    <div class="ts-toast" role="status">
-      <span>✓ {{ toast.text }}</span>
-      <button type="button" [attr.aria-label]="'Close' | t" (click)="dismiss(toast.id)">
-        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
-      </button>
-    </div>
-  }
-</div>

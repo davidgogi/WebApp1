@@ -1,0 +1,78 @@
+<div class="tb">
+  @for (column of columns(); track column.status) {
+    <section
+      class="tb-column"
+      [class.tb-column--over]="over() === column.status"
+      [attr.aria-label]="column.label | t"
+      (dragover)="dragOver($event, column.status)"
+      (drop)="drop($event, column.status)"
+    >
+      <header class="tb-head">
+        <span class="tb-dot tb-dot--{{ column.status }}"></span>
+        <strong>{{ column.label | t }}</strong>
+        <span class="tb-count">{{ column.tasks.length }}</span>
+        @if (store.canEdit() && column.status !== 'cancelled') {
+          <button
+            type="button"
+            class="tb-plus"
+            [title]="'Add task' | t"
+            [attr.aria-label]="'Add task' | t"
+            (click)="store.startNew({ status: column.status })"
+          >
+            <lucide-icon [img]="PlusIcon" [size]="14"></lucide-icon>
+          </button>
+        }
+      </header>
+      @for (task of column.tasks; track task.id) {
+        <article
+          class="tb-card"
+          tabindex="0"
+          role="button"
+          [class.tb-card--open]="store.selectedId() === task.id"
+          [class.tb-card--dragging]="store.dragging() === task.id"
+          [attr.draggable]="store.canSetStatus(task)"
+          (dragstart)="dragStart($event, task)"
+          (dragend)="dragEnd()"
+          (click)="store.open(task)"
+          (keydown.enter)="store.open(task)"
+        >
+          <small class="tb-muted">{{ store.stageOf(task)?.name ?? ('No stage' | t) }}</small>
+          <span class="tb-name">{{ task.name }}</span>
+          @if (waits(task); as names) {
+            <span class="tb-waits">
+              <lucide-icon [img]="WaitIcon" [size]="11"></lucide-icon>{{ 'Waits for: {names}' | t: { names } }}
+            </span>
+          }
+          <div class="tb-meta">
+            @if (task.priority; as priority) {
+              <span class="task-flag task-flag--{{ priority }}">
+                <lucide-icon [img]="FlagIcon" [size]="12"></lucide-icon>{{ priorityLabels[priority] | t }}
+              </span>
+            }
+            @let notes = store.notes(task, 'dueDate');
+            @if (task.dueDate) {
+              <span [class.tb-late]="notes[0]?.overdue">{{ task.dueDate | date: 'dd.MM.yyyy' }}</span>
+            }
+            @if (task.subtasks.length) {
+              <span class="tb-icon" [title]="'Subtasks' | t">
+                <lucide-icon [img]="SubtaskIcon" [size]="12"></lucide-icon>{{ done(task) }} / {{ task.subtasks.length }}
+              </span>
+            }
+            @if (task.comments) {
+              <span class="tb-icon" [title]="'Comments' | t">
+                <lucide-icon [img]="CommentIcon" [size]="12"></lucide-icon>{{ task.comments }}
+              </span>
+            }
+            <span class="tb-people" [title]="allPeople(task)">{{ people(task) }}</span>
+          </div>
+          @for (note of notes; track note.full) {
+            <small [class.tb-late]="note.overdue" [class.tb-warning]="!note.overdue" [title]="note.full">{{ note.short }}</small>
+          }
+        </article>
+      }
+      @if (store.canEdit() && column.status !== 'cancelled') {
+        <button type="button" class="tb-add" (click)="store.startNew({ status: column.status })">+ {{ 'Add task' | t }}</button>
+      }
+    </section>
+  }
+</div>

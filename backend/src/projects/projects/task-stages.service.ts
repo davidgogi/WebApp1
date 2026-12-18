@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { AuditChange } from '../../audit/audit-log.entity.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
+import { ProjectTask } from '../tasks/project-task.entity.js';
 import { addDays } from '../templates/stage-rules.js';
 import { TaskStageDto } from './dto/project.dto.js';
 import { ProjectTaskStage } from './project-task-stage.entity.js';
@@ -98,15 +99,24 @@ export class TaskStagesService {
     return this.projects.get(actor, projectId);
   }
 
-  async remove(actor: AuthUser, projectId: string, stageId: string): Promise<ProjectView> {
+  async remove(actor: AuthUser, projectId: string, stageId: string, moveToStageId?: string): Promise<ProjectView> {
     const project = await this.projects.findEditable(actor, projectId);
     const stages = project.taskStages ?? [];
     const stage = this.find(stages, stageId);
+    const target = moveToStageId ? this.find(stages, moveToStageId) : null;
+    if (target?.id === stage.id) {
+      throw new BadRequestException('Choose another stage for the tasks');
+    }
     await this.dataSource.transaction(async (manager) => {
       await manager.update(
         ProjectTaskStage,
         { companyId: actor.companyId!, projectId: project.id, afterStageId: stage.id },
         { afterStageId: null, afterDays: null },
+      );
+      await manager.update(
+        ProjectTask,
+        { companyId: actor.companyId!, projectId: project.id, stageId: stage.id },
+        { stageId: target?.id ?? null },
       );
       await manager.delete(ProjectTaskStage, { companyId: actor.companyId!, id: stage.id });
     });

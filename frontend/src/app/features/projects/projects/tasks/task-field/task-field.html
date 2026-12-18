@@ -1,0 +1,144 @@
+<div class="tf" [class.tf--open]="open()" (keydown.escape)="cancel($event)">
+  @if (isDate() && open()) {
+    <input
+      type="date"
+      class="text-input tf-focus tf-date"
+      min="2000-01-01"
+      max="2999-12-31"
+      [value]="date() ?? ''"
+      (click)="$event.stopPropagation()"
+      (change)="dateChanged($event)"
+      (blur)="open.set(false)"
+      (keydown.enter)="open.set(false)"
+    />
+  } @else {
+    <button type="button" class="tf-value" [class.tf-value--editable]="editable()" [disabled]="!editable()" (click)="toggle($event)">
+      @switch (field()) {
+        @case ('status') {
+          <span class="task-badge task-badge--{{ value().status }}">{{ statusLabels[value().status!] | t }}</span>
+        }
+        @case ('priority') {
+          @if (value().priority; as priority) {
+            <span class="task-flag task-flag--{{ priority }}">
+              <lucide-icon [img]="FlagIcon" [size]="12"></lucide-icon>{{ priorityLabels[priority] | t }}
+            </span>
+          } @else {
+            <span class="tf-none">-</span>
+          }
+        }
+        @case ('assignees') {
+          @if (avatars()) {
+            @for (person of value().assignees; track person.id) {
+              <span class="task-avatar" [title]="person.name">{{ initials(person.name) }}</span>
+            }
+            @if (editable() && !(single() && value().assignees.length)) {
+              <span class="task-avatar tf-add" [title]="'Choose people' | t">
+                <lucide-icon [img]="AddIcon" [size]="12"></lucide-icon>
+              </span>
+            } @else if (!value().assignees.length) {
+              <span class="tf-none">-</span>
+            }
+          } @else if (value().assignees.length) {
+            <span class="tf-text" [title]="allNames()">{{ names() }}</span>
+          } @else {
+            <span class="tf-none">-</span>
+          }
+        }
+        @case ('stage') {
+          <span class="tf-text">{{ stageName() ?? ('No stage' | t) }}</span>
+        }
+        @default {
+          @if (date()) {
+            <span [class.tf-late]="overdue()">{{ date() | date: 'dd.MM.yyyy' }}</span>
+            @if (warning(); as note) {
+              <span class="tf-warning" [title]="note.full">
+                <lucide-icon [img]="WarningIcon" [size]="13"></lucide-icon>
+              </span>
+            }
+          } @else {
+            <span class="tf-none">-</span>
+          }
+        }
+      }
+      @if (editable()) {
+        <lucide-icon class="tf-caret" [img]="CaretIcon" [size]="12"></lucide-icon>
+      }
+    </button>
+    @if (field() === 'priority' && value().priority && editable() && avatars()) {
+      <button type="button" class="tf-clear" [title]="'Clear' | t" [attr.aria-label]="'Clear' | t" (click)="clearPriority($event)">
+        <lucide-icon [img]="XIcon" [size]="12"></lucide-icon>
+      </button>
+    }
+  }
+  @for (note of notes(); track note.full) {
+    <span class="tf-note" [class.tf-note--late]="note.overdue" [title]="note.full">{{ note.short }}</span>
+  }
+
+  @if (open() && !isDate()) {
+    <div class="tf-menu" (click)="$event.stopPropagation()">
+      @switch (field()) {
+        @case ('status') {
+          @for (status of statuses; track status) {
+            <button type="button" class="tf-option" [class.tf-option--on]="status === value().status" (click)="pick({ status })">
+              <span class="task-badge task-badge--{{ status }}">{{ statusLabels[status] | t }}</span>
+              @if (status === value().status) {
+                <span class="tf-check">✓</span>
+              }
+            </button>
+          }
+        }
+        @case ('priority') {
+          @for (priority of priorities; track priority) {
+            <button
+              type="button"
+              class="tf-option"
+              [class.tf-option--on]="priority === value().priority"
+              (click)="pick({ priority })"
+            >
+              <span class="task-flag task-flag--{{ priority }}">
+                <lucide-icon [img]="FlagIcon" [size]="12"></lucide-icon>{{ priorityLabels[priority] | t }}
+              </span>
+            </button>
+          }
+          @if (value().priority) {
+            <button type="button" class="tf-option tf-none" (click)="pick({ priority: null })">× {{ 'Clear' | t }}</button>
+          }
+        }
+        @case ('stage') {
+          @for (stage of stages(); track stage.id) {
+            <button
+              type="button"
+              class="tf-option"
+              [class.tf-option--on]="stage.id === value().stageId"
+              (click)="pick({ stageId: stage.id })"
+            >
+              {{ stage.name }}
+            </button>
+          }
+          <button type="button" class="tf-option" [class.tf-option--on]="!value().stageId" (click)="pick({ stageId: null })">
+            {{ 'No stage' | t }}
+          </button>
+        }
+        @case ('assignees') {
+          <input
+            class="text-input tf-focus"
+            [placeholder]="'Search…' | t"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+            (keydown.enter)="$event.preventDefault()"
+          />
+          <div class="tf-people">
+            @for (person of choices(); track person.id) {
+              <label class="tf-option">
+                <input type="checkbox" [checked]="picked().includes(person.id)" (change)="pickPerson(person.id)" />
+                {{ person.name }}
+              </label>
+            } @empty {
+              <span class="tf-none tf-option">{{ 'Nobody found' | t }}</span>
+            }
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

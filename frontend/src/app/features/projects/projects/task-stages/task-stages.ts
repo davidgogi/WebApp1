@@ -2,22 +2,21 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ChevronDown, ChevronRight, Ellipsis, GripVertical, LucideAngularModule, TriangleAlert, X } from 'lucide-angular';
+import { ChevronDown, ChevronRight, Ellipsis, GripVertical, LucideAngularModule, TriangleAlert } from 'lucide-angular';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Modal } from '../../../../shared/modal/modal';
 import { Project, TaskStage, TaskStagePayload } from '../project.model';
 import { ProjectService } from '../project.service';
+import { TaskRows } from '../tasks/task-rows/task-rows';
+import { Task } from '../tasks/task.model';
+import { TaskStore } from '../tasks/task-store';
 
 type StartMode = 'date' | 'after';
 type EndMode = 'date' | 'duration';
 
-interface Toast {
-  id: number;
-  text: string;
-}
-
-const TOAST_MS = 4000;
+const NO_STAGE = 'none';
+const CANCELLED = 'cancelled';
 
 function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
@@ -31,7 +30,7 @@ function validDays(value: number | null, min: number): value is number {
 
 @Component({
   selector: 'app-task-stages',
-  imports: [DatePipe, FormsModule, LucideAngularModule, Modal, TranslatePipe],
+  imports: [DatePipe, FormsModule, LucideAngularModule, Modal, TaskRows, TranslatePipe],
   templateUrl: './task-stages.html',
   styleUrl: './task-stages.css',
 })
@@ -41,13 +40,15 @@ export class TaskStages {
 
   private readonly projectService = inject(ProjectService);
   private readonly i18n = inject(I18nService);
+  protected readonly store = inject(TaskStore);
 
   protected readonly GripIcon = GripVertical;
   protected readonly OpenIcon = ChevronDown;
   protected readonly ClosedIcon = ChevronRight;
   protected readonly MenuIcon = Ellipsis;
   protected readonly WarningIcon = TriangleAlert;
-  protected readonly XIcon = X;
+  protected readonly noStage = NO_STAGE;
+  protected readonly cancelled = CANCELLED;
 
   protected readonly order = signal<string[] | null>(null);
   protected readonly stages = computed(() => {
@@ -57,12 +58,18 @@ export class TaskStages {
     const byId = new Map(list.map((stage) => [stage.id, stage]));
     return order.map((id) => byId.get(id)).filter((stage): stage is TaskStage => !!stage);
   });
-  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly collapsed = signal<ReadonlySet<string>>(new Set([CANCELLED]));
+  protected readonly dropTarget = signal<string | null>(null);
+  protected readonly groups = computed(() => {
+    const groups = new Map<string, Task[]>([...this.stages().map((stage) => stage.id), NO_STAGE, CANCELLED].map((id) => [id, []]));
+    for (const task of this.store.shown()) {
+      groups.get(task.status === 'cancelled' ? CANCELLED : (task.stageId ?? NO_STAGE))?.push(task);
+    }
+    return groups;
+  });
   protected readonly menuFor = signal<string | null>(null);
   protected readonly dragging = signal<string | null>(null);
   protected readonly dragBlocked = signal(false);
-  protected readonly toasts = signal<Toast[]>([]);
-  private toastId = 0;
 
   protected readonly formOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
@@ -80,6 +87,11 @@ export class TaskStages {
 
   protected readonly deleting = signal<TaskStage | null>(null);
   protected readonly deleteError = signal('');
+  protected readonly moveTo = signal('');
+  protected readonly deletingTasks = computed(() => {
+    const stage = this.deleting();
+    return stage ? this.store.tasks().filter((task) => task.stageId === stage.id).length : 0;
+  });
 
   protected readonly readOnly = computed(() => !this.project().canEdit);
 
@@ -139,13 +151,37 @@ export class TaskStages {
     return this.tried() ? this.problems()[field] : undefined;
   }
 
-  protected toggle(stage: TaskStage): void {
-    this.expanded.update((set) => {
+  protected toggle(id: string): void {
+    this.collapsed.update((set) => {
       const next = new Set(set);
-      if (next.has(stage.id)) next.delete(stage.id);
-      else next.add(stage.id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
+  }
+
+  protected tasksOf(id: string): Task[] {
+    return this.groups().get(id) ?? [];
+  }
+
+  protected visible(id: string): boolean {
+    return !this.store.filtering() || this.tasksOf(id).length > 0;
+  }
+
+  protected taskOver(event: DragEvent, id: string): void {
+    if (!this.store.dragging()) return;
+    event.preventDefault();
+    this.dropTarget.set(id);
+  }
+
+  protected taskDrop(event: DragEvent, id: string): void {
+    const task = this.store.task(this.store.dragging() ?? '');
+    this.dropTarget.set(null);
+    if (!task) return;
+    event.preventDefault();
+    this.store.dragging.set(null);
+    const stageId = id === NO_STAGE ? null : id;
+    if (task.stageId !== stageId) this.store.patch(task, { stageId });
   }
 
   protected openMenu(event: MouseEvent, stage: TaskStage): void {
@@ -245,6 +281,7 @@ export class TaskStages {
   protected askDelete(stage: TaskStage): void {
     this.menuFor.set(null);
     this.deleteError.set('');
+    this.moveTo.set('');
     this.deleting.set(stage);
   }
 
@@ -252,7 +289,7 @@ export class TaskStages {
     const stage = this.deleting();
     if (!stage) return;
     this.busy.set(true);
-    this.projectService.removeTaskStage(this.project().id, stage.id).subscribe({
+    this.projectService.removeTaskStage(this.project().id, stage.id, this.moveTo()).subscribe({
       next: (saved) => {
         this.busy.set(false);
         this.deleting.set(null);
@@ -310,13 +347,9 @@ export class TaskStages {
       },
       error: (error: HttpErrorResponse) => {
         this.order.set(null);
-        this.toast(this.messageOf(error));
+        this.toast(this.i18n.t(this.messageOf(error)), true);
       },
     });
-  }
-
-  protected dismiss(id: number): void {
-    this.toasts.update((list) => list.filter((toast) => toast.id !== id));
   }
 
   private brokenLinks(order: TaskStage[]): number {
@@ -353,10 +386,8 @@ export class TaskStages {
     setTimeout(() => document.getElementById('taskStageName')?.focus());
   }
 
-  private toast(text: string): void {
-    const id = ++this.toastId;
-    this.toasts.update((list) => [...list, { id, text }]);
-    setTimeout(() => this.dismiss(id), TOAST_MS);
+  private toast(text: string, error = false): void {
+    this.store.toast(text, error);
   }
 
   private messageOf(error: HttpErrorResponse): string {

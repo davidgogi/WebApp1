@@ -265,6 +265,10 @@ export class EmployeesService {
     }
     const { modules, ...row } = employee;
     void modules;
+    await this.employeesRepository.query('UPDATE project_subtasks SET assignee_id = NULL WHERE company_id = $1 AND assignee_id = $2', [
+      actor.companyId,
+      id,
+    ]);
     await this.employeesRepository.remove(this.employeesRepository.create(row));
     await this.audit.record(actor, 'employee.delete', `Removed ${this.nameOf(employee)}`);
   }

@@ -1,0 +1,70 @@
+.td {
+  display: grid;
+  gap: 10px;
+}
+
+.td p {
+  margin: 0;
+}
+
+.td-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+}
+
+.td-task > :first-child {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.td-task small {
+  color: var(--ink-muted);
+}
+
+.td-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.td-toasts {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 90;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.td-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  border-radius: var(--radius);
+  padding: 9px 10px 9px 12px;
+  background: var(--dark);
+  color: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.td-toast--error {
+  background: var(--danger);
+}
+
+.td-toast button {
+  display: inline-flex;
+  border: 0;
+  padding: 2px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

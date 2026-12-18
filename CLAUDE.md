@@ -2,6 +2,33 @@
 
 Guidance for Claude Code when working in this repository.
 
+## Where things stand (2026-12-18)
+
+Written so work can continue on another laptop. Update or delete it when it is out of date.
+
+- **Finished**: Tasks, mockups D1–D9 (see Projects → Tasks). Tested through the API, in a browser (manager,
+  team member, director; English and Georgian) and by the cross-company test; the production build passes.
+  No known bugs.
+- **On another laptop**: the code and this file come with git; the database and `backend/.env` don't. The
+  migrations (`ProjectTasks` is the newest) run at the backend's first start. No new npm packages, no new
+  settings. The throwaway test scripts were not saved.
+- **Open: CloudWatch on the user's AWS server.** The repo side is done and the old Grafana / Alloy files are
+  gone. The AWS side is the user's, was explained but not confirmed as done, and the user said they would come
+  back to it: create the log group `webapp1`, give the instance's role the `write-logs` policy, deploy, send the
+  "hello" test line, then add the `COMPOSE_FILE` line to the server's `.env`. Steps in that order:
+  `deploy/aws/MONITORING.md` → Setup. Real sending to AWS has never been tested. Afterwards: the practice
+  scenarios in the same file, starting with 1 (don't give away the answer).
+- **Waiting for the user's mockups or decision**: bulk actions on tasks, notifications, global search, a Gantt
+  timeline, the Budget and Files tabs, Projects Home and Reports.
+
+**How the user wants to work** (these were in Claude's local memory, which doesn't travel with git):
+- **Push back** on a requested change that looks wrong, with the reason and a better option, before building it.
+- **No comments in the source code**; explain in the chat.
+- Don't remind them about uncommitted work or offer to commit / push: they handle git.
+- Mockups come as Georgian screenshots: read them all and ask the open questions first, then build.
+- AWS and server steps: give step-by-step instructions; the user does every step themselves.
+- Never try out write actions on Demo Company or the Risk Test companies: make a throwaway company and delete it.
+
 ## Project Overview
 
 A new internal app, built from scratch: Angular 20 (frontend) + NestJS (backend) + PostgreSQL.
@@ -886,8 +913,8 @@ submodules are planned, so keep to the structure below.
     (`ProjectsService.teamPool`, also enforced on add); the initiator list (`options.employees`) still
     offers every active employee. Someone already manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
     CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
-    `projects:tasksView`); Board says "No tasks on this project yet", Table shows the **task stages**
-    (mockups E1–E5, 2026-12-17, see below). Tasks themselves, Kanban and a Gantt timeline come later.
+    `projects:tasksView`) over the project's **tasks**, grouped in **task stages** in the table (both
+    below). A Gantt timeline comes later.
   - **Task stages** (`project_task_stages`, `project-task-stage.entity.ts`, `TaskStagesService` in
     `projects/projects/task-stages.service.ts`, migration `ProjectTaskStages`; frontend
     `features/projects/projects/task-stages/`). **Completely separate from project stages** (the Timeline
@@ -909,9 +936,39 @@ submodules are planned, so keep to the structure below.
     removed, dates stay. Endpoints `POST|PATCH|DELETE /projects/projects/:id/task-stages[/:stageId]`,
     same access as the project (manager on his projects / admins edit; viewers ["Director" in the
     mockup], team members and others read-only, the form opens with only Close). Audit
-    `project.task_stage_add|update|remove|order`. **Not built (wait for tasks)**: stage status,
-    progress, red "overdue", "move the tasks to…" on delete and the "No stage" group. Covered by the
-    cross-company test. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
+    `project.task_stage_add|update|remove|order`. Status, progress
+    and red "overdue" come from the stage's tasks (see Tasks). Covered by the cross-company test. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
+  - **Tasks** (mockups D1–D9, 2026-12-18; backend `projects/tasks/`, API
+    `/projects/projects/:projectId/tasks` + `/projects/my-tasks`, migration `ProjectTasks`; tables
+    `project_tasks`, `project_task_assignees`, `project_subtasks`, `project_task_dependencies`,
+    `project_task_comments`; frontend `features/projects/projects/tasks/` + `shared/my-tasks/`).
+    - **Fields**: name (the only required one), status `todo` / `in_progress` / `completed` /
+      `cancelled`, optional priority, start, due date (≥ start), stage, description, any number of
+      assignees. Subtask: name, done, one assignee, due date, priority. Assignees come from the project's
+      people (manager, assistants, team members; active). Someone who leaves the project is taken off its
+      unfinished tasks (`former-team.ts`).
+    - **Rights** (`TasksService`): whoever may edit the project does everything. There is **no new role**
+      for a "team member" (the user's decision): it is anyone with a login who is on the project's team. An
+      assignee changes the status of their tasks and ticks their subtasks; every team member comments;
+      viewers outside the team only read. Own comments can be edited / deleted, admins delete any.
+      `@mention` is only highlighted: nobody is notified.
+    - **Dependencies** ("Waits for" / "Blocks"; circles refused). `task-shift.ts`: when a task would begin
+      before the due date of one it waits for, it moves to that date (chained, only later, same length).
+      Completed / cancelled tasks never move and don't hold others. Completing a task that waits for
+      unfinished ones asks first (a question in the browser, not an API rule).
+    - **Every write locks the project row** (`FOR UPDATE`) and returns the whole board (`TaskBoard`), which
+      the component-provided `TaskStore` swaps in.
+    - **Stage status is computed**: nothing started = Planned, all done = Completed, else In progress;
+      cancelled tasks aren't counted. Deleting a stage asks where its tasks go
+      (`DELETE .../task-stages/:id?moveToStageId=`, none = No stage). Moving a stage doesn't move its
+      tasks; dates outside the stage / project show ⚠.
+    - **UI**: cells are edited in place (`task-field/`); clicking a name edits it, so editors open a task
+      with the panel icon beside the name, read-only people by clicking the row. Rows sort by due date;
+      dragging a row changes its stage, a board card its status. Panel (`?task=<id>`), full page
+      `/projects/projects/:id/tasks/:taskId`, history drawer. **My tasks** in the top bar (everyone with
+      Projects) lists the person's open tasks in unfinished projects; the week ends on Sunday.
+    - Audit: `project_task.*` (entity = the task), `project.task_delete` (entity = the project).
+    - **Not built**: row checkboxes + bulk actions (no mockup), notifications (the bell), global search.
   - **Change history** (P3c): a drawer from the right (overlay; closes with ×, a click outside or Esc),
     `GET /projects/projects/:id/history` (viewers too). `audit_log.changes` (jsonb, migration
     `ProjectCard`) holds `{ field, from, to }` lines: `update` diffs a display snapshot of the project
@@ -1172,7 +1229,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17; tasks, subtasks, dependencies and comments 2026-12-18) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 

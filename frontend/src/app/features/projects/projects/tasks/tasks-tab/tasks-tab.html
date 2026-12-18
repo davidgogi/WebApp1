@@ -1,0 +1,101 @@
+<div class="tt-bar">
+  <div class="pill-tabs">
+    <button
+      type="button"
+      class="pill-tabs__tab"
+      [class.pill-tabs__tab--active]="store.view() === 'table'"
+      (click)="store.view.set('table')"
+    >
+      {{ 'Table' | t }}
+    </button>
+    <button
+      type="button"
+      class="pill-tabs__tab"
+      [class.pill-tabs__tab--active]="store.view() === 'board'"
+      (click)="store.view.set('board')"
+    >
+      {{ 'Board' | t }}
+    </button>
+  </div>
+  <input
+    type="search"
+    class="text-input tt-search"
+    [placeholder]="'Search tasks…' | t"
+    [attr.aria-label]="'Search tasks…' | t"
+    [value]="store.search()"
+    (input)="store.search.set($any($event.target).value)"
+  />
+  <button
+    type="button"
+    class="button button--secondary"
+    [class.tt-on]="store.onlyMine()"
+    [attr.aria-pressed]="store.onlyMine()"
+    (click)="store.onlyMine.set(!store.onlyMine())"
+  >
+    {{ 'Mine' | t }}
+  </button>
+  <select
+    class="text-select tt-select"
+    [class.tt-on]="store.assignee()"
+    [attr.aria-label]="'Assignee' | t"
+    (change)="store.assignee.set($any($event.target).value)"
+  >
+    <option value="" [selected]="!store.assignee()">{{ 'Assignee' | t }}</option>
+    @for (person of store.people(); track person.id) {
+      <option [value]="person.id" [selected]="store.assignee() === person.id">{{ person.name }}</option>
+    }
+    <option [value]="none" [selected]="store.assignee() === none">{{ 'Nobody' | t }}</option>
+  </select>
+  <select
+    class="text-select tt-select"
+    [class.tt-on]="store.priority()"
+    [attr.aria-label]="'Priority' | t"
+    (change)="store.priority.set($any($event.target).value)"
+  >
+    <option value="" [selected]="!store.priority()">{{ 'Priority' | t }}</option>
+    @for (priority of priorities; track priority) {
+      <option [value]="priority" [selected]="store.priority() === priority">{{ priorityLabels[priority] | t }}</option>
+    }
+    <option [value]="none" [selected]="store.priority() === none">{{ 'No priority' | t }}</option>
+  </select>
+  <select
+    class="text-select tt-select"
+    [class.tt-on]="store.stage()"
+    [attr.aria-label]="'Stage' | t"
+    (change)="store.stage.set($any($event.target).value)"
+  >
+    <option value="" [selected]="!store.stage()">{{ 'Stage' | t }}</option>
+    @for (stage of store.stages(); track stage.id) {
+      <option [value]="stage.id" [selected]="store.stage() === stage.id">{{ stage.name }}</option>
+    }
+    <option [value]="none" [selected]="store.stage() === none">{{ 'No stage' | t }}</option>
+  </select>
+  @if (store.filtering()) {
+    <button type="button" class="link-button" (click)="store.clearFilters()">{{ 'Clear' | t }}</button>
+  }
+  @if (store.canEdit()) {
+    <span class="tt-actions">
+      @if (store.view() === 'table') {
+        <button type="button" class="button button--secondary" (click)="addStage()">+ {{ 'Stage' | t }}</button>
+      }
+      <button type="button" class="button button--primary" (click)="store.startNew()">+ {{ 'Task' | t }}</button>
+    </span>
+  }
+</div>
+
+@if (store.loadError()) {
+  <p class="field-error">{{ store.loadError() }}</p>
+} @else if (!store.board()) {
+  <p class="page-description">{{ 'Loading…' | t }}</p>
+} @else if (store.filtering() && !store.shown().length) {
+  <p class="tt-empty">{{ 'No search results' | t }}</p>
+} @else if (store.view() === 'table') {
+  <app-task-stages [project]="project()" (changed)="changed.emit($event)" />
+} @else {
+  <app-task-board />
+}
+
+@if (panelOpen()) {
+  <app-task-panel />
+}
+<app-task-dialogs />

@@ -20,6 +20,7 @@ import {
   Settings,
   Handshake,
 } from 'lucide-angular';
+import { MyTasks } from '../../shared/my-tasks/my-tasks';
 import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -29,7 +30,7 @@ const MODULE_PATHS: AccessModule[] = ['hr', 'rs', 'counterparties', 'wms', 'stor
 
 @Component({
   selector: 'app-shell',
-  imports: [TranslatePipe, LanguageSwitch, RouterLink, RouterLinkActive, RouterOutlet, LucideAngularModule],
+  imports: [TranslatePipe, LanguageSwitch, MyTasks, RouterLink, RouterLinkActive, RouterOutlet, LucideAngularModule],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })

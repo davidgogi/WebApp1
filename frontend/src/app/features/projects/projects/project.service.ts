@@ -57,8 +57,10 @@ export class ProjectService {
     return this.http.put<Project>(`${API_URL}/${id}/task-stages/order`, { ids });
   }
 
-  removeTaskStage(id: string, stageId: string): Observable<Project> {
-    return this.http.delete<Project>(`${API_URL}/${id}/task-stages/${stageId}`);
+  removeTaskStage(id: string, stageId: string, moveToStageId: string): Observable<Project> {
+    return this.http.delete<Project>(`${API_URL}/${id}/task-stages/${stageId}`, {
+      params: moveToStageId ? { moveToStageId } : {},
+    });
   }
 
   removeMember(id: string, memberId: string): Observable<Project> {

@@ -25,6 +25,7 @@ import { ProjectStage } from './project-stage.entity.js';
 import { ProjectTemplatesService, TemplateChoice, TemplatePlan } from '../templates/project-templates.service.js';
 import { resolveStages, StageNote, templateStageRules } from '../templates/stage-rules.js';
 import { randomUUID } from 'node:crypto';
+import { unassignFormerTeam } from '../tasks/former-team.js';
 import { projectTeamPool } from '../team-pool.js';
 import { ProjectAssistant } from './project-assistant.entity.js';
 import { ProjectMember } from './project-member.entity.js';
@@ -417,6 +418,9 @@ export class ProjectsService {
       if (promoted.length) {
         await manager.delete(ProjectMember, { companyId: actor.companyId!, id: In(promoted.map((member) => member.id)) });
       }
+      if (assistantIds || managerChanged) {
+        await unassignFormerTeam(manager, actor.companyId!, id);
+      }
     });
     const view = await this.get(actor, id);
     const changes: AuditChange[] = [
@@ -513,7 +517,10 @@ export class ProjectsService {
     if (!member) {
       throw new NotFoundException(`Team member ${memberId} not found`);
     }
-    await this.dataSource.getRepository(ProjectMember).delete({ companyId: actor.companyId!, id: member.id });
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(ProjectMember, { companyId: actor.companyId!, id: member.id });
+      await unassignFormerTeam(manager, actor.companyId!, project.id);
+    });
     const name = member.employee ? this.toPerson(member.employee).name : '';
     await this.audit.record(
       actor,
@@ -721,7 +728,7 @@ export class ProjectsService {
     return this.isAdmin(actor) || actor.role === UserRole.VIEWER;
   }
 
-  private isAdmin(actor: AuthUser): boolean {
+  isAdmin(actor: AuthUser): boolean {
     return isAtLeast(actor, UserRole.MODULE_ADMIN);
   }
 
@@ -733,7 +740,7 @@ export class ProjectsService {
   }
 
   /** Also decides who sees the estimated budget. */
-  private canEdit(actor: AuthUser, project: Project): boolean {
+  canEdit(actor: AuthUser, project: Project): boolean {
     return this.isAdmin(actor) || (isAtLeast(actor, UserRole.MANAGER) && this.runs(actor, project));
   }
 
@@ -761,7 +768,7 @@ export class ProjectsService {
     return rows.map((row) => row.id);
   }
 
-  private async findEntity(actor: AuthUser, id: string): Promise<Project> {
+  async findEntity(actor: AuthUser, id: string): Promise<Project> {
     const project = await this.projectsRepository.findOne({
       where: { companyId: actor.companyId!, id },
       relations: RELATIONS,

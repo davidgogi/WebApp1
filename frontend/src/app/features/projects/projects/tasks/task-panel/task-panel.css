@@ -1,0 +1,270 @@
+.tp {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.tp--panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(820px, 96vw);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(16, 36, 58, 0.14);
+}
+
+.tp--page {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 14px;
+}
+
+.tp-where {
+  color: var(--ink-muted);
+}
+
+.tp-where a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.tp-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.tp-tools button,
+.tp-tools a,
+.tp-icon {
+  display: inline-flex;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 6px;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tp-tools button:hover:not(:disabled),
+.tp-tools a:hover,
+.tp-icon:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.tp-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tp-more {
+  position: relative;
+}
+
+.tp-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  min-width: 130px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.14);
+}
+
+.tp-tools .tp-menu button {
+  width: 100%;
+  color: var(--danger);
+}
+
+.tp-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  min-height: 0;
+}
+
+.tp-body--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tp-main {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.tp--page .tp-main {
+  min-height: 60vh;
+  overflow: visible;
+}
+
+.tp-comments {
+  border-left: 1px solid var(--line);
+  padding: 14px 12px;
+}
+
+.tp-title {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.tp-name-input {
+  font-size: 1.1rem;
+}
+
+.tp-editable {
+  cursor: text;
+}
+
+.tp-editable:hover {
+  border-radius: var(--radius-sm);
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tp-fields {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) max-content minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  border-block: 1px solid var(--line-soft);
+  padding: 6px 0;
+  row-gap: 4px;
+}
+
+.tp-label {
+  color: var(--ink-muted);
+}
+
+.tp-main section {
+  display: grid;
+  gap: 6px;
+}
+
+.tp-main h3 {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tp-main h3 span {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.tp-link-add {
+  margin-left: auto;
+}
+
+.tp-text,
+.tp-main .muted {
+  margin: 0;
+}
+
+.tp-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tp-description {
+  width: 100%;
+  resize: vertical;
+}
+
+.tp-subtask,
+.tp-dependency {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tp-subtask app-task-field {
+  flex: none;
+  width: 105px;
+}
+
+.tp-subtask app-task-field[field='assignees'] {
+  width: 44px;
+}
+
+.tp-subtask__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tp-subtask__name--done {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.tp-add {
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tp-linking {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.tp-dependency__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tp-dependency small {
+  color: var(--ink-muted);
+}
+
+.tp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+}
+
+.tp-footer .field-error {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .tp-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .tp-comments {
+    border-left: 0;
+  }
+}

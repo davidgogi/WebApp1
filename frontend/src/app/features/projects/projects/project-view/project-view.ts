@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Check, Flag, History, LucideAngularModule, Pencil, Plus, X } from 'lucide-angular';
@@ -21,12 +21,11 @@ import {
 } from '../project.model';
 import { ProjectService } from '../project.service';
 import { ProjectStages } from '../project-stages/project-stages';
-import { TaskStages } from '../task-stages/task-stages';
+import { TasksTab } from '../tasks/tasks-tab/tasks-tab';
 import { ProjectForm } from '../project-form/project-form';
 import { CancelDialog } from '../cancel-dialog/cancel-dialog';
 
 type Tab = 'overview' | 'tasks' | 'timeline' | 'budget' | 'files';
-type TasksView = 'table' | 'board';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -56,6 +55,7 @@ const FIELD_LABELS: Record<string, string> = {
   description: 'Description',
   cancelReason: 'Cancellation reason',
   team: 'Team',
+  task: 'Task',
   taskStage: 'Task stage',
   taskStageOrder: 'Order of the task stages',
 };
@@ -66,12 +66,14 @@ const DAY_MS = 86_400_000;
 
 @Component({
   selector: 'app-project-view',
-  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TaskStages, TranslatePipe],
+  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TasksTab, TranslatePipe],
   templateUrl: './project-view.html',
   styleUrl: './project-view.css',
 })
 export class ProjectView {
   readonly id = input.required<string>();
+  readonly task = input<string>();
+  readonly startTab = input<string | undefined>(undefined, { alias: 'tab' });
 
   private readonly projectService = inject(ProjectService);
   private readonly auth = inject(AuthService);
@@ -94,10 +96,6 @@ export class ProjectView {
   protected readonly loadError = signal('');
   protected readonly error = signal('');
   protected readonly tab = signal<Tab>('overview');
-  private readonly taskStages = viewChild(TaskStages);
-  protected readonly tasksView = signal<TasksView>(
-    localStorage.getItem('projects:tasksView') === 'board' ? 'board' : 'table',
-  );
   protected readonly editing = signal(false);
   protected readonly menuOpen = signal(false);
   protected readonly cancelling = signal(false);
@@ -164,7 +162,13 @@ export class ProjectView {
         error: (error: HttpErrorResponse) => this.loadError.set(this.messageOf(error, 'Could not load the project.')),
       });
     });
-    effect(() => localStorage.setItem('projects:tasksView', this.tasksView()));
+    effect(() => {
+      const task = this.task();
+      const tab = this.startTab();
+      untracked(() => {
+        if (task || tab === 'tasks') this.tab.set('tasks');
+      });
+    });
   }
 
   @HostListener('document:keydown.escape')
@@ -288,7 +292,7 @@ export class ProjectView {
 
   protected removeMember(memberId: string, name: string): void {
     const project = this.project();
-    if (!project || !this.i18n.confirm('Remove {name} from the team?', { name })) {
+    if (!project || !this.i18n.confirm('Remove {name} from the team? Their unfinished tasks will be left without them.', { name })) {
       return;
     }
     this.projectService.removeMember(project.id, memberId).subscribe({
@@ -297,8 +301,13 @@ export class ProjectView {
     });
   }
 
-  protected addTaskStage(): void {
-    this.taskStages()?.startAdd();
+  protected selectTab(tab: Tab): void {
+    this.tab.set(tab);
+    if (tab !== 'tasks' && this.task()) this.showTask(null);
+  }
+
+  protected showTask(task: string | null): void {
+    void this.router.navigate([], { queryParams: { task, tab: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected fieldLabel(field: string): string {

@@ -1,0 +1,54 @@
+@if (store.waiting(); as waiting) {
+  <app-modal [open]="true" [title]="'The task waits for unfinished tasks' | t" (closed)="store.waiting.set(null)">
+    <div class="td">
+      <p>{{ 'The task "{name}" waits for tasks that are not completed yet:' | t: { name: waiting.task.name } }}</p>
+      @for (previous of store.unfinishedBefore(waiting.task); track previous.id) {
+        <div class="td-task">
+          <span>{{ previous.name }}</span>
+          <small>{{ store.stageOf(previous)?.name ?? ('No stage' | t) }}</small>
+          <span class="task-badge task-badge--{{ previous.status }}">{{ statusLabels[previous.status] | t }}</span>
+        </div>
+      }
+      <p>{{ 'Complete it anyway?' | t }}</p>
+      <div class="td-actions">
+        <button type="button" class="button button--secondary" (click)="store.waiting.set(null)">{{ 'Cancel' | t }}</button>
+        <button type="button" class="button button--primary" (click)="store.patch(waiting.task, waiting.change, true)">
+          {{ 'Complete' | t }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+}
+@if (store.deleting(); as task) {
+  <app-modal [open]="true" [title]="'Delete task' | t" (closed)="store.deleting.set(null)">
+    <div class="td">
+      <p>{{ 'The task "{name}" will be deleted permanently.' | t: { name: task.name } }}</p>
+      @if (task.subtasks.length || task.comments) {
+        <p>
+          {{ 'Deleted with it: subtasks – {subtasks}, comments – {comments}.' | t: { subtasks: task.subtasks.length, comments: task.comments } }}
+        </p>
+      }
+      @if (links()) {
+        <p>{{ 'Dependencies that will be removed: {count}.' | t: { count: links() } }}</p>
+      }
+      <div class="td-actions">
+        <button type="button" class="button button--secondary" [disabled]="store.saving()" (click)="store.deleting.set(null)">
+          {{ 'Cancel' | t }}
+        </button>
+        <button type="button" class="button button--danger-outline" [disabled]="store.saving()" (click)="store.remove(task)">
+          {{ 'Delete' | t }}
+        </button>
+      </div>
+    </div>
+  </app-modal>
+}
+<div class="td-toasts" aria-live="polite">
+  @for (toast of store.toasts(); track toast.id) {
+    <div class="td-toast" role="status" [class.td-toast--error]="toast.error">
+      <span>{{ toast.error ? '' : '✓ ' }}{{ toast.text }}</span>
+      <button type="button" [attr.aria-label]="'Close' | t" (click)="store.dismiss(toast.id)">
+        <lucide-icon [img]="XIcon" [size]="13"></lucide-icon>
+      </button>
+    </div>
+  }
+</div>

@@ -29,6 +29,10 @@ export default [
     loadComponent: () => import('./projects/project-view/project-view').then((m) => m.ProjectView),
   },
   {
+    path: 'projects/:id/tasks/:taskId',
+    loadComponent: () => import('./projects/tasks/task-page/task-page').then((m) => m.TaskPage),
+  },
+  {
     path: 'reports',
     loadComponent: () => import('./reports/reports-page/reports-page').then((m) => m.ReportsPage),
   },
