@@ -1,4 +1,5 @@
 import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
 import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
 import { GroupOption, ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
@@ -30,7 +31,7 @@ type Tab = 'transactions' | 'operations';
 
 @Component({
   selector: 'app-transactions-page',
-  imports: [ListToolbar, ListGroups, ListRows, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager],
+  imports: [DateInput, ListToolbar, ListGroups, ListRows, TranslatePipe, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, Pager],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })

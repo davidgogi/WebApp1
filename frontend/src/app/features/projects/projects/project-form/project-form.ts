@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Lock, LucideAngularModule, X } from 'lucide-angular';
@@ -49,7 +50,7 @@ interface Draft {
 
 @Component({
   selector: 'app-project-form',
-  imports: [CancelDialog, FormsModule, TranslatePipe, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [DateInput, CancelDialog, FormsModule, TranslatePipe, LucideAngularModule, Modal, CounterpartyForm],
   templateUrl: './project-form.html',
   styleUrl: './project-form.css',
 })

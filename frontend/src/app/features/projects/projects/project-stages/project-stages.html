@@ -88,8 +88,8 @@
         (keydown.escape)="cancel()"
       />
     </td>
-    <td class="pst-date"><input type="date" class="text-input" [ngModel]="startDate()" (ngModelChange)="startDate.set($event ?? '')" /></td>
-    <td class="pst-date"><input type="date" class="text-input" [ngModel]="endDate()" (ngModelChange)="endDate.set($event ?? '')" /></td>
+    <td class="pst-date"><app-date-input [ngModel]="startDate()" (ngModelChange)="startDate.set($event ?? '')" /></td>
+    <td class="pst-date"><app-date-input [ngModel]="endDate()" (ngModelChange)="endDate.set($event ?? '')" /></td>
     <td class="pst-actions">
       <span class="pst-tools">
         <button type="button" class="pst-confirm" [title]="'Save' | t" [disabled]="busy()" (click)="save()">

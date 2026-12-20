@@ -1,4 +1,5 @@
 import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
 import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
 import { ListFilter, ListGrouping } from '../../../../shared/list-tools/list-tools';
@@ -73,7 +74,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 @Component({
   selector: 'app-employees-list',
-  imports: [ListToolbar, ListGroups, ListRows, 
+  imports: [DateInput, ListToolbar, ListGroups, ListRows, 
     ColumnHeader,
     ColumnTable,
     ColumnTools,
@@ -141,15 +142,17 @@ export class EmployeesList implements OnInit {
   protected readonly placeKind = computed(() =>
     this.workModule() === 'wms' ? 'warehouse' : 'store',
   );
-  protected readonly showPlaces = computed(
-    () => this.workModule() === 'store' || this.workModule() === 'wms',
-  );
+  protected readonly chosenRole = signal<EmployeeRole | ''>('');
+  protected readonly showPlaces = computed(() => {
+    if (this.workModule() !== 'store' && this.workModule() !== 'wms') {
+      return false;
+    }
+    const role = this.chosenRole();
+    return this.managesHere() || role === 'manager' || role === 'cashier';
+  });
   protected readonly ownModule = computed(() => this.hrModules()[0] ?? null);
   protected readonly availableModules = computed<AppModule[]>(() => this.hrModules());
   protected readonly availableRoles = computed<EmployeeRole[]>(() => {
-    if (this.isSystemAdmin()) {
-      return ['admin', 'manager', 'cashier', 'viewer'];
-    }
     const module = this.workModule();
     return module ? this.rolesGivenIn(module) : [];
   });
@@ -361,6 +364,9 @@ export class EmployeesList implements OnInit {
   ngOnInit(): void {
     this.loadEmployees();
     this.loadPlaces(this.workModule());
+    this.form.controls.role.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((role) => this.chosenRole.set(role ?? ''));
     this.form.controls.module.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((module) => {
@@ -368,7 +374,7 @@ export class EmployeesList implements OnInit {
           this.placeIds.set([]);
           this.loadPlaces(module);
           const role = this.form.controls.role.value;
-          if (!this.isSystemAdmin() && role && !this.availableRoles().includes(role)) {
+          if (role && !this.availableRoles().includes(role)) {
             this.form.controls.role.setValue('');
           }
         }
@@ -420,11 +426,9 @@ export class EmployeesList implements OnInit {
   openAddForm(): void {
     this.editingEmployee.set(null);
     this.form.reset();
-    this.form.controls.role.setValue(this.isSystemAdmin() ? '' : (this.availableRoles()[0] ?? ''));
-    this.onRoleChange();
-    this.placeIds.set(this.places().length === 1 ? [this.places()[0].id] : []);
-
     this.form.controls.module.setValue(this.isSystemAdmin() ? null : this.ownModule());
+    this.form.controls.role.setValue(this.isSystemAdmin() ? '' : (this.availableRoles()[0] ?? ''));
+    this.placeIds.set(this.places().length === 1 ? [this.places()[0].id] : []);
     if (QUICK_ADD) {
       this.form.patchValue(randomPersonDetails());
       for (const name of QUICK_ADD_DISABLED) {
@@ -532,17 +536,6 @@ export class EmployeesList implements OnInit {
     return this.form.controls.module.touched && this.form.hasError('moduleRequired')
       ? ERROR_MESSAGES['moduleRequired']
       : '';
-  }
-
-  protected onRoleChange(): void {
-    const role = this.form.controls.role.value;
-    if (role === 'cashier') {
-      this.form.controls.module.setValue('store');
-    }
-    if (role === 'viewer') {
-      this.form.controls.module.setValue('projects');
-    }
-    this.form.controls.module.enable();
   }
 
   protected hireDateError(): string {

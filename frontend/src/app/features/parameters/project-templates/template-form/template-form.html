@@ -169,7 +169,12 @@
               <select class="text-select ps-picker" [ngModel]="''" (ngModelChange)="addTeam($event)">
                 <option value="" disabled>{{ 'Choose the team' | t }}</option>
                 @for (team of availableTeams(); track team.id) {
-                  <option [value]="team.id">{{ team.name }} · {{ '{n} members' | t: { n: team.members.length } }}</option>
+                  <option [value]="team.id" [disabled]="!!teamClash(team)">
+                    {{ team.name }} · {{ '{n} members' | t: { n: team.members.length } }}
+                    @if (teamClash(team); as name) {
+                      · {{ '{p0} is already added' | t: { p0: name } }}
+                    }
+                  </option>
                 }
               </select>
               <button type="button" class="ps-link" (click)="picking.set(null)">{{ 'Cancel' | t }}</button>

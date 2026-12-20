@@ -1373,6 +1373,7 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   (tables, chips, `code-tag`, status badges, `form-grid`) live in `src/styles.css`; component CSS
   is only for page-specific bits. Modules may share code via `shared/`/`core/`, not by importing each other
   (a submodule may use another submodule of the same module, e.g. Products uses WarehouseService).
+  **Dates** (2026-12-20): never use `<input type="date">` (it shows the browser's own format, e.g. US); use `shared/date-input/` (`<app-date-input inputId label [min] [max] [invalid] (dateChange)>`, works with `ngModel` and `formControlName`, shows dd/mm/yyyy, value stays ISO `yyyy-MM-dd`, `(dateChange)` fires only for a complete valid date or when cleared). Unsaved-changes warning on forms: `core/unsaved-changes.guard.ts` (`canDeactivate` + `hasUnsavedChanges()`), used by the template and team forms.
   Also in `shared/`: `credentials-modal/` (one-time login display), `audit-log/` and `xlsx-import/`
   (the Excel import pop-up, see below).
   `shared/column-order/` (`ColumnOrder`): table columns you can drag to reorder and resize by

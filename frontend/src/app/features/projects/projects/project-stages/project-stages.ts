@@ -1,4 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +13,7 @@ const NEW_ROW = 'new';
 
 @Component({
   selector: 'app-project-stages',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, LucideAngularModule, TranslatePipe],
+  imports: [DateInput, DatePipe, NgTemplateOutlet, FormsModule, LucideAngularModule, TranslatePipe],
   templateUrl: './project-stages.html',
   styleUrl: './project-stages.css',
 })

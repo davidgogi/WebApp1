@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { Component, ElementRef, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Check, LucideAngularModule, Search } from 'lucide-angular';
@@ -27,7 +28,7 @@ interface Draft {
 
 @Component({
   selector: 'app-request-form',
-  imports: [FormsModule, LucideAngularModule, TranslatePipe],
+  imports: [DateInput, FormsModule, LucideAngularModule, TranslatePipe],
   templateUrl: './request-form.html',
   styleUrl: './request-form.css',
 })

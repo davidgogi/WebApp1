@@ -183,8 +183,8 @@
     <h2 class="card-title">{{ 'Register history' | t }}</h2>
     <app-list-toolbar [filters]="filters" [grouping]="grouping" [extraActive]="true" (cleared)="clearFilters()">
       <span listStart>
-        <input class="text-input" type="date" [aria-label]="'From' | t" [(ngModel)]="from" (change)="loadHistory()" />
-        <input class="text-input" type="date" [aria-label]="'To' | t" [(ngModel)]="to" (change)="loadHistory()" />
+        <app-date-input [label]="'From' | t" [(ngModel)]="from" (dateChange)="loadHistory()" />
+        <app-date-input [label]="'To' | t" [(ngModel)]="to" (dateChange)="loadHistory()" />
       </span>
     </app-list-toolbar>
 

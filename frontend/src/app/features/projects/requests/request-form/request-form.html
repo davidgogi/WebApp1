@@ -180,26 +180,12 @@
 
       <div class="field">
         <label for="requestDeadline">{{ 'Deadline' | t }}</label>
-        <input
-          id="requestDeadline"
-          class="text-input"
-          type="date"
-          name="deadline"
-          [ngModel]="draft().deadline"
-          (ngModelChange)="set('deadline', $event)"
-        />
+        <app-date-input inputId="requestDeadline" name="deadline" [ngModel]="draft().deadline" (ngModelChange)="set('deadline', $event)" />
       </div>
 
       <div class="field">
         <label for="requestEvent">{{ 'Event date' | t }}</label>
-        <input
-          id="requestEvent"
-          class="text-input"
-          type="date"
-          name="eventDate"
-          [ngModel]="draft().eventDate"
-          (ngModelChange)="set('eventDate', $event)"
-        />
+        <app-date-input inputId="requestEvent" name="eventDate" [ngModel]="draft().eventDate" (ngModelChange)="set('eventDate', $event)" />
       </div>
 
       <div class="field">

@@ -151,15 +151,7 @@
                       />
                     </td>
                     <td>
-                      <input
-                        class="text-input expense-input--date"
-                        type="date"
-                        [attr.aria-label]="'Date' | t"
-                        [max]="ws.today"
-                        [disabled]="!isBank(line)"
-                        [ngModel]="line.date"
-                        (ngModelChange)="patch(line.key, { date: $event })"
-                      />
+                      <app-date-input class="expense-input--date" [label]="'Date' | t" [max]="ws.today" [disabled]="!isBank(line)" [ngModel]="line.date" (ngModelChange)="patch(line.key, { date: $event })" />
                     </td>
                     <td>
                       <select
@@ -504,16 +496,7 @@
           </div>
           <div class="field">
             <label for="singleDate">{{ 'Date' | t }} <span class="required-mark">*</span></label>
-            <input
-              id="singleDate"
-              class="text-input"
-              type="date"
-              name="date"
-              [max]="ws.today"
-              [disabled]="!isBank(line)"
-              [ngModel]="line.date"
-              (ngModelChange)="patchSingle({ date: $event })"
-            />
+            <app-date-input inputId="singleDate" name="date" [max]="ws.today" [disabled]="!isBank(line)" [ngModel]="line.date" (ngModelChange)="patchSingle({ date: $event })" />
           </div>
           @if (isBank(line)) {
             <div class="field">

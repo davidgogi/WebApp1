@@ -273,15 +273,7 @@
 
       <div class="field">
         <label for="projectStart">{{ 'Start date' | t }} <span class="required-mark">*</span></label>
-        <input
-          id="projectStart"
-          class="text-input"
-          type="date"
-          name="startDate"
-          [class.invalid]="problem('startDate')"
-          [ngModel]="draft().startDate"
-          (ngModelChange)="set('startDate', $event)"
-        />
+        <app-date-input inputId="projectStart" name="startDate" [invalid]="!!problem('startDate')" [ngModel]="draft().startDate" (ngModelChange)="set('startDate', $event)" />
         @if (problem('startDate'); as message) {
           <span class="field-error">{{ message | t }}</span>
         }
@@ -289,15 +281,7 @@
 
       <div class="field">
         <label for="projectEnd">{{ 'End date' | t }}</label>
-        <input
-          id="projectEnd"
-          class="text-input"
-          type="date"
-          name="endDate"
-          [class.invalid]="problem('endDate')"
-          [ngModel]="draft().endDate"
-          (ngModelChange)="set('endDate', $event)"
-        />
+        <app-date-input inputId="projectEnd" name="endDate" [invalid]="!!problem('endDate')" [ngModel]="draft().endDate" (ngModelChange)="set('endDate', $event)" />
         @if (problem('endDate'); as message) {
           <span class="field-error">{{ message | t }}</span>
         }
@@ -305,14 +289,7 @@
 
       <div class="field">
         <label for="projectEvent">{{ 'Event date' | t }}</label>
-        <input
-          id="projectEvent"
-          class="text-input"
-          type="date"
-          name="eventDate"
-          [ngModel]="draft().eventDate"
-          (ngModelChange)="set('eventDate', $event)"
-        />
+        <app-date-input inputId="projectEvent" name="eventDate" [ngModel]="draft().eventDate" (ngModelChange)="set('eventDate', $event)" />
       </div>
 
       <div class="field">

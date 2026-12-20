@@ -1,14 +1,13 @@
 <div class="tf" [class.tf--open]="open()" (keydown.escape)="cancel($event)">
   @if (isDate() && open()) {
-    <input
-      type="date"
-      class="text-input tf-focus tf-date"
+    <app-date-input
+      class="tf-date"
       min="2000-01-01"
       max="2999-12-31"
-      [value]="date() ?? ''"
+      [ngModel]="date() ?? ''"
+      [ngModelOptions]="{ standalone: true }"
       (click)="$event.stopPropagation()"
-      (change)="dateChanged($event)"
-      (blur)="open.set(false)"
+      (dateChange)="dateChanged($event)"
       (keydown.enter)="open.set(false)"
     />
   } @else {

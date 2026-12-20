@@ -46,8 +46,8 @@
       (cleared)="clearFilters()"
     >
       <span listStart>
-        <input class="text-input" type="date" [attr.aria-label]="'From' | t" [ngModel]="from()" (ngModelChange)="from.set($event)" (change)="load()" />
-        <input class="text-input" type="date" [attr.aria-label]="'To' | t" [ngModel]="to()" (ngModelChange)="to.set($event)" (change)="load()" />
+        <app-date-input [label]="'From' | t" [ngModel]="from()" (ngModelChange)="from.set($event)" (dateChange)="load()" />
+        <app-date-input [label]="'To' | t" [ngModel]="to()" (ngModelChange)="to.set($event)" (dateChange)="load()" />
         <label class="checkbox-row">
           <input type="checkbox" [checked]="showVoided()" (change)="showVoided.set(!showVoided())" />
           {{ 'Show deleted' | t }}

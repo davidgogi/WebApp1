@@ -931,8 +931,8 @@ lucide-icon.search-input__icon {
   max-width: 230px;
 }
 
-.table-filters .text-input[type='date'] {
-  width: auto;
+.table-filters app-date-input {
+  width: 140px;
 }
 
 .table-toolbar__hint {

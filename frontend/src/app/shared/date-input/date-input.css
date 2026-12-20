@@ -1,0 +1,48 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.di {
+  position: relative;
+}
+
+.di-text {
+  padding-right: 30px;
+}
+
+.di-text--invalid {
+  border-color: var(--danger);
+}
+
+.di-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 28px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.di-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.di-button:disabled {
+  cursor: default;
+}
+
+.di-native {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

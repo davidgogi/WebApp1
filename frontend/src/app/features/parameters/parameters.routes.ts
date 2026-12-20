@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { atLeast, inModule, isAtLeast } from '../../core/auth/access';
 import { AuthService } from '../../core/auth/auth.service';
 import { accessGuard } from '../../core/auth/auth.guards';
+import { unsavedChangesGuard } from '../../core/unsaved-changes.guard';
 
 export default [
   {
@@ -29,11 +30,13 @@ export default [
   {
     path: 'project-templates/new',
     canActivate: [accessGuard('projects', atLeast('module_admin'))],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-templates/template-form/template-form').then((m) => m.TemplateForm),
   },
   {
     path: 'project-templates/:id',
     canActivate: [accessGuard('projects', atLeast('manager'))],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-templates/template-form/template-form').then((m) => m.TemplateForm),
   },
   {
@@ -44,11 +47,13 @@ export default [
   {
     path: 'project-teams/new',
     canActivate: [accessGuard('projects', atLeast('module_admin'))],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-teams/team-form/team-form').then((m) => m.TeamForm),
   },
   {
     path: 'project-teams/:id',
     canActivate: [accessGuard('projects', atLeast('manager'))],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-teams/team-form/team-form').then((m) => m.TeamForm),
   },
   {

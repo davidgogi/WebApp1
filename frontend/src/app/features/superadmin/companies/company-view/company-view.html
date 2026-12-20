@@ -239,11 +239,11 @@
       <div class="form-grid">
         <div class="field">
           <label for="periodFrom">{{ 'Period from' | t }}</label>
-          <input id="periodFrom" class="text-input" type="date" name="periodFrom" [ngModel]="periodFrom()" (ngModelChange)="changePeriodFrom($event)" />
+          <app-date-input inputId="periodFrom" name="periodFrom" [ngModel]="periodFrom()" (ngModelChange)="changePeriodFrom($event)" />
         </div>
         <div class="field">
           <label for="periodTo">{{ 'Period to' | t }}</label>
-          <input id="periodTo" class="text-input" type="date" name="periodTo" [ngModel]="periodTo()" (ngModelChange)="periodTo.set($event); months.set(0)" />
+          <app-date-input inputId="periodTo" name="periodTo" [ngModel]="periodTo()" (ngModelChange)="periodTo.set($event); months.set(0)" />
         </div>
         <div class="field">
           <label for="amount">{{ 'Amount received (₾)' | t }}</label>
@@ -252,7 +252,7 @@
         </div>
         <div class="field">
           <label for="paidOn">{{ 'Received on' | t }}</label>
-          <input id="paidOn" class="text-input" type="date" name="paidOn" [(ngModel)]="paidOn" />
+          <app-date-input inputId="paidOn" name="paidOn" [(ngModel)]="paidOn" />
         </div>
         <div class="field">
           <label for="method">{{ 'Method' | t }}</label>

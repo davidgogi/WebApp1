@@ -1,0 +1,32 @@
+<div class="di">
+  <input
+    #textBox
+    type="text"
+    class="text-input di-text"
+    [class.di-text--invalid]="invalid() || bad()"
+    inputmode="numeric"
+    autocomplete="off"
+    maxlength="10"
+    placeholder="dd/mm/yyyy"
+    [id]="inputId()"
+    [attr.aria-label]="label() || null"
+    [value]="text()"
+    [disabled]="disabled()"
+    (input)="typed($event)"
+    (blur)="finish()"
+  />
+  <button type="button" class="di-button" tabindex="-1" [disabled]="disabled()" (click)="openPicker()">
+    <lucide-icon [img]="CalendarIcon" [size]="14"></lucide-icon>
+  </button>
+  <input
+    #nativeBox
+    type="date"
+    class="di-native"
+    tabindex="-1"
+    aria-hidden="true"
+    [min]="min()"
+    [max]="max()"
+    [value]="value()"
+    (change)="picked($event)"
+  />
+</div>

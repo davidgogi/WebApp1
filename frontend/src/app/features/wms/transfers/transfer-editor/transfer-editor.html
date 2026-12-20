@@ -47,7 +47,7 @@
         @if (rsWaybillId()) {
           <div class="read-only-value" id="transferDate">{{ date() }} <span class="muted">{{ '· waybill {p0}' | t: { p0: waybillNumber() } }}</span></div>
         } @else {
-          <input id="transferDate" class="text-input" type="date" [(ngModel)]="date" />
+          <app-date-input inputId="transferDate" [(ngModel)]="date" />
         }
       </div>
       <div class="field">
