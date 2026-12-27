@@ -1795,3 +1795,7 @@ lucide-icon.cell-arrow {
   grid-template-columns: minmax(220px, 1fr) minmax(110px, 170px) 140px 105px 125px minmax(125px, 170px);
   align-items: center;
 }
+
+.task-grid--delete {
+  grid-template-columns: minmax(220px, 1fr) minmax(110px, 170px) 140px 105px 125px minmax(125px, 170px) 44px;
+}

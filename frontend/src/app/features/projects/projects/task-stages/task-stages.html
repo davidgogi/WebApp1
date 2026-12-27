@@ -1,7 +1,10 @@
 <div class="ts-table">
-  <div class="task-grid ts-header">
+  <div class="task-grid ts-header" [class.task-grid--delete]="store.canEdit()">
     @for (title of ['Task', 'Assignees', 'Status', 'Priority', 'Start', 'Due date']; track title) {
       <span>{{ title | t }}</span>
+    }
+    @if (store.canEdit()) {
+      <span></span>
     }
   </div>
   @for (stage of stages(); track stage.id) {

@@ -86,6 +86,27 @@
   color: var(--accent-strong);
 }
 
+.tr-row .tr-delete {
+  justify-items: center;
+  padding: 3px 4px;
+}
+
+.tr-trash {
+  display: inline-flex;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 5px;
+  background: none;
+  color: var(--danger);
+  cursor: pointer;
+}
+
+.tr-trash:hover,
+.tr-trash:focus-visible {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
 .tr-add,
 .tr-empty {
   display: block;

@@ -1,16 +1,24 @@
-const A = [1, 2, 3, 4];
-
-function findCombinations(k, out, i) {
-  if (k === 0) {
-    console.log(out);
-    return;
+function func(array) {
+  let maxEndingHere = array[0];
+  let minEndingHere = array[0];
+  let maxSoFar = array[0];
+  for (let i = 1; i < array.length; i++) {
+    let temp = maxEndingHere;
+    maxEndingHere = Math.max(
+      maxEndingHere * array[i],
+      minEndingHere * array[i],
+      array[i],
+    );
+    minEndingHere = Math.min(
+      temp * array[i],
+      minEndingHere * array[i],
+      array[i],
+    );
+    maxSoFar = Math.max(maxEndingHere, maxSoFar);
   }
-
-  for (let j = i; j < A.length; j++) {
-    findCombinations(k - 1, [...out, A[j]], j);
-  }
+  return maxSoFar;
 }
 
-const subarrays = new Set();
+const array = [-6, 4, -5, 8, -10, 0, 8];
 
-findCombinations(3, [], 0);
+console.log(func(array));

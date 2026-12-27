@@ -1,5 +1,5 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { LucideAngularModule, PanelRightOpen } from 'lucide-angular';
+import { LucideAngularModule, PanelRightOpen, Trash2 } from 'lucide-angular';
 import { TranslatePipe } from '../../../../../core/i18n/t.pipe';
 import { TaskField } from '../task-field/task-field';
 import { Task } from '../task.model';
@@ -18,6 +18,7 @@ export class TaskRows {
 
   protected readonly store = inject(TaskStore);
   protected readonly OpenIcon = PanelRightOpen;
+  protected readonly TrashIcon = Trash2;
   protected readonly renaming = signal<string | null>(null);
 
   protected rowClick(task: Task): void {
