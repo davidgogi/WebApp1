@@ -1,6 +1,7 @@
 @for (task of tasks(); track task.id) {
   <div
     class="task-grid tr-row"
+    [class.task-grid--delete]="store.canEdit()"
     [class.tr-row--open]="store.selectedId() === task.id"
     [class.tr-row--dragging]="store.dragging() === task.id"
     [class.tr-row--link]="!store.canEdit()"
@@ -70,6 +71,19 @@
       [editable]="store.canEdit()"
       (changed)="store.patch(task, $event)"
     />
+    @if (store.canEdit()) {
+      <div class="tr-delete">
+        <button
+          type="button"
+          class="tr-trash"
+          [title]="'Delete task' | t"
+          [attr.aria-label]="'Delete task' | t"
+          (click)="$event.stopPropagation(); store.deleting.set(task)"
+        >
+          <lucide-icon [img]="TrashIcon" [size]="15"></lucide-icon>
+        </button>
+      </div>
+    }
   </div>
 }
 @if (store.canEdit() && !cancelled()) {

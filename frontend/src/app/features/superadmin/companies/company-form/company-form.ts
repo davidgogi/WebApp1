@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -43,7 +44,7 @@ type FieldName =
 
 @Component({
   selector: 'app-company-form',
-  imports: [TranslatePipe, CredentialsModal, ReactiveFormsModule, RouterLink],
+  imports: [DateInput, TranslatePipe, CredentialsModal, ReactiveFormsModule, RouterLink],
   templateUrl: './company-form.html',
   styleUrl: './company-form.css',
 })

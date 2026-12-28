@@ -1,4 +1,5 @@
 import { ListToolbar } from '../../../../shared/list-tools/list-toolbar/list-toolbar';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { ListGroups } from '../../../../shared/list-tools/list-groups/list-groups';
 import { ListRows } from '../../../../shared/list-tools/list-groups/list-rows';
 import { ListFilter, ListGrouping, dayKey, dayTitle } from '../../../../shared/list-tools/list-tools';
@@ -30,7 +31,7 @@ import { RegisterDialog, RegisterDialogMode } from '../register-dialog/register-
 
 @Component({
   selector: 'app-cash-register-history',
-  imports: [ListToolbar, ListGroups, ListRows, 
+  imports: [DateInput, ListToolbar, ListGroups, ListRows, 
     TranslatePipe,
     DatePipe,
     DecimalPipe,

@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { History, LucideAngularModule, Trash2 } from 'lucide-angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { inModule, isAtLeast } from '../../../../core/auth/access';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
+import { HasUnsavedChanges } from '../../../../core/unsaved-changes.guard';
 import { SetupHistory } from '../../project-setup/setup-history/setup-history';
 import { SetupHistoryEntry, SetupPerson, SetupStatus, TemplateOptions } from '../../project-setup/setup.model';
 import { errorMessage, ProjectSetupService } from '../../project-setup/setup.service';
@@ -16,7 +17,7 @@ import { errorMessage, ProjectSetupService } from '../../project-setup/setup.ser
   templateUrl: './team-form.html',
   styleUrls: ['../../project-setup/setup.css'],
 })
-export class TeamForm implements OnInit {
+export class TeamForm implements OnInit, HasUnsavedChanges {
   readonly id = input<string>();
 
   private readonly setup = inject(ProjectSetupService);
@@ -40,6 +41,16 @@ export class TeamForm implements OnInit {
   protected readonly history = signal<SetupHistoryEntry[] | null>(null);
   protected readonly historyError = signal('');
 
+  private readonly baseline = signal('');
+  private saved = false;
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.name().trim(),
+      this.status(),
+      this.members().map((member) => [member.employeeId, member.role?.trim() || null]),
+    ]),
+  );
+
   protected readonly isNew = computed(() => !this.id() || this.id() === 'new');
   protected readonly canEdit = computed(() => isAtLeast(inModule(this.auth.sessionUser(), 'projects'), 'module_admin'));
   protected readonly available = computed(() =>
@@ -51,6 +62,7 @@ export class TeamForm implements OnInit {
       this.setup.templateOptions().subscribe({ next: (options) => this.options.set(options) });
     }
     if (this.isNew()) {
+      this.baseline.set(this.snapshot());
       this.loading.set(false);
       return;
     }
@@ -60,6 +72,7 @@ export class TeamForm implements OnInit {
         this.name.set(team.name);
         this.status.set(team.status);
         this.members.set(team.members);
+        this.baseline.set(this.snapshot());
         this.loading.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -67,6 +80,15 @@ export class TeamForm implements OnInit {
         this.error.set(errorMessage(error, 'Could not load the project team.'));
       },
     });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.canEdit() && !this.saved && !this.loading() && this.snapshot() !== this.baseline();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeClosing(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
   }
 
   protected addMember(employeeId: string): void {
@@ -117,6 +139,7 @@ export class TeamForm implements OnInit {
     request.subscribe({
       next: () => {
         this.saving.set(false);
+        this.saved = true;
         this.back();
       },
       error: (error: HttpErrorResponse) => {

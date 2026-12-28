@@ -36,11 +36,11 @@
         <div class="period-row">
           <div class="field">
             <label for="rsFrom">{{ 'Created from' | t }}</label>
-            <input id="rsFrom" class="text-input" type="date" [(ngModel)]="from" [max]="to()" />
+            <app-date-input inputId="rsFrom" [(ngModel)]="from" [max]="to()" />
           </div>
           <div class="field">
             <label for="rsTo">{{ 'to' | t }}</label>
-            <input id="rsTo" class="text-input" type="date" [(ngModel)]="to" [min]="from()" />
+            <app-date-input inputId="rsTo" [(ngModel)]="to" [min]="from()" />
           </div>
           <button
             type="button"

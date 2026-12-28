@@ -766,6 +766,8 @@ export const RU: Record<string, string> = {
   "Project team not found": "Команда проекта не найдена",
   "An employee is on the list twice": "Сотрудник указан в списке дважды",
   "A team is on the list twice": "Команда указана в списке дважды",
+  "{name} is already in the team {team}": "{name} уже входит в команду {team}",
+  "{name} is already added individually to the template {template}. Remove them there first": "{name} уже добавлен в шаблон {template} отдельно. Сначала удалите его там",
   "Choose an active team": "Выберите активную команду",
   "Choose the team": "Выберите команду",
   "Choose the employee": "Выберите сотрудника",

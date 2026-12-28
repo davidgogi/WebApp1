@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -26,7 +27,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-company-view',
-  imports: [TranslatePipe, CredentialsModal, DatePipe, DecimalPipe, FormsModule, LucideAngularModule, Modal, RouterLink],
+  imports: [DateInput, TranslatePipe, CredentialsModal, DatePipe, DecimalPipe, FormsModule, LucideAngularModule, Modal, RouterLink],
   templateUrl: './company-view.html',
   styleUrl: './company-view.css',
 })

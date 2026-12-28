@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ChevronDown, Flag, LucideAngularModule, TriangleAlert, UserPlus, X } from 'lucide-angular';
 import { TranslatePipe } from '../../../../../core/i18n/t.pipe';
+import { DateInput } from '../../../../../shared/date-input/date-input';
 import { TaskStage } from '../../project.model';
 import {
   FieldNote,
@@ -30,7 +32,7 @@ export interface TaskFieldValue {
 
 @Component({
   selector: 'app-task-field',
-  imports: [DatePipe, LucideAngularModule, TranslatePipe],
+  imports: [DateInput, DatePipe, FormsModule, LucideAngularModule, TranslatePipe],
   templateUrl: './task-field.html',
   styleUrl: './task-field.css',
 })
@@ -60,6 +62,7 @@ export class TaskField {
   protected readonly initials = initials;
 
   protected readonly open = signal(false);
+  private readonly dateBox = viewChild(DateInput);
   protected readonly search = signal('');
   protected readonly picked = signal<string[]>([]);
 
@@ -96,15 +99,11 @@ export class TaskField {
     this.picked.set(this.value().assignees.map((person) => person.id));
     this.open.set(true);
     setTimeout(() => {
-      const field = this.host.nativeElement.querySelector<HTMLInputElement>('input.tf-focus');
-      field?.focus();
       if (this.isDate()) {
-        try {
-          field?.showPicker();
-        } catch {
-          field?.focus();
-        }
+        this.dateBox()?.focusAndOpen();
+        return;
       }
+      this.host.nativeElement.querySelector<HTMLInputElement>('input.tf-focus')?.focus();
     });
   }
 
@@ -147,9 +146,8 @@ export class TaskField {
     this.pick({ priority: null });
   }
 
-  protected dateChanged(event: Event): void {
-    const field = event.target as HTMLInputElement;
-    if (field.validity.badInput || (field.value && field.value < '2000')) return;
-    this.pick({ [this.field()]: field.value || null });
+  protected dateChanged(value: string): void {
+    if (value && value < '2000') return;
+    this.pick({ [this.field()]: value || null });
   }
 }

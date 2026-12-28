@@ -176,7 +176,7 @@
         <div class="form-grid">
           <div class="field">
             <label for="subscriptionStart">{{ 'Starts on' | t }}</label>
-            <input id="subscriptionStart" class="text-input" type="date" formControlName="subscriptionStart" />
+            <app-date-input inputId="subscriptionStart" formControlName="subscriptionStart" />
             <span class="field-hint">{{ 'The first month is due from this day (after the trial, if any).' | t }}</span>
           </div>
           <div class="field">
@@ -185,7 +185,7 @@
               {{ 'Free trial' | t }}
             </label>
             @if (form.controls.hasTrial.value) {
-              <input class="text-input" type="date" formControlName="trialEndsOn" [aria-label]="'Trial ends on' | t" />
+              <app-date-input formControlName="trialEndsOn" [label]="'Trial ends on' | t" />
               <span class="field-hint">{{ 'Nothing is due until the day after the trial ends.' | t }}</span>
               @if (errorFor('trialEndsOn'); as message) {
                 <span class="field-error">{{ message | t }}</span>

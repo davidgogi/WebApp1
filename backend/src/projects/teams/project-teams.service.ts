@@ -105,7 +105,9 @@ export class ProjectTeamsService {
       if (nameKey(dto.name) !== nameKey(team.name)) {
         await this.assertNameFree(manager, actor, dto.name);
       }
-      await this.checkMembers(actor, dto.members, before.members.map((member) => member.employeeId));
+      const kept = before.members.map((member) => member.employeeId);
+      await this.checkMembers(actor, dto.members, kept);
+      await this.assertNotInTemplates(manager, actor, id, dto.members.map((member) => member.employeeId).filter((employeeId) => !kept.includes(employeeId)));
       team.name = dto.name;
       if (dto.status) team.status = dto.status;
       const { members, ...columns } = team;
@@ -171,6 +173,25 @@ export class ProjectTeamsService {
     const pool = await projectTeamPool(this.employeesRepository, actor.companyId!, added);
     if (pool.length !== added.length) {
       throw new BadRequestException('Choose an active employee who works in Projects or in no module');
+    }
+  }
+
+  private async assertNotInTemplates(manager: EntityManager, actor: AuthUser, teamId: string, added: string[]): Promise<void> {
+    if (!added.length) return;
+    const [clash]: { template: string; first_name: string; last_name: string }[] = await manager.query(
+      `SELECT t.name AS template, e.first_name, e.last_name
+         FROM project_template_teams l
+         JOIN project_templates t ON t.company_id = l.company_id AND t.id = l.template_id
+         JOIN project_template_members m ON m.company_id = l.company_id AND m.template_id = l.template_id
+         JOIN employees e ON e.company_id = m.company_id AND e.id = m.employee_id
+        WHERE l.company_id = $1 AND l.team_id = $2 AND m.employee_id = ANY($3::uuid[])
+        ORDER BY t.name LIMIT 1`,
+      [actor.companyId, teamId, added],
+    );
+    if (clash) {
+      throw new BadRequestException(
+        `${clash.first_name} ${clash.last_name} is already added individually to the template ${clash.template}. Remove them there first`,
+      );
     }
   }
 

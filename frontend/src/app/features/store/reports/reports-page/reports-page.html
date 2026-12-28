@@ -16,8 +16,8 @@
   </div>
 
   <div class="table-filters">
-      <input class="text-input" type="date" [aria-label]="'From' | t" [(ngModel)]="from" (change)="load()" />
-      <input class="text-input" type="date" [aria-label]="'To' | t" [(ngModel)]="to" (change)="load()" />
+      <app-date-input [label]="'From' | t" [(ngModel)]="from" (dateChange)="load()" />
+      <app-date-input [label]="'To' | t" [(ngModel)]="to" (dateChange)="load()" />
       @if (stores().length > 1) {
         <select class="text-select" [aria-label]="'Store' | t" [(ngModel)]="storeFilter" (ngModelChange)="load()">
           <option value="">{{ 'All stores' | t }}</option>

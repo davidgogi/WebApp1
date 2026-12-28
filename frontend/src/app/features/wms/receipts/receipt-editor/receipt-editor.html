@@ -112,7 +112,7 @@
         @if (rsWaybillId()) {
           <div class="read-only-value" id="receiptDate">{{ date() }}</div>
         } @else {
-          <input id="receiptDate" class="text-input" type="date" [(ngModel)]="date" />
+          <app-date-input inputId="receiptDate" [(ngModel)]="date" />
         }
       </div>
       <div class="field">

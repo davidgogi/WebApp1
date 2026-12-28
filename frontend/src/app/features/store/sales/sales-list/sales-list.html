@@ -22,8 +22,8 @@
       (cleared)="clearFilters()"
     >
       <span listStart>
-        <input class="text-input" type="date" [aria-label]="'From' | t" [(ngModel)]="from" (change)="load()" />
-        <input class="text-input" type="date" [aria-label]="'To' | t" [(ngModel)]="to" (change)="load()" />
+        <app-date-input [label]="'From' | t" [(ngModel)]="from" (dateChange)="load()" />
+        <app-date-input [label]="'To' | t" [(ngModel)]="to" (dateChange)="load()" />
       </span>
     </app-list-toolbar>
 

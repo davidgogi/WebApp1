@@ -277,6 +277,19 @@ export class ProjectTemplatesService {
         throw new BadRequestException('Choose an active team');
       }
     }
+    if (dto.teamIds.length && ids.length) {
+      const chosen = await manager.find(ProjectTeam, {
+        where: { companyId: actor.companyId!, id: In(dto.teamIds) },
+        relations: { members: { employee: true } },
+      });
+      for (const team of chosen) {
+        const clash = (team.members ?? []).find((member) => ids.includes(member.employeeId));
+        if (clash) {
+          const name = clash.employee ? `${clash.employee.firstName} ${clash.employee.lastName}` : '';
+          throw new BadRequestException(`${name} is already in the team ${team.name}`);
+        }
+      }
+    }
   }
 
   private async saveLinks(manager: EntityManager, actor: AuthUser, templateId: string, dto: SaveProjectTemplateDto): Promise<void> {

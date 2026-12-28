@@ -31,6 +31,9 @@ export class Modal {
   }
 
   protected onCancel(event: Event): void {
+    if (event.target !== this.dialog().nativeElement) {
+      return;
+    }
     event.preventDefault();
     this.closed.emit();
   }

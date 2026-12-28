@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, PenLine, Plus, RefreshCw, Send, Trash2 } from 'lucide-angular';
@@ -57,7 +58,7 @@ let nextKey = 0;
 
 @Component({
   selector: 'app-record-expense-page',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, FormsModule, LucideAngularModule, Modal],
+  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, FormsModule, LucideAngularModule, Modal],
   templateUrl: './record-expense-page.html',
   styleUrl: './record-expense-page.css',
 })

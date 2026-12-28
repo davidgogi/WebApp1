@@ -766,6 +766,8 @@ export const KA: Record<string, string> = {
   "Project team not found": "პროექტის გუნდი ვერ მოიძებნა",
   "An employee is on the list twice": "თანამშრომელი სიაში ორჯერაა",
   "A team is on the list twice": "გუნდი სიაში ორჯერაა",
+  "{name} is already in the team {team}": "{name} უკვე არის გუნდში {team}",
+  "{name} is already added individually to the template {template}. Remove them there first": "{name} უკვე დამატებულია შაბლონში {template} ინდივიდუალურად. ჯერ წაშალეთ იქ",
   "Choose an active team": "აირჩიეთ აქტიური გუნდი",
   "Choose the team": "აირჩიეთ გუნდი",
   "Choose the employee": "აირჩიეთ თანამშრომელი",

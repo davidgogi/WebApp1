@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ChevronDown, ChevronRight, GripVertical, History, LucideAngularModule, Trash2 } from 'lucide-angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { inModule, isAtLeast } from '../../../../core/auth/access';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
+import { HasUnsavedChanges } from '../../../../core/unsaved-changes.guard';
 import { SetupHistory } from '../../project-setup/setup-history/setup-history';
 import {
   END_RULES,
@@ -81,11 +83,12 @@ const newKey = () => `s${++nextKey}`;
   templateUrl: './template-form.html',
   styleUrls: ['../../project-setup/setup.css', './template-form.css'],
 })
-export class TemplateForm implements OnInit {
+export class TemplateForm implements OnInit, HasUnsavedChanges {
   readonly id = input<string>();
 
   private readonly setup = inject(ProjectSetupService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
 
   protected readonly DeleteIcon = Trash2;
@@ -130,9 +133,12 @@ export class TemplateForm implements OnInit {
     return current && !list.some((type) => type.id === current.id) ? [...list, current] : list;
   });
 
-  protected readonly availablePeople = computed(() =>
-    (this.options()?.people ?? []).filter((person) => !this.members().some((member) => member.employeeId === person.id)),
-  );
+  protected readonly availablePeople = computed(() => {
+    const inTeams = new Set(this.teams().flatMap((team) => team.members.map((member) => member.employeeId)));
+    return (this.options()?.people ?? []).filter(
+      (person) => !inTeams.has(person.id) && !this.members().some((member) => member.employeeId === person.id),
+    );
+  });
 
   protected readonly availableTeams = computed(() =>
     (this.options()?.teams ?? []).filter((team) => !this.teams().some((entry) => entry.id === team.id)),
@@ -161,11 +167,25 @@ export class TemplateForm implements OnInit {
     return result;
   });
 
+  private readonly baseline = signal('');
+  private saved = false;
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.name().trim(),
+      this.typeId(),
+      this.status(),
+      this.members().map((member) => [member.employeeId, member.role?.trim() || null]),
+      this.teams().map((team) => team.id),
+      this.stages().map((row) => [row.name.trim(), row.start, row.end]),
+    ]),
+  );
+
   ngOnInit(): void {
     if (this.canEdit()) {
       this.setup.templateOptions().subscribe({ next: (options) => this.options.set(options) });
     }
     if (this.isNew()) {
+      this.baseline.set(this.snapshot());
       this.loading.set(false);
       return;
     }
@@ -179,6 +199,7 @@ export class TemplateForm implements OnInit {
         this.members.set(template.members);
         this.teams.set(template.teams);
         this.stages.set(this.toRows(template.stages));
+        this.baseline.set(this.snapshot());
         this.loading.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -186,6 +207,20 @@ export class TemplateForm implements OnInit {
         this.error.set(errorMessage(error, 'Could not load the project template.'));
       },
     });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.canEdit() && !this.saved && !this.loading() && this.snapshot() !== this.baseline();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeClosing(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  }
+
+  protected teamClash(team: TemplateTeam): string | null {
+    const added = new Set(this.members().map((member) => member.employeeId));
+    return team.members.find((member) => added.has(member.employeeId))?.name ?? null;
   }
 
   protected addMember(employeeId: string): void {
@@ -214,7 +249,9 @@ export class TemplateForm implements OnInit {
   }
 
   protected removeTeam(teamId: string): void {
-    this.teams.update((list) => list.filter((team) => team.id !== teamId));
+    const team = this.teams().find((entry) => entry.id === teamId);
+    if (team && !this.i18n.confirm('Remove the team "{name}" from this template?', { name: team.name })) return;
+    this.teams.update((list) => list.filter((entry) => entry.id !== teamId));
   }
 
   protected toggleTeam(teamId: string): void {
@@ -229,6 +266,9 @@ export class TemplateForm implements OnInit {
   }
 
   protected removeStage(key: string): void {
+    const row = this.stages().find((entry) => entry.key === key);
+    const empty = !row?.name.trim() && row?.start.rule === 'none' && row?.end.rule === 'none';
+    if (row && !empty && !this.i18n.confirm('Remove the stage "{name}" from this template?', { name: row.name.trim() || '—' })) return;
     this.stages.update((list) => list.filter((row) => row.key !== key));
   }
 
@@ -365,6 +405,7 @@ export class TemplateForm implements OnInit {
     request.subscribe({
       next: () => {
         this.saving.set(false);
+        this.saved = true;
         this.back();
       },
       error: (error: HttpErrorResponse) => {

@@ -1,7 +1,10 @@
 <div class="ts-table">
-  <div class="task-grid ts-header">
+  <div class="task-grid ts-header" [class.task-grid--delete]="store.canEdit()">
     @for (title of ['Task', 'Assignees', 'Status', 'Priority', 'Start', 'Due date']; track title) {
       <span>{{ title | t }}</span>
+    }
+    @if (store.canEdit()) {
+      <span></span>
     }
   </div>
   @for (stage of stages(); track stage.id) {
@@ -184,15 +187,7 @@
             @if (startMode() === 'date') {
               <div class="field">
                 <label for="taskStageStart">{{ 'Date' | t }} <span class="required-mark">*</span></label>
-                <input
-                  id="taskStageStart"
-                  name="startDate"
-                  type="date"
-                  class="text-input"
-                  [class.invalid]="problem('startDate')"
-                  [ngModel]="startDate()"
-                  (ngModelChange)="startDate.set($event)"
-                />
+                <app-date-input inputId="taskStageStart" name="startDate" [invalid]="!!problem('startDate')" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" />
                 @if (problem('startDate'); as message) {
                   <span class="field-error">{{ message | t }}</span>
                 }
@@ -264,15 +259,7 @@
             @if (endMode() === 'date') {
               <div class="field">
                 <label for="taskStageEnd">{{ 'Date' | t }} <span class="required-mark">*</span></label>
-                <input
-                  id="taskStageEnd"
-                  name="endDate"
-                  type="date"
-                  class="text-input"
-                  [class.invalid]="problem('endDate')"
-                  [ngModel]="endDate()"
-                  (ngModelChange)="endDate.set($event)"
-                />
+                <app-date-input inputId="taskStageEnd" name="endDate" [invalid]="!!problem('endDate')" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" />
                 @if (problem('endDate'); as message) {
                   <span class="field-error">{{ message | t }}</span>
                 }

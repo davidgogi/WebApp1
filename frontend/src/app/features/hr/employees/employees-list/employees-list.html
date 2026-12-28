@@ -491,19 +491,6 @@
       </div>
 
       @if (!editingEmployee()) {
-      <div class="field">
-        <label for="role"
-          >{{ 'Role' | t }}
-          <span class="label-hint">{{ '(no role = no access to the app)' | t }}</span></label
-        >
-        <select id="role" class="text-select" formControlName="role" (change)="onRoleChange()">
-          <option value="">{{ 'No role' | t }}</option>
-          @for (role of availableRoles(); track role) {
-            <option [value]="role">{{ roleLabels[role] | t }}</option>
-          }
-        </select>
-      </div>
-
       @if (showModules()) {
         <div class="field">
           <label for="module">{{ 'Module' | t }}</label>
@@ -530,6 +517,21 @@
           </div>
         </div>
       }
+
+      <div class="field">
+        <label for="role"
+          >{{ 'Role' | t }}
+          <span class="label-hint">{{
+            (workModule() ? '(no role = no access to the app)' : 'Choose a module first') | t
+          }}</span></label
+        >
+        <select id="role" class="text-select" formControlName="role">
+          <option value="">{{ 'No role' | t }}</option>
+          @for (role of availableRoles(); track role) {
+            <option [value]="role">{{ roleLabels[role] | t }}</option>
+          }
+        </select>
+      </div>
 
       @if (showPlaces()) {
         <div class="field employee-form-grid__wide">
@@ -568,13 +570,7 @@
 
       <div class="field">
         <label for="birthDate">{{ 'Date of birth' | t }}</label>
-        <input
-          id="birthDate"
-          class="text-input"
-          type="date"
-          formControlName="birthDate"
-          [max]="today"
-        />
+        <app-date-input inputId="birthDate" formControlName="birthDate" [max]="today" />
         @if (errorFor('birthDate'); as message) {
           <span class="field-error">{{ message | t }}</span>
         }
@@ -582,7 +578,7 @@
 
       <div class="field">
         <label for="hireDate">{{ 'Hire date' | t }}</label>
-        <input id="hireDate" class="text-input" type="date" formControlName="hireDate" />
+        <app-date-input inputId="hireDate" formControlName="hireDate" />
         @if (errorFor('hireDate') || hireDateError(); as message) {
           <span class="field-error">{{ message | t }}</span>
         }
@@ -592,7 +588,7 @@
         <label for="endDate"
           >{{ 'End date' | t }} <span class="label-hint">{{ '(optional)' | t }}</span></label
         >
-        <input id="endDate" class="text-input" type="date" formControlName="endDate" />
+        <app-date-input inputId="endDate" formControlName="endDate" />
         @if (endDateError(); as message) {
           <span class="field-error">{{ message | t }}</span>
         }

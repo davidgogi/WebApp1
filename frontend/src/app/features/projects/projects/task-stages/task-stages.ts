@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { DateInput } from '../../../../shared/date-input/date-input';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,7 +31,7 @@ function validDays(value: number | null, min: number): value is number {
 
 @Component({
   selector: 'app-task-stages',
-  imports: [DatePipe, FormsModule, LucideAngularModule, Modal, TaskRows, TranslatePipe],
+  imports: [DateInput, DatePipe, FormsModule, LucideAngularModule, Modal, TaskRows, TranslatePipe],
   templateUrl: './task-stages.html',
   styleUrl: './task-stages.css',
 })

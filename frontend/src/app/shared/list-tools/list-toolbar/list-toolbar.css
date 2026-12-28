@@ -68,6 +68,10 @@
   gap: 8px;
 }
 
+.lt-bar ::ng-deep [listStart] app-date-input {
+  width: 140px;
+}
+
 .lt-bar ::ng-deep [listStart] .text-input,
 .lt-bar ::ng-deep [listStart] .text-select {
   width: auto;

@@ -801,7 +801,7 @@
         </div>
         <div class="field">
           <label for="documentValidUntil">{{ 'Valid until' | t }}</label>
-          <input id="documentValidUntil" class="text-input" type="date" name="validUntil" [(ngModel)]="uploadValidUntil" />
+          <app-date-input inputId="documentValidUntil" name="validUntil" [(ngModel)]="uploadValidUntil" />
         </div>
       </div>
       @if (uploadError()) {

@@ -97,10 +97,13 @@
 }
 
 .tf-date {
-  width: 132px;
-  min-height: 26px;
+  width: 140px;
   margin-left: -6px;
-  padding: 1px 5px;
+}
+
+.tf-date ::ng-deep .text-input {
+  min-height: 26px;
+  padding: 1px 28px 1px 5px;
 }
 
 .tf-menu {

@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DateInput } from '../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -70,7 +71,7 @@ const isMoney = (value: number | null, max: number) =>
 
 @Component({
   selector: 'app-counterparty-view-wms',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
   templateUrl: './counterparty-view-wms.html',
   styleUrl: './counterparty-view-wms.css',
 })

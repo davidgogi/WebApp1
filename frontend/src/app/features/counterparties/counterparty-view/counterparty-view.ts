@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DateInput } from '../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -102,7 +103,7 @@ const SUPPLIER_TABS: TabItem[] = [
 
 @Component({
   selector: 'app-counterparty-view',
-  imports: [TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
   templateUrl: './counterparty-view.html',
   styleUrl: './counterparty-view.css',
 })
