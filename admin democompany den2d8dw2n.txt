@@ -16,9 +16,11 @@ projects-manager.democompany.3455 gvc6w9uah3 projects manager (Giorgi Beridze)
 projects-manager.democompany.7424 ykjmbvjtmx projects manager (Salome Abashidze)
 projects-viewer.democompany.6571 jdqwmh6s8m projects viewer (Tornike Kvaratskhelia)
 
+superuser PHiXygiI9ooQGhaOXbAJrfUA
 admin.xxx 42bzuc3dck XXX sys admin
 wms-admin.xxx.4050 e2yfjxupsj wms admin
 
 admin.apple mknumupr7m sys admin
 wms-admin.apple.2747 v5hm3wsy65 wms admin	
 
+ 
