@@ -47,10 +47,13 @@ export interface Task {
   comments: number;
   createdByName: string;
   createdAt: string;
+  version: number;
 }
 
 export interface TaskBoardData {
   tasks: Task[];
+  canEdit: boolean;
+  closed: boolean;
   people: TaskPerson[];
   self: string | null;
   canComment: boolean;
@@ -67,6 +70,7 @@ export interface TaskChange {
   dueDate?: string | null;
   stageId?: string | null;
   assigneeIds?: string[];
+  version?: number;
 }
 
 export interface SubtaskChange {
@@ -86,6 +90,20 @@ export interface NewTask extends TaskChange {
   name: string;
   subtasks: (SubtaskChange & { name: string })[];
   dependencies: TaskDependency[];
+}
+
+export interface TaskRestore {
+  tasks: { id: string; version: number; startDate: string | null; dueDate: string | null }[];
+  subtasks: { id: string; taskId: string; dueDate: string | null }[];
+  stages: {
+    id: string;
+    version: number;
+    startDate: string;
+    endDate: string;
+    afterStageId: string | null;
+    afterDays: number | null;
+    durationDays: number | null;
+  }[];
 }
 
 export interface TaskComment {

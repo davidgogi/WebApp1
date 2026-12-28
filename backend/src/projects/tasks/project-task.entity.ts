@@ -37,6 +37,9 @@ export class ProjectTask extends TenantEntity {
   @Column({ name: 'due_date', type: 'date', nullable: true })
   dueDate!: string | null;
 
+  @Column({ type: 'int', default: 1 })
+  version!: number;
+
   @Column({ name: 'created_by_name', type: 'varchar', length: 200 })
   createdByName!: string;
 

@@ -804,4 +804,8 @@ export const RU: Record<string, string> = {
   "These tasks are already linked": "Эти задачи уже связаны",
   "Tasks would wait for each other in a circle": "Задачи будут ждать друг друга по кругу",
   "Choose another stage for the tasks": "Выберите другой этап для задач",
+  "The project is completed or cancelled, so its tasks and stages can't be changed": "Проект завершён или отменён, поэтому его задачи и этапы изменить нельзя",
+  "The task was changed by another user. Refresh the page and try again": "Задачу изменил другой пользователь. Обновите страницу и попробуйте снова",
+  "The stage was changed by another user. Refresh the page and try again": "Этап изменил другой пользователь. Обновите страницу и попробуйте снова",
+  "The task can't start before {name} is due ({date})": "Задача не может начаться раньше срока задачи «{name}» ({date})",
 };

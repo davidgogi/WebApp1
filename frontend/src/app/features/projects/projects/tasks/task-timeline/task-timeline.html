@@ -1,0 +1,155 @@
+@if (note()) {
+  <p class="tl-note">{{ note() | t }}</p>
+}
+<div class="tl tl--{{ scale() }}" #scroller [class.tl--busy]="drag()">
+  <div class="tl-head">
+    <app-timeline-table class="tl-left" [head]="true" />
+    <div class="tl-scale" [style.width.px]="width()">
+      <div class="tl-flags">
+        @for (marker of markers(); track marker.key) {
+          <span class="tl-flag tl-flag--{{ marker.key }}" [style.left.px]="marker.x" [title]="marker.label | t">{{ marker.label | t }}</span>
+        }
+      </div>
+      <div class="tl-scale__row">
+        @for (cell of header().top; track cell.x) {
+          <span class="tl-cell" [style.left.px]="cell.x" [style.width.px]="cell.width"><span class="tl-stick">{{ cell.label }}</span></span>
+        }
+      </div>
+      <div class="tl-scale__row">
+        @for (cell of header().bottom; track cell.x) {
+          <span class="tl-cell" [style.left.px]="cell.x" [style.width.px]="cell.width">
+            {{ cell.label }}
+            @if (cell.sub) {
+              <small>{{ cell.sub }}</small>
+            }
+          </span>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="tl-body">
+    <app-timeline-table class="tl-left" [rows]="rows()" (toggleGroup)="toggleGroup($event)" (toggleTask)="toggleTask($event)" />
+
+    <div class="tl-chart" #chart [style.width.px]="width()" [style.height.px]="rows().length * rowHeight">
+      @for (cell of header().bottom; track cell.x) {
+        <i class="tl-grid" [class.tl-grid--weekend]="cell.weekend" [style.left.px]="cell.x" [style.width.px]="cell.width"></i>
+      }
+      @for (marker of markers(); track marker.key) {
+        <i class="tl-mark tl-mark--{{ marker.key }}" [style.left.px]="marker.x"></i>
+      }
+      <svg class="tl-arrows" [attr.width]="width()" [attr.height]="rows().length * rowHeight">
+        <defs>
+          <marker id="tl-head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L6,3 L0,6 z" />
+          </marker>
+        </defs>
+        @for (arrow of arrows(); track arrow.key) {
+          <path class="tl-arrow" [attr.d]="arrow.path" marker-end="url(#tl-head)" />
+          @if (arrow.task) {
+            <path class="tl-hit" [attr.d]="arrow.path" (contextmenu)="linkMenu($event, arrow)" />
+          }
+        }
+        @if (linkLine(); as line) {
+          <path class="tl-arrow tl-arrow--draft" [attr.d]="line" />
+        }
+      </svg>
+
+      @for (row of rows(); track row.key; let index = $index) {
+        <div
+          class="tl-row"
+          [class.tl-row--place]="editable() && dateless(row)"
+          [style.top.px]="index * rowHeight"
+          (pointermove)="rowHover($event, row)"
+          (pointerleave)="hover.set(null)"
+          (pointerdown)="editable() && dateless(row) && down($event, 'place', row.key, row.kind === 'subtask' ? row.task.id : row.key)"
+        >
+          @switch (row.kind) {
+            @case ('stage') {
+              @let box = stageBox(row.stage);
+              @let done = progress(row.stage);
+              <div
+                class="tl-stage"
+                [class.tl-grab]="editable()"
+                [style.left.px]="box.x"
+                [style.width.px]="box.width"
+                [title]="row.stage.name + ' · ' + date(row.stage.startDate) + ' – ' + date(row.stage.endDate)"
+                (pointerdown)="down($event, 'stage', row.stage.id)"
+              >
+                <b [style.width.%]="done.total ? (100 * done.done) / done.total : 0"></b>
+                <span>{{ done.done }} / {{ done.total }}</span>
+              </div>
+              <span class="tl-label tl-label--stage" [style.left.px]="box.x + box.width + 6">
+                {{ row.stage.name }}
+                @if (stageWarning(row.stage)) {
+                  <lucide-icon class="tl-warn" [img]="WarningIcon" [size]="12" [title]="'Goes beyond the project dates' | t"></lucide-icon>
+                }
+              </span>
+            }
+            @case ('task') {
+              @if (original(row.task); as before) {
+                <div class="tl-before" [style.left.px]="before.x" [style.width.px]="before.width"></div>
+              }
+              @if (taskBox(row.task); as box) {
+                <div
+                  class="tl-bar tl-bar--{{ row.task.status }}"
+                  [class.tl-bar--late]="overdue(row.task)"
+                  [class.tl-bar--dim]="dimmed(row.task)"
+                  [class.tl-bar--target]="drag()?.kind === 'link' && drag()?.target === row.task.id && !dimmed(row.task)"
+                  [class.tl-grab]="editable()"
+                  [attr.data-task]="row.task.id"
+                  [style.left.px]="box.x"
+                  [style.width.px]="box.width"
+                  [title]="taskTitle(row.task)"
+                  (pointerdown)="down($event, 'move', row.task.id)"
+                  (click)="!editable() && openTask(row.task)"
+                >
+                  @if (editable()) {
+                    <i class="tl-edge tl-edge--start" (pointerdown)="down($event, 'start', row.task.id)"></i>
+                    <i class="tl-edge tl-edge--end" (pointerdown)="down($event, 'end', row.task.id)"></i>
+                    <i class="tl-dot" [title]="'Drag to another task to link them' | t" (pointerdown)="down($event, 'link', row.task.id)"></i>
+                  }
+                </div>
+                <span class="tl-label" [style.left.px]="box.x + box.width + (editable() ? 12 : 6)">
+                  @if (waits(row.task)) {
+                    <lucide-icon class="tl-wait" [img]="WaitIcon" [size]="12" [title]="'Waits for unfinished tasks' | t"></lucide-icon>
+                  }
+                  @if (warned(row.task)) {
+                    <lucide-icon class="tl-warn" [img]="WarningIcon" [size]="12"></lucide-icon>
+                  }
+                  <span class="tl-label__name">{{ row.task.name }}</span>
+                </span>
+              }
+            }
+            @case ('subtask') {
+              @if (subtaskBox(row.subtask); as box) {
+                <div
+                  class="tl-sub"
+                  [class.tl-sub--done]="row.subtask.done"
+                  [class.tl-bar--late]="subtaskOverdue(row.subtask)"
+                  [class.tl-grab]="editable()"
+                  [style.left.px]="box.x"
+                  [style.width.px]="box.width"
+                  [title]="subtaskTitle(row.subtask)"
+                  (pointerdown)="down($event, 'subtask', row.subtask.id, row.task.id)"
+                  (click)="!editable() && openTask(row.task)"
+                ></div>
+              }
+            }
+          }
+          @if (ghost(row); as box) {
+            <div class="tl-ghost" [style.left.px]="box.x" [style.width.px]="box.width"></div>
+            <span class="tl-label tl-label--ghost" [style.left.px]="box.x + box.width + 6">{{ ghostDate(row) }}</span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+@if (menu(); as open) {
+  <div class="menu__panel tl-menu" role="menu" [style.left.px]="open.x" [style.top.px]="open.y" (click)="$event.stopPropagation()">
+    <p class="menu__title">{{ '"{task}" waits for "{previous}"' | t: { task: open.task.name, previous: open.previous.name } }}</p>
+    <button type="button" class="menu__item tl-danger" role="menuitem" (click)="deleteLink(open)">{{ 'Delete link' | t }}</button>
+  </div>
+}

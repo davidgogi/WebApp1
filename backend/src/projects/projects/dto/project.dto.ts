@@ -245,6 +245,12 @@ export class TaskStageDto {
   @Min(1, { message: 'Enter the duration, from 1 to 365 days' })
   @Max(365, { message: 'Enter the duration, from 1 to 365 days' })
   durationDays?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version?: number;
 }
 
 export class TaskStageOrderDto {

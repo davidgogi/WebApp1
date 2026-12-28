@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AuditChange } from '../../audit/audit-log.entity.js';
 import { AuditService } from '../../audit/audit.service.js';
@@ -6,6 +6,7 @@ import { AuthUser } from '../../auth/auth-user.js';
 import { ProjectTask } from '../tasks/project-task.entity.js';
 import { addDays } from '../templates/stage-rules.js';
 import { TaskStageDto } from './dto/project.dto.js';
+import { CLOSED_PROJECT_STATUSES, PROJECT_CLOSED } from './project-status.enum.js';
 import { ProjectTaskStage } from './project-task-stage.entity.js';
 import { Project } from './project.entity.js';
 import { ProjectsService, ProjectView } from './projects.service.js';
@@ -53,7 +54,7 @@ export class TaskStagesService {
   ) {}
 
   async add(actor: AuthUser, projectId: string, dto: TaskStageDto): Promise<ProjectView> {
-    const project = await this.projects.findEditable(actor, projectId);
+    const project = await this.editable(actor, projectId);
     const stages = orderedTaskStages(project.taskStages ?? []);
     const plan = this.plan(dto, stages, null);
     const last = Math.max(0, ...stages.map((stage) => stage.position));
@@ -70,13 +71,26 @@ export class TaskStagesService {
   }
 
   async update(actor: AuthUser, projectId: string, stageId: string, dto: TaskStageDto): Promise<ProjectView> {
-    const project = await this.projects.findEditable(actor, projectId);
+    const project = await this.editable(actor, projectId);
     const stages = orderedTaskStages(project.taskStages ?? []);
     const stage = this.find(stages, stageId);
     const plan = this.plan(dto, stages, stage);
     const planned = pushDependents(stages.map((entry) => (entry.id === stage.id ? plan : entry)));
     const changes: AuditChange[] = [];
     await this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT id FROM projects WHERE company_id = $1 AND id = $2 FOR UPDATE', [actor.companyId, project.id]);
+      const fresh = await manager.find(ProjectTaskStage, { where: { companyId: actor.companyId!, projectId: project.id } });
+      const versions = new Map(fresh.map((entry) => [entry.id, entry.version]));
+      if (
+        (dto.version !== undefined && versions.get(stage.id) !== dto.version) ||
+        stages.some((entry) => versions.get(entry.id) !== entry.version)
+      ) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'STAGE_CHANGED',
+          message: 'The stage was changed by another user. Refresh the page and try again',
+        });
+      }
       for (const [index, next] of planned.entries()) {
         const before = stages[index];
         const changed =
@@ -87,7 +101,7 @@ export class TaskStagesService {
           next.afterDays !== before.afterDays ||
           next.durationDays !== before.durationDays;
         if (!changed) continue;
-        await manager.update(ProjectTaskStage, { companyId: actor.companyId!, id: before.id }, this.columns(next));
+        await manager.update(ProjectTaskStage, { companyId: actor.companyId!, id: before.id }, { ...this.columns(next), version: () => 'version + 1' });
         const from = this.text(before);
         const to = this.text(next);
         if (from !== to) changes.push({ field: 'taskStage', from, to });
@@ -100,7 +114,7 @@ export class TaskStagesService {
   }
 
   async remove(actor: AuthUser, projectId: string, stageId: string, moveToStageId?: string): Promise<ProjectView> {
-    const project = await this.projects.findEditable(actor, projectId);
+    const project = await this.editable(actor, projectId);
     const stages = project.taskStages ?? [];
     const stage = this.find(stages, stageId);
     const target = moveToStageId ? this.find(stages, moveToStageId) : null;
@@ -127,7 +141,7 @@ export class TaskStagesService {
   }
 
   async order(actor: AuthUser, projectId: string, ids: string[]): Promise<ProjectView> {
-    const project = await this.projects.findEditable(actor, projectId);
+    const project = await this.editable(actor, projectId);
     const stages = orderedTaskStages(project.taskStages ?? []);
     const byId = new Map(stages.map((stage) => [stage.id, stage]));
     if (ids.length !== stages.length || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) {
@@ -155,6 +169,14 @@ export class TaskStagesService {
       { field: 'taskStageOrder', from: before, to: after },
     ]);
     return this.projects.get(actor, projectId);
+  }
+
+  private async editable(actor: AuthUser, projectId: string): Promise<Project> {
+    const project = await this.projects.findEditable(actor, projectId);
+    if (CLOSED_PROJECT_STATUSES.includes(project.status)) {
+      throw new ConflictException(PROJECT_CLOSED);
+    }
+    return project;
   }
 
   private plan(dto: TaskStageDto, stages: ProjectTaskStage[], stage: ProjectTaskStage | null): Plan {

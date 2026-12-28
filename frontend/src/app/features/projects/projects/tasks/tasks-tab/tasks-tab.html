@@ -1,4 +1,18 @@
 <div class="tt-bar">
+  @if (timeline()) {
+    <div class="pill-tabs">
+      @for (option of scales; track option) {
+        <button
+          type="button"
+          class="pill-tabs__tab"
+          [class.pill-tabs__tab--active]="scale() === option"
+          (click)="scale.set(option)"
+        >
+          {{ scaleLabels[option] | t }}
+        </button>
+      }
+    </div>
+  } @else {
   <div class="pill-tabs">
     <button
       type="button"
@@ -17,6 +31,7 @@
       {{ 'Board' | t }}
     </button>
   </div>
+  }
   <input
     type="search"
     class="text-input tt-search"
@@ -73,22 +88,45 @@
   @if (store.filtering()) {
     <button type="button" class="link-button" (click)="store.clearFilters()">{{ 'Clear' | t }}</button>
   }
-  @if (store.canEdit()) {
-    <span class="tt-actions">
-      @if (store.view() === 'table') {
+  <span class="tt-actions">
+    @if (timeline()) {
+      <button type="button" class="button button--secondary" (click)="toToday()">{{ 'Today' | t }}</button>
+    }
+    @if (store.canEdit()) {
+      @if (store.view() === 'table' && !timeline()) {
         <button type="button" class="button button--secondary" (click)="addStage()">+ {{ 'Stage' | t }}</button>
       }
       <button type="button" class="button button--primary" (click)="store.startNew()">+ {{ 'Task' | t }}</button>
-    </span>
-  }
+    }
+  </span>
 </div>
+
+@if (store.closed()) {
+  <p class="tt-closed">{{ "The project is completed or cancelled, so its tasks and stages can't be changed" | t }}</p>
+}
 
 @if (store.loadError()) {
   <p class="field-error">{{ store.loadError() }}</p>
 } @else if (!store.board()) {
   <p class="page-description">{{ 'Loading…' | t }}</p>
+} @else if (timeline() && empty()) {
+  <div class="tt-empty">
+    <p>{{ 'No stages or tasks in this project yet' | t }}</p>
+    @if (store.canEdit()) {
+      <button type="button" class="button button--primary" (click)="store.startNew()">+ {{ 'Task' | t }}</button>
+    }
+  </div>
 } @else if (store.filtering() && !store.shown().length) {
-  <p class="tt-empty">{{ 'No search results' | t }}</p>
+  @if (timeline()) {
+    <div class="tt-empty">
+      <p>{{ 'No tasks found with the filter' | t }}</p>
+      <button type="button" class="button button--secondary" (click)="store.clearFilters()">{{ 'Clear' | t }}</button>
+    </div>
+  } @else {
+    <p class="tt-empty">{{ 'No search results' | t }}</p>
+  }
+} @else if (timeline()) {
+  <app-task-timeline [scale]="scale()" />
 } @else if (store.view() === 'table') {
   <app-task-stages [project]="project()" (changed)="changed.emit($event)" />
 } @else {

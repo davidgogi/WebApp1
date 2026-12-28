@@ -20,7 +20,6 @@ import {
   ProjectStatus,
 } from '../project.model';
 import { ProjectService } from '../project.service';
-import { ProjectStages } from '../project-stages/project-stages';
 import { TasksTab } from '../tasks/tasks-tab/tasks-tab';
 import { ProjectForm } from '../project-form/project-form';
 import { CancelDialog } from '../cancel-dialog/cancel-dialog';
@@ -66,7 +65,7 @@ const DAY_MS = 86_400_000;
 
 @Component({
   selector: 'app-project-view',
-  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, ProjectStages, TasksTab, TranslatePipe],
+  imports: [CancelDialog, DatePipe, DecimalPipe, FormsModule, RouterLink, LucideAngularModule, Modal, ProjectForm, TasksTab, TranslatePipe],
   templateUrl: './project-view.html',
   styleUrl: './project-view.css',
 })
@@ -166,7 +165,8 @@ export class ProjectView {
       const task = this.task();
       const tab = this.startTab();
       untracked(() => {
-        if (task || tab === 'tasks') this.tab.set('tasks');
+        if (tab === 'timeline') this.tab.set('timeline');
+        else if (task || tab === 'tasks') this.tab.set('tasks');
       });
     });
   }
@@ -303,11 +303,11 @@ export class ProjectView {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
-    if (tab !== 'tasks' && this.task()) this.showTask(null);
+    if (this.task()) this.showTask(null);
   }
 
   protected showTask(task: string | null): void {
-    void this.router.navigate([], { queryParams: { task, tab: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { queryParams: { task, tab: this.tab() === 'timeline' ? 'timeline' : null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected fieldLabel(field: string): string {

@@ -804,4 +804,8 @@ export const KA: Record<string, string> = {
   "These tasks are already linked": "ეს დავალებები უკვე დაკავშირებულია",
   "Tasks would wait for each other in a circle": "დავალებები ერთმანეთს წრიულად დაელოდება",
   "Choose another stage for the tasks": "აირჩიეთ სხვა ეტაპი დავალებებისთვის",
+  "The project is completed or cancelled, so its tasks and stages can't be changed": "პროექტი დასრულებული ან გაუქმებულია, ამიტომ მისი დავალებები და ეტაპები ვეღარ შეიცვლება",
+  "The task was changed by another user. Refresh the page and try again": "დავალება სხვა მომხმარებელმა შეცვალა. განაახლეთ გვერდი და სცადეთ ხელახლა",
+  "The stage was changed by another user. Refresh the page and try again": "ეტაპი სხვა მომხმარებელმა შეცვალა. განაახლეთ გვერდი და სცადეთ ხელახლა",
+  "The task can't start before {name} is due ({date})": "დავალება ვერ დაიწყება მანამ, სანამ „{name}“-ის ვადა დადგება ({date})",
 };

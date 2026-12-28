@@ -1,0 +1,87 @@
+@if (head()) {
+  <div class="tl-cols tl-cols--head">
+    <span>{{ 'Name' | t }}</span>
+    <span>{{ 'Assignees' | t }}</span>
+    <span>{{ 'Status' | t }}</span>
+    <span>{{ 'Start' | t }}</span>
+    <span>{{ 'Due' | t }}</span>
+  </div>
+}
+@for (row of rows(); track row.key) {
+  @switch (row.kind) {
+    @case ('stage') {
+      <div class="tl-cols tl-cols--stage">
+        <span class="tl-name">
+          <button type="button" class="tl-toggle" [attr.aria-expanded]="row.open" (click)="toggleGroup.emit(row.key)">
+            <lucide-icon [img]="row.open ? OpenIcon : ClosedIcon" [size]="14"></lucide-icon>
+          </button>
+          <span class="tl-text">{{ row.stage.name }}</span>
+          <small>{{ progress(row.stage).done }} / {{ progress(row.stage).total }}</small>
+        </span>
+        <span></span>
+        <span></span>
+        <span>{{ date(row.stage.startDate) }}</span>
+        <span>{{ date(row.stage.endDate) }}</span>
+      </div>
+    }
+    @case ('group') {
+      <div class="tl-cols tl-cols--stage">
+        <span class="tl-name">
+          <button type="button" class="tl-toggle" [attr.aria-expanded]="row.open" (click)="toggleGroup.emit(row.key)">
+            <lucide-icon [img]="row.open ? OpenIcon : ClosedIcon" [size]="14"></lucide-icon>
+          </button>
+          <span class="tl-text">{{ row.title | t }} · {{ row.count }}</span>
+        </span>
+      </div>
+    }
+    @case ('task') {
+      <div class="tl-cols" [class.tl-cols--picked]="store.selectedId() === row.task.id">
+        <span class="tl-name tl-name--task">
+          @if (row.task.subtasks.length) {
+            <button type="button" class="tl-toggle" [attr.aria-expanded]="row.open" (click)="toggleTask.emit(row.task)">
+              <lucide-icon [img]="row.open ? OpenIcon : ClosedIcon" [size]="14"></lucide-icon>
+            </button>
+          }
+          <button type="button" class="tl-text tl-link" [title]="row.task.name" (click)="store.open(row.task)">{{ row.task.name }}</button>
+        </span>
+        <span class="tl-people">
+          @for (person of row.task.assignees.slice(0, 3); track person.id) {
+            <span class="task-avatar" [title]="person.name">{{ initials(person.name) }}</span>
+          }
+          @if (row.task.assignees.length > 3) {
+            <small>+{{ row.task.assignees.length - 3 }}</small>
+          }
+        </span>
+        <span><span class="task-badge task-badge--{{ row.task.status }}">{{ statusLabels[row.task.status] | t }}</span></span>
+        <span>{{ date(row.task.startDate) }}</span>
+        <span [class.tl-late]="overdue(row.task)">{{ date(row.task.dueDate) }}</span>
+      </div>
+    }
+    @case ('subtask') {
+      <div class="tl-cols">
+        <label class="tl-name tl-name--sub">
+          <input
+            type="checkbox"
+            [checked]="row.subtask.done"
+            [disabled]="!store.canTick(row.task, row.subtask.assignee?.id)"
+            (change)="store.updateSubtask(row.task, row.subtask.id, { done: $any($event.target).checked })"
+          />
+          <span class="tl-text" [class.tl-done]="row.subtask.done">{{ row.subtask.name }}</span>
+        </label>
+        <span class="tl-people">
+          @if (row.subtask.assignee; as person) {
+            <span class="task-avatar" [title]="person.name">{{ initials(person.name) }}</span>
+          }
+        </span>
+        <span></span>
+        <span></span>
+        <span [class.tl-late]="subtaskOverdue(row.subtask)">{{ date(row.subtask.dueDate) }}</span>
+      </div>
+    }
+    @case ('add') {
+      <div class="tl-cols">
+        <button type="button" class="link-button tl-add" (click)="store.startNew({ stageId: row.stageId })">+ {{ 'Add task' | t }}</button>
+      </div>
+    }
+  }
+}

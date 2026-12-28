@@ -4,7 +4,7 @@ import { AuthUser } from '../../auth/auth-user.js';
 import { Access, CurrentUser, Roles } from '../../auth/decorators.js';
 import { atLeast, UserRole } from '../../auth/user-role.enum.js';
 import { AppModuleName } from '../../companies/app-module.enum.js';
-import { CommentDto, CreateSubtaskDto, CreateTaskDto, DependencyDto, UpdateSubtaskDto, UpdateTaskDto } from './dto/task.dto.js';
+import { CommentDto, CreateSubtaskDto, CreateTaskDto, DependencyDto, RestoreDto, UpdateSubtaskDto, UpdateTaskDto } from './dto/task.dto.js';
 import { CommentView, MyTask, TaskBoard, TasksService } from './tasks.service.js';
 
 @Controller('my-tasks')
@@ -37,6 +37,15 @@ export class TasksController {
     @Body() dto: CreateTaskDto,
   ): Promise<TaskBoard> {
     return this.tasks.create(user, projectId, dto);
+  }
+
+  @Post('restore')
+  restore(
+    @CurrentUser() user: AuthUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RestoreDto,
+  ): Promise<TaskBoard> {
+    return this.tasks.restore(user, projectId, dto);
   }
 
   @Patch(':taskId')

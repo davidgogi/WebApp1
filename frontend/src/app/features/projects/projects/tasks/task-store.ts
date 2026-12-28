@@ -5,6 +5,7 @@ import { daysBetween, today } from '../../../../core/dates';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { MyTasksService } from '../../../../shared/my-tasks/my-tasks.service';
 import { Project, TaskStage } from '../project.model';
+import { ProjectService } from '../project.service';
 import {
   FieldNote,
   NewTask,
@@ -20,10 +21,18 @@ import {
 } from './task.model';
 import { TaskService } from './task.service';
 
+export type ToastKind = 'ok' | 'error' | 'info';
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Toast {
   id: number;
   text: string;
-  error: boolean;
+  kind: ToastKind;
+  action?: ToastAction;
 }
 
 export interface TaskSeed {
@@ -34,6 +43,8 @@ export interface TaskSeed {
 export type StageState = 'planned' | 'in_progress' | 'completed';
 
 const TOAST_MS = 4000;
+const UNDO_MS = 8000;
+const CONFLICTS = new Set(['TASK_CHANGED', 'STAGE_CHANGED']);
 export const NONE = 'none';
 
 @Injectable()
@@ -41,6 +52,10 @@ export class TaskStore {
   private readonly service = inject(TaskService);
   private readonly i18n = inject(I18nService);
   private readonly myTasks = inject(MyTasksService);
+  private readonly projects = inject(ProjectService);
+
+  onProject: ((project: Project) => void) | null = null;
+  conflictText = 'The record was changed by another user. The tasks were updated';
 
   readonly project = signal<Project | null>(null);
   readonly board = signal<TaskBoardData | null>(null);
@@ -64,7 +79,8 @@ export class TaskStore {
   readonly tasks = computed(() => this.board()?.tasks ?? []);
   readonly people = computed(() => this.board()?.people ?? []);
   readonly stages = computed(() => this.project()?.taskStages ?? []);
-  readonly canEdit = computed(() => this.project()?.canEdit ?? false);
+  readonly canEdit = computed(() => this.board()?.canEdit ?? false);
+  readonly closed = computed(() => this.board()?.closed ?? false);
   readonly canComment = computed(() => this.board()?.canComment ?? false);
   readonly selected = computed(() => this.tasks().find((task) => task.id === this.selectedId()) ?? null);
   readonly filtering = computed(
@@ -103,13 +119,19 @@ export class TaskStore {
   });
 
   private toastId = 0;
+  private readonly queue: (() => void)[] = [];
+  private sending = false;
 
   load(project: Project): void {
     this.project.set(project);
+    const selected = this.selectedId();
     this.service.board(project.id).subscribe({
       next: (board) => {
         this.loadError.set('');
         this.board.set(board);
+        if (selected && selected === this.selectedId() && !board.tasks.some((task) => task.id === selected)) {
+          this.selectedId.set(null);
+        }
       },
       error: (error: HttpErrorResponse) => this.loadError.set(this.messageOf(error)),
     });
@@ -175,12 +197,12 @@ export class TaskStore {
   }
 
   canSetStatus(task: Task): boolean {
-    return this.canEdit() || this.isMine(task);
+    return !this.closed() && (this.canEdit() || this.isMine(task));
   }
 
   canTick(task: Task, assigneeId: string | undefined): boolean {
     const self = this.board()?.self;
-    return this.canSetStatus(task) || (this.canComment() && !!self && assigneeId === self);
+    return this.canSetStatus(task) || (!this.closed() && this.canComment() && !!self && assigneeId === self);
   }
 
   progress(stageId: string): { done: number; total: number; state: StageState } {
@@ -237,7 +259,10 @@ export class TaskStore {
       board ? { ...board, tasks: board.tasks.map((entry) => (entry.id === task.id ? { ...entry, ...columns } : entry)) } : board,
     );
     const name = change.name ?? task.name;
-    this.run(this.service.update(this.id(), task.id, change), (board) => this.reportMoved(name, board.moved));
+    this.run(
+      () => this.service.update(this.id(), task.id, { ...change, version: this.task(task.id)?.version ?? task.version }),
+      (board) => this.reportMoved(name, board.moved),
+    );
   }
 
   create(task: NewTask, done: () => void, failed: (message: string) => void): void {
@@ -259,7 +284,7 @@ export class TaskStore {
 
   remove(task: Task): void {
     this.saving.set(true);
-    this.run(this.service.remove(this.id(), task.id), () => {
+    this.run(() => this.service.remove(this.id(), task.id), () => {
       this.deleting.set(null);
       if (this.selectedId() === task.id) this.selectedId.set(null);
       this.toast(this.i18n.t('Task "{name}" deleted', { name: task.name }));
@@ -267,23 +292,23 @@ export class TaskStore {
   }
 
   addSubtask(task: Task, name: string): void {
-    this.run(this.service.addSubtask(this.id(), task.id, name));
+    this.run(() => this.service.addSubtask(this.id(), task.id, name));
   }
 
   updateSubtask(task: Task, subtaskId: string, change: SubtaskChange): void {
-    this.run(this.service.updateSubtask(this.id(), task.id, subtaskId, change));
+    this.run(() => this.service.updateSubtask(this.id(), task.id, subtaskId, change));
   }
 
   removeSubtask(task: Task, subtaskId: string): void {
-    this.run(this.service.removeSubtask(this.id(), task.id, subtaskId));
+    this.run(() => this.service.removeSubtask(this.id(), task.id, subtaskId));
   }
 
   addDependency(task: Task, dependency: TaskDependency): void {
-    this.run(this.service.addDependency(this.id(), task.id, dependency), (board) => this.reportMoved(task.name, board.moved));
+    this.run(() => this.service.addDependency(this.id(), task.id, dependency), (board) => this.reportMoved(task.name, board.moved));
   }
 
   removeDependency(task: Task, otherId: string): void {
-    this.run(this.service.removeDependency(this.id(), task.id, otherId));
+    this.run(() => this.service.removeDependency(this.id(), task.id, otherId));
   }
 
   setComments(taskId: string, comments: number): void {
@@ -293,9 +318,47 @@ export class TaskStore {
   }
 
   toast(text: string, error = false): void {
+    this.notify(text, error ? 'error' : 'ok');
+  }
+
+  notify(text: string, kind: ToastKind, action?: ToastAction): void {
     const id = ++this.toastId;
-    this.toasts.update((list) => [...list, { id, text, error }]);
-    setTimeout(() => this.dismiss(id), TOAST_MS);
+    this.toasts.update((list) => [...list, { id, text, kind, action }]);
+    setTimeout(() => this.dismiss(id), action ? UNDO_MS : TOAST_MS);
+  }
+
+  act(toast: Toast): void {
+    this.dismiss(toast.id);
+    toast.action?.run();
+  }
+
+  send(request: () => Observable<TaskBoardData>, done?: (board: TaskBoardData) => void, failed?: () => void): void {
+    this.run(request, done, failed);
+  }
+
+  reloadProject(): void {
+    const project = this.project();
+    if (!project) return;
+    this.projects.get(project.id).subscribe({
+      next: (fresh) => (this.onProject ? this.onProject(fresh) : this.load(fresh)),
+      error: () => this.load(project),
+    });
+  }
+
+  failed(error: HttpErrorResponse): void {
+    const code = error.error?.code;
+    if (error.status === 409 && CONFLICTS.has(code)) {
+      this.notify(this.i18n.t(this.conflictText), 'info');
+      if (code === 'STAGE_CHANGED') {
+        this.reloadProject();
+        return;
+      }
+    } else if (error.status === 404) {
+      this.notify(this.i18n.t('The task was deleted'), 'info');
+    } else {
+      this.toast(this.messageOf(error), true);
+    }
+    this.load(this.project()!);
   }
 
   dismiss(id: number): void {
@@ -324,18 +387,29 @@ export class TaskStore {
     this.myTasks.refresh();
   }
 
-  private run(request: Observable<TaskBoardData>, done?: (board: TaskBoardData) => void): void {
-    request.subscribe({
-      next: (board) => {
-        this.saving.set(false);
-        this.accept(board);
-        done?.(board);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.toast(this.messageOf(error), true);
-        this.load(this.project()!);
-      },
-    });
+  private run(request: () => Observable<TaskBoardData>, done?: (board: TaskBoardData) => void, failed?: () => void): void {
+    this.queue.push(() =>
+      request().subscribe({
+        next: (board) => {
+          this.saving.set(false);
+          this.accept(board);
+          done?.(board);
+          this.next();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saving.set(false);
+          failed?.();
+          this.failed(error);
+          this.next();
+        },
+      }),
+    );
+    if (!this.sending) this.next();
+  }
+
+  private next(): void {
+    const job = this.queue.shift();
+    this.sending = !!job;
+    job?.();
   }
 }

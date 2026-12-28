@@ -60,6 +60,16 @@
   background: var(--danger);
 }
 
+.td-toast--info {
+  background: var(--accent);
+}
+
+.td-toast .td-undo {
+  padding: 0 4px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .td-toast button {
   display: inline-flex;
   border: 0;

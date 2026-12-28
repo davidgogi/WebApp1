@@ -5,17 +5,18 @@ import { AuditEntry, AuditService } from '../../audit/audit.service.js';
 import { AuthUser } from '../../auth/auth-user.js';
 import { EmployeeStatus } from '../../hr/employees/employee-status.enum.js';
 import { Employee } from '../../hr/employees/employee.entity.js';
+import { CLOSED_PROJECT_STATUSES, PROJECT_CLOSED } from '../projects/project-status.enum.js';
 import { ProjectTaskStage } from '../projects/project-task-stage.entity.js';
 import { Project } from '../projects/project.entity.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { personName } from '../team-pool.js';
-import { CommentDto, CreateSubtaskDto, CreateTaskDto, DependencyDto, UpdateSubtaskDto, UpdateTaskDto } from './dto/task.dto.js';
+import { CommentDto, CreateSubtaskDto, CreateTaskDto, DependencyDto, RestoreDto, UpdateSubtaskDto, UpdateTaskDto } from './dto/task.dto.js';
 import { ProjectSubtask } from './project-subtask.entity.js';
 import { ProjectTaskAssignee } from './project-task-assignee.entity.js';
 import { ProjectTaskComment } from './project-task-comment.entity.js';
 import { ProjectTaskDependency } from './project-task-dependency.entity.js';
 import { ProjectTask } from './project-task.entity.js';
-import { dependentsOf, shiftTasks, ShiftTask, waitsOn } from './task-shift.js';
+import { dependentsOf, isOpen, shiftTasks, ShiftTask, waitsOn } from './task-shift.js';
 import { TaskPriority, TaskStatus } from './task-status.enum.js';
 
 export interface TaskPerson {
@@ -47,12 +48,15 @@ export interface TaskView {
   comments: number;
   createdByName: string;
   createdAt: Date;
+  version: number;
 }
 
 export interface TaskBoard {
   tasks: TaskView[];
   people: TaskPerson[];
   self: string | null;
+  canEdit: boolean;
+  closed: boolean;
   canComment: boolean;
   taskId: string | null;
   moved: number;
@@ -88,6 +92,8 @@ interface Place {
   team: Employee[];
   canEdit: boolean;
   onTeam: boolean;
+  closed: boolean;
+  editor: boolean;
 }
 
 interface Change {
@@ -110,6 +116,22 @@ const PRIORITY_NAMES: Record<TaskPriority, string> = {
 };
 
 const NOT_ALLOWED = 'Your role cannot do this';
+
+function taskChanged(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'TASK_CHANGED',
+    message: 'The task was changed by another user. Refresh the page and try again',
+  });
+}
+
+function stageChanged(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'STAGE_CHANGED',
+    message: 'The stage was changed by another user. Refresh the page and try again',
+  });
+}
 
 @Injectable()
 export class TasksService {
@@ -169,11 +191,19 @@ export class TasksService {
     const place = await this.place(actor, projectId);
     const moved = await this.change(actor, place, async (change) => {
       const task = this.find(change.tasks, taskId);
+      if (place.closed) {
+        throw new ConflictException(PROJECT_CLOSED);
+      }
       if (!place.canEdit) {
-        const given = Object.entries(dto).filter(([, value]) => value !== undefined).map(([key]) => key);
+        const given = Object.entries(dto)
+          .filter(([key, value]) => value !== undefined && key !== 'version')
+          .map(([key]) => key);
         if (!place.onTeam || !this.isAssigned(actor, task) || given.some((key) => key !== 'status')) {
           throw new ForbiddenException(NOT_ALLOWED);
         }
+      }
+      if (dto.version !== undefined && dto.version !== task.version) {
+        throw taskChanged();
       }
       const next = {
         name: dto.name ?? task.name,
@@ -185,6 +215,9 @@ export class TasksService {
         stageId: dto.stageId === undefined ? task.stageId : dto.stageId,
       };
       this.checkDates(next.startDate, next.dueDate);
+      if (next.startDate !== task.startDate || next.dueDate !== task.dueDate) {
+        this.checkPredecessors(change.tasks, { ...task, ...next });
+      }
       if (next.stageId !== task.stageId) {
         await this.checkStage(change.manager, place, next.stageId);
       }
@@ -204,7 +237,7 @@ export class TasksService {
       if (!changes.length) {
         return [];
       }
-      await change.manager.update(ProjectTask, { companyId: actor.companyId!, id: task.id }, next);
+      await change.manager.update(ProjectTask, { companyId: actor.companyId!, id: task.id }, { ...next, version: () => 'version + 1' });
       if (people(assigned) !== people(wanted) || wanted.length !== assigned.length || wanted.some((id) => !assigned.includes(id))) {
         await change.manager.delete(ProjectTaskAssignee, { companyId: actor.companyId!, taskId: task.id });
         await this.saveAssignees(change.manager, actor, task.id, wanted);
@@ -259,6 +292,9 @@ export class TasksService {
     await this.change(actor, place, async (change) => {
       const task = this.find(change.tasks, taskId);
       const subtask = this.findSubtask(task, subtaskId);
+      if (place.closed) {
+        throw new ConflictException(PROJECT_CLOSED);
+      }
       if (!place.canEdit) {
         const given = Object.entries(dto).filter(([, value]) => value !== undefined).map(([key]) => key);
         const own = this.isAssigned(actor, task) || (!!actor.employeeId && subtask.assigneeId === actor.employeeId);
@@ -340,6 +376,87 @@ export class TasksService {
         waitsForId: pair.previous.id,
       });
       change.log.push(...this.dependencyEntries(pair.task, pair.previous, false));
+      return [];
+    });
+    return this.board(actor, projectId);
+  }
+
+  async restore(actor: AuthUser, projectId: string, dto: RestoreDto): Promise<TaskBoard> {
+    const place = await this.editable(actor, projectId);
+    await this.change(actor, place, async (change) => {
+      for (const entry of dto.tasks) {
+        const task = this.find(change.tasks, entry.id);
+        if (task.version !== entry.version) {
+          throw taskChanged();
+        }
+        const next = { startDate: entry.startDate ?? null, dueDate: entry.dueDate ?? null };
+        this.checkDates(next.startDate, next.dueDate);
+        const changes = this.diff({ startDate: task.startDate, dueDate: task.dueDate }, next);
+        if (!changes.length) continue;
+        await change.manager.update(ProjectTask, { companyId: actor.companyId!, id: task.id }, { ...next, version: () => 'version + 1' });
+        change.tasks = change.tasks.map((other) => (other.id === task.id ? { ...other, ...next } : other));
+        change.log.push({
+          action: 'project_task.update',
+          summary: `Undid a date change of task ${task.name} of project ${place.project.code}`,
+          entityId: task.id,
+          changes,
+        });
+      }
+      for (const entry of dto.subtasks) {
+        const task = this.find(change.tasks, entry.taskId);
+        const subtask = this.findSubtask(task, entry.id);
+        const dueDate = entry.dueDate ?? null;
+        if (dueDate === subtask.dueDate) continue;
+        const names = new Map(place.team.map((employee) => [employee.id, personName(employee)]));
+        if (subtask.assignee) names.set(subtask.assignee.id, personName(subtask.assignee));
+        await change.manager.update(ProjectSubtask, { companyId: actor.companyId!, id: subtask.id }, { dueDate });
+        change.log.push({
+          action: 'project_task.subtask',
+          summary: `Undid a date change of subtask ${subtask.name} of task ${task.name}`,
+          entityId: task.id,
+          changes: [{ field: 'subtask', from: this.subtaskText(subtask, names), to: this.subtaskText({ ...subtask, dueDate }, names) }],
+        });
+      }
+      if (dto.stages.length) {
+        const stages = await change.manager.find(ProjectTaskStage, { where: { companyId: actor.companyId!, projectId: place.project.id } });
+        const changes: AuditChange[] = [];
+        const text = (stage: { name: string; startDate: string; endDate: string }) =>
+          `${stage.name} (${stage.startDate.split('-').reverse().join('.')} – ${stage.endDate.split('-').reverse().join('.')})`;
+        for (const entry of dto.stages) {
+          const stage = stages.find((other) => other.id === entry.id);
+          if (!stage) {
+            throw new NotFoundException('Stage not found');
+          }
+          if (stage.version !== entry.version) {
+            throw stageChanged();
+          }
+          if (entry.endDate < entry.startDate) {
+            throw new BadRequestException("Stage end can't be earlier than start");
+          }
+          if (entry.afterStageId && !stages.some((other) => other.id === entry.afterStageId)) {
+            throw new NotFoundException('Stage not found');
+          }
+          const next = {
+            startDate: entry.startDate,
+            endDate: entry.endDate,
+            afterStageId: entry.afterStageId ?? null,
+            afterDays: entry.afterStageId ? (entry.afterDays ?? 0) : null,
+            durationDays: entry.durationDays ?? null,
+          };
+          await change.manager.update(ProjectTaskStage, { companyId: actor.companyId!, id: stage.id }, { ...next, version: () => 'version + 1' });
+          if (text(stage) !== text({ ...stage, ...next })) {
+            changes.push({ field: 'taskStage', from: text(stage), to: text({ ...stage, ...next }) });
+          }
+        }
+        if (changes.length) {
+          change.log.push({
+            action: 'project.task_stage_update',
+            summary: `Undid a stage date change in project ${place.project.code}`,
+            entityId: place.project.id,
+            changes,
+          });
+        }
+      }
       return [];
     });
     return this.board(actor, projectId);
@@ -440,7 +557,7 @@ export class TasksService {
       const shifted = shiftTasks(this.shiftable(change.tasks), check);
       for (const { id, startDate, dueDate } of shifted) {
         const task = before.get(id)!;
-        await manager.update(ProjectTask, { companyId: actor.companyId!, id }, { startDate, dueDate });
+        await manager.update(ProjectTask, { companyId: actor.companyId!, id }, { startDate, dueDate, version: () => 'version + 1' });
         log.push({
           action: 'project_task.move',
           summary: `Moved the dates of task ${task.name} of project ${place.project.code}: it waits for a task that is due later`,
@@ -470,16 +587,23 @@ export class TasksService {
       ...(project.assistants ?? []).map((assistant) => assistant.employee),
       ...(project.members ?? []).map((member) => member.employee),
     ].filter((employee): employee is Employee => !!employee);
+    const closed = CLOSED_PROJECT_STATUSES.includes(project.status);
+    const editor = this.projects.canEdit(actor, project);
     return {
       project,
       team,
-      canEdit: this.projects.canEdit(actor, project),
+      editor,
+      canEdit: editor && !closed,
       onTeam: !!actor.employeeId && team.some((employee) => employee.id === actor.employeeId),
+      closed,
     };
   }
 
   private async editable(actor: AuthUser, projectId: string): Promise<Place> {
     const place = await this.place(actor, projectId);
+    if (place.closed && place.editor) {
+      throw new ConflictException(PROJECT_CLOSED);
+    }
     if (!place.canEdit) {
       throw new ForbiddenException(NOT_ALLOWED);
     }
@@ -488,7 +612,7 @@ export class TasksService {
 
   private async commenting(actor: AuthUser, projectId: string): Promise<Place> {
     const place = await this.place(actor, projectId);
-    if (!place.canEdit && !place.onTeam) {
+    if (!place.editor && !place.onTeam) {
       throw new ForbiddenException(NOT_ALLOWED);
     }
     return place;
@@ -537,6 +661,20 @@ export class TasksService {
   private checkDates(startDate: string | null, dueDate: string | null): void {
     if (startDate && dueDate && dueDate < startDate) {
       throw new BadRequestException("The due date can't be earlier than the start");
+    }
+  }
+
+  private checkPredecessors(tasks: ProjectTask[], task: ProjectTask): void {
+    const anchor = task.startDate ?? task.dueDate;
+    if (!anchor || !isOpen(task)) return;
+    const blocking = (task.waitsFor ?? [])
+      .map((entry) => tasks.find((other) => other.id === entry.waitsForId))
+      .filter((other): other is ProjectTask => !!other && isOpen(other) && !!other.dueDate && anchor < other.dueDate)
+      .sort((a, b) => b.dueDate!.localeCompare(a.dueDate!))[0];
+    if (blocking) {
+      throw new BadRequestException(
+        `The task can't start before ${blocking.name} is due (${blocking.dueDate!.split('-').reverse().join('.')})`,
+      );
     }
   }
 
@@ -653,7 +791,7 @@ export class TasksService {
     const comments = await this.dataSource
       .getRepository(ProjectTaskComment)
       .find({ where: { companyId: actor.companyId!, taskId }, order: { createdAt: 'ASC' } });
-    const writes = place.canEdit || place.onTeam;
+    const writes = place.editor || place.onTeam;
     return comments.map((comment) => ({
       id: comment.id,
       authorName: comment.authorName,
@@ -702,10 +840,13 @@ export class TasksService {
         comments: comments.get(task.id) ?? 0,
         createdByName: task.createdByName,
         createdAt: task.createdAt,
+        version: task.version,
       })),
       people: place.team.filter((employee) => employee.status === EmployeeStatus.ACTIVE).map(person).sort(byName),
       self: actor.employeeId,
-      canComment: place.canEdit || place.onTeam,
+      canEdit: place.canEdit,
+      closed: place.closed,
+      canComment: place.editor || place.onTeam,
       taskId: null,
       moved: 0,
     };

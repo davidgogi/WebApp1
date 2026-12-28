@@ -93,7 +93,7 @@ export class TaskStages {
     return stage ? this.store.tasks().filter((task) => task.stageId === stage.id).length : 0;
   });
 
-  protected readonly readOnly = computed(() => !this.project().canEdit);
+  protected readonly readOnly = computed(() => !this.store.canEdit());
 
   protected readonly stagesAbove = computed(() => {
     const list = this.stages();
@@ -243,7 +243,9 @@ export class TaskStages {
     if (this.readOnly() || Object.keys(this.problems()).length) return;
     const after = this.startMode() === 'after';
     const duration = this.endMode() === 'duration';
+    const id = this.editingId();
     const payload: TaskStagePayload = {
+      ...(id ? { version: this.project().taskStages.find((stage) => stage.id === id)?.version } : {}),
       name: this.name().trim(),
       startDate: after ? null : this.startDate(),
       afterStageId: after ? this.afterStageId() : null,
@@ -252,7 +254,6 @@ export class TaskStages {
       durationDays: duration ? this.durationDays() : null,
     };
     const project = this.project();
-    const id = this.editingId();
     const before = new Map(project.taskStages.map((stage) => [stage.id, stage]));
     this.busy.set(true);
     this.error.set('');
@@ -273,6 +274,11 @@ export class TaskStages {
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
+        if (error.status === 409 && error.error?.code === 'STAGE_CHANGED') {
+          this.formOpen.set(false);
+          this.store.failed(error);
+          return;
+        }
         this.error.set(this.messageOf(error));
       },
     });

@@ -2,15 +2,15 @@
 
 Guidance for Claude Code when working in this repository.
 
-## Where things stand (2026-12-18)
+## Where things stand (2026-12-28)
 
 Written so work can continue on another laptop. Update or delete it when it is out of date.
 
-- **Finished**: Tasks, mockups D1–D9 (see Projects → Tasks). Tested through the API, in a browser (manager,
-  team member, director; English and Georgian) and by the cross-company test; the production build passes.
-  No known bugs.
+- **Finished**: Tasks, mockups D1–D9, and the **Timeline tab** (Gantt), mockups G1–G13 (see Projects → Tasks →
+  Timeline). Both were tested through the API, in a browser (manager, team member, viewer; English and Georgian)
+  and by the cross-company test, and the production build passes. No known bugs.
 - **On another laptop**: the code and this file come with git; the database and `backend/.env` don't. The
-  migrations (`ProjectTasks` is the newest) run at the backend's first start. No new npm packages, no new
+  migrations (`TaskVersions` is the newest) run at the backend's first start. No new npm packages, no new
   settings. The throwaway test scripts were not saved.
 - **Open: CloudWatch on the user's AWS server.** The repo side is done and the old Grafana / Alloy files are
   gone. The AWS side is the user's, was explained but not confirmed as done, and the user said they would come
@@ -18,8 +18,9 @@ Written so work can continue on another laptop. Update or delete it when it is o
   "hello" test line, then add the `COMPOSE_FILE` line to the server's `.env`. Steps in that order:
   `deploy/aws/MONITORING.md` → Setup. Real sending to AWS has never been tested. Afterwards: the practice
   scenarios in the same file, starting with 1 (don't give away the answer).
-- **Waiting for the user's mockups or decision**: bulk actions on tasks, notifications, global search, a Gantt
-  timeline, the Budget and Files tabs, Projects Home and Reports.
+- **Waiting for the user's mockups or decision**: bulk actions on tasks, notifications, global search, Undo on
+  the Tasks tab, the Budget and Files tabs, Projects Home and Reports, and what happens to the project stages
+  from templates (they are no longer shown anywhere).
 
 **How the user wants to work** (these were in Claude's local memory, which doesn't travel with git):
 - **Push back** on a requested change that looks wrong, with the reason and a better option, before building it.
@@ -815,22 +816,20 @@ submodules are planned, so keep to the structure below.
       projects. Each project stage keeps its rules (`start_rule` / `end_rule` jsonb `{rule, days, stageId}`,
       migration `StageRules`; after-stage refers to the project stage's id). A date the rule can't give is
       left empty with a reason (`startNote` / `endNote`: no event date, no end date, the followed stage has no
-      end, no start, end before start: then the start is kept and only the end is empty). New project shows
-      an orange hint when the chosen template needs the event / end date and it is empty (`needs` on the
-      template choices). **Moving stages** (2026-12-17, the user's choice "7a"): when Edit changes the start,
-      end or event date and some stage still has a rule, the form asks "The dates changed. Move the stages
-      too?" (Back / Keep the stages / Move the stages); `moveStages: true` on the PATCH recomputes the
-      rule-based dates in the same transaction and adds one `stage` line per moved stage to the
-      `project.update` History entry. Changing a stage's date by hand on the Timeline clears that side's rule
-      (it becomes fixed and never moves); deleting a stage clears the rules that followed it. Existing stages
-      made before this have no rules and never move.
-      **Project stages** (the user's choice: shown on the project page's **Timeline** tab, component
-      `project-stages/`): a table Stage / Start / End; whoever may edit the project adds, renames,
-      re-dates and deletes stages inline (`POST|PATCH|DELETE /projects/projects/:id/stages[/:stageId]`,
-      end ≥ start, audit `project.stage_add|update|remove`, shown in the project's History; the grey reason
-      under an empty date, and an orange "Outside the project dates" tag when a stage date is before the
-      project start or after its end: a warning, not refused). No Gantt /
-      reordering yet. Project member roles are nullable now (a template member may have none).
+      end, no start, end before start: then the start is kept and only the end is empty). **Moving stages**:
+      when Edit changes the start, end or event date, the form always sends `moveStages: true`, which
+      recomputes the rule-based dates in the same transaction and adds one `stage` line per moved stage to the
+      `project.update` History entry (a PATCH without it leaves the stages alone). Changing a stage's date by
+      hand (API only now) clears that side's rule; deleting a stage clears the rules that followed it. Stages
+      made before 2026-12-17 have no rules and never move.
+      **Project stages are not shown anywhere** (2026-12-28, the user's decision: the Timeline tab became the
+      task Gantt). Until 2026-12-28 they were a Stage / Start / End table on Timeline
+      (`project-stages/`, deleted), with a "Move the stages too?" question in Edit and an orange hint in New
+      project when the template needed a missing event / end date (both removed too). The backend is unchanged:
+      templates still create them, `GET /projects/projects/:id` returns `stages` (the frontend ignores them),
+      `POST|PATCH|DELETE /projects/projects/:id/stages[/:stageId]` still work (audit
+      `project.stage_add|update|remove`, still shown in History). Decide what happens to them when the
+      timeline mockups arrive (bars on the new timeline, or remove them from templates too). Project member roles are nullable now (a template member may have none).
     - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
       migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
       `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
@@ -914,7 +913,7 @@ submodules are planned, so keep to the structure below.
     offers every active employee. Someone already manager / assistant / member is refused; members are deleted with the employee (`ON DELETE
     CASCADE`, unlike managers and initiators). *Tasks*: a Table / Board switch (remembered,
     `projects:tasksView`) over the project's **tasks**, grouped in **task stages** in the table (both
-    below). A Gantt timeline comes later.
+    below). *Timeline*: the same tasks as a Gantt chart (see Tasks → Timeline).
   - **Task stages** (`project_task_stages`, `project-task-stage.entity.ts`, `TaskStagesService` in
     `projects/projects/task-stages.service.ts`, migration `ProjectTaskStages`; frontend
     `features/projects/projects/task-stages/`). **Completely separate from project stages** (the Timeline
@@ -937,7 +936,7 @@ submodules are planned, so keep to the structure below.
     same access as the project (manager on his projects / admins edit; viewers ["Director" in the
     mockup], team members and others read-only, the form opens with only Close). Audit
     `project.task_stage_add|update|remove|order`. Status, progress
-    and red "overdue" come from the stage's tasks (see Tasks). Covered by the cross-company test. Timeline shows the project's stages (see Project templates); Budget and Files say "Coming soon".
+    and red "overdue" come from the stage's tasks (see Tasks). Covered by the cross-company test. Budget and Files say "Coming soon".
   - **Tasks** (mockups D1–D9, 2026-12-18; backend `projects/tasks/`, API
     `/projects/projects/:projectId/tasks` + `/projects/my-tasks`, migration `ProjectTasks`; tables
     `project_tasks`, `project_task_assignees`, `project_subtasks`, `project_task_dependencies`,
@@ -968,7 +967,39 @@ submodules are planned, so keep to the structure below.
       `/projects/projects/:id/tasks/:taskId`, history drawer. **My tasks** in the top bar (everyone with
       Projects) lists the person's open tasks in unfinished projects; the week ends on Sunday.
     - Audit: `project_task.*` (entity = the task), `project.task_delete` (entity = the project).
-    - **Not built**: row checkboxes + bulk actions (no mockup), notifications (the bell), global search.
+    - **Versions** (2026-12-28, migration `TaskVersions`): `project_tasks.version` and `project_task_stages.version`
+      go up by one on every change (shifted dependents too). The Tasks tab and the Timeline send the version they
+      loaded (`TaskStore.patch` reads it when the queued request leaves; the store sends one write at a time), and a
+      different one is 409 `TASK_CHANGED` / `STAGE_CHANGED`: an info toast "The record was changed by another user.
+      The tasks (timeline) were updated" and a reload; a 404 says "The task was deleted". Without `version` a
+      PATCH isn't checked. A stage PATCH also refuses when any other stage changed since it was read.
+    - **Completed / cancelled project = read-only tasks** (the user's decision): every write to its tasks,
+      subtasks, links, task stages and restore is 409 "The project is completed or cancelled, so its tasks and
+      stages can't be changed" (assignees too), the board says `canEdit: false, closed: true`, and both tabs show
+      that sentence. **Comments stay allowed.** Reopening the project makes it editable again.
+    - **A task can't start before an open task it waits for is due** (2026-12-28, `checkPredecessors`, only when
+      the dates change, for open tasks; 400 "The task can't start before X is due (date)"). Older data that breaks
+      it isn't touched until its dates change.
+    - **Restore** (`POST .../tasks/restore` `{tasks, subtasks, stages}`, editors only): sets the given dates back
+      exactly, after checking each task / stage version, and **shifts nothing**; audited as "Undid a date change
+      …". Only the Timeline's Undo uses it.
+    - **Timeline** (G1–G13, 2026-12-28; `tasks/task-timeline/` + `tasks/timeline-table/`, shown by `app-tasks-tab`
+      with `[timeline]="true"`, so filters, panel, dialogs and store are shared with the Tasks tab). Left: a
+      display-only table (stage rows with done / total, tasks, subtasks when expanded, "+ Add task", No stage,
+      Cancelled collapsed); right: the chart, Day / Week / Month (`projects:timelineScale`), dashed lines for
+      project start / end / event, red Today line, bars coloured by status, red outline when overdue, ⚠ / ⧗,
+      elbow arrows for task links and "after stage" rules, names hidden in Month (tooltip). It opens at today, or at
+      the project start with a yellow note when today is outside the project (no Today line then). Editors drag
+      (pointer events, saved on release, Esc cancels): the bar's middle moves start and due, the edges one of them,
+      a subtask box its due date, a stage bar the whole stage (an "after stage" rule gets new days, never before
+      the previous stage's end; its tasks stay), the dot at a bar's end onto another task adds "that task waits for
+      this one" (would-be circles and existing links are dimmed), and a dateless row takes a click / drag for its
+      dates. A task never goes before the due date of an open task it waits for. Right-click on a task arrow →
+      Delete link. Every change shows a toast with **Undo** (restore, or re-adding / removing the link); a
+      failure puts the bar back with a red toast. Team members and viewers only read; clicking opens the panel.
+      Empty project and empty filter have their own messages. Undo is on the Timeline only (the user's choice).
+    - **Not built**: row checkboxes + bulk actions (no mockup), notifications (the bell), global search, the
+      Timeline top bar's search / bell.
   - **Change history** (P3c): a drawer from the right (overlay; closes with ×, a click outside or Esc),
     `GET /projects/projects/:id/history` (viewers too). `audit_log.changes` (jsonb, migration
     `ProjectCard`) holds `{ field, from, to }` lines: `update` diffs a display snapshot of the project
@@ -1229,7 +1260,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17; tasks, subtasks, dependencies and comments 2026-12-18) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17; tasks, subtasks, dependencies and comments 2026-12-18; task restore 2026-12-28) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 

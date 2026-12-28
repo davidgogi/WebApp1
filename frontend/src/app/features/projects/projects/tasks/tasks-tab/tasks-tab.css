@@ -41,3 +41,20 @@
   color: var(--ink-muted);
   text-align: center;
 }
+
+.tt-empty p {
+  margin: 0 0 10px;
+}
+
+.tt-empty p:only-child {
+  margin: 0;
+}
+
+.tt-closed {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+}

@@ -75,6 +75,7 @@ export interface ProjectTaskStageView {
   afterStageId: string | null;
   afterDays: number | null;
   durationDays: number | null;
+  version: number;
 }
 
 export interface ProjectHistoryEntry {
@@ -969,8 +970,9 @@ export class ProjectsService {
       stages: this.stageViews(project),
       taskStages: [...(project.taskStages ?? [])]
         .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())
-        .map(({ id, name, startDate, endDate, afterStageId, afterDays, durationDays }) => ({
+        .map(({ id, name, startDate, endDate, afterStageId, afterDays, durationDays, version }) => ({
           id,
+          version,
           name,
           startDate,
           endDate,

@@ -67,7 +67,6 @@ export interface Project {
   manager: ProjectPerson;
   assistants: ProjectPerson[];
   members: ProjectMember[];
-  stages: ProjectStage[];
   taskStages: TaskStage[];
   status: ProjectStatus;
   priority: ProjectPriority;
@@ -97,27 +96,6 @@ export interface ProjectTemplateChoice {
   id: string;
   name: string;
   typeId: string;
-  needs: { eventDate: boolean; endDate: boolean };
-}
-
-export type StageNote = 'no_event_date' | 'no_end_date' | 'no_anchor' | 'no_start' | 'end_before_start';
-
-export const STAGE_NOTES: Record<StageNote, string> = {
-  no_event_date: 'Not calculated: the project has no event date',
-  no_end_date: 'Not calculated: the project has no end date',
-  no_anchor: 'Not calculated: the stage it follows has no end',
-  no_start: 'Not calculated: the stage has no start',
-  end_before_start: 'Not calculated: the end fell before the start',
-};
-
-export interface ProjectStage {
-  id: string;
-  name: string;
-  startDate: string | null;
-  endDate: string | null;
-  ruled: boolean;
-  startNote: StageNote | null;
-  endNote: StageNote | null;
 }
 
 export interface TaskStage {
@@ -128,9 +106,11 @@ export interface TaskStage {
   afterStageId: string | null;
   afterDays: number | null;
   durationDays: number | null;
+  version: number;
 }
 
 export interface TaskStagePayload {
+  version?: number;
   name: string;
   startDate: string | null;
   afterStageId: string | null;

@@ -1,0 +1,113 @@
+.tl-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 132px 82px 82px;
+  column-gap: 4px;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.tl-cols > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-cols--head {
+  height: 62px;
+  border: 0;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.tl-cols--stage {
+  background: var(--page);
+  font-weight: 700;
+}
+
+.tl-cols--picked {
+  background: var(--accent-soft);
+}
+
+.tl-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tl-name--task {
+  padding-left: 18px;
+}
+
+.tl-name--sub {
+  padding-left: 40px;
+}
+
+.tl-name small {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.tl-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-toggle,
+.tl-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-toggle {
+  display: inline-flex;
+}
+
+.tl-name--task:has(.tl-toggle) {
+  padding-left: 0;
+}
+
+.tl-link {
+  text-align: left;
+}
+
+.tl-link:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.tl-done {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.tl-people {
+  display: flex;
+  gap: 2px;
+}
+
+.tl-late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.tl-add {
+  justify-self: start;
+  padding-left: 18px;
+}

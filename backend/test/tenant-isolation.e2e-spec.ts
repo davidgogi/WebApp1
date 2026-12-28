@@ -1012,6 +1012,12 @@ describe('tenant isolation', () => {
         expectRefused(await call('POST', `${task}/comments`, token, { text: 'hacked' }), b);
         expectRefused(await call('PATCH', `${task}/comments/${b.commentId}`, token, { text: 'hacked' }), b);
         expectRefused(await call('DELETE', `${task}/comments/${b.commentId}`, token), b);
+        const restore = (body: object) => call('POST', `${base}/restore`, token, { tasks: [], subtasks: [], stages: [], ...body });
+        expectRefused(await restore({ tasks: [{ id: b.taskId, version: 1, startDate: today, dueDate: today }] }), b);
+        expectRefused(await restore({ subtasks: [{ id: b.subtaskId, taskId: b.taskId, dueDate: today }] }), b);
+        const stage = { version: 1, startDate: today, endDate: today, afterStageId: null, afterDays: null, durationDays: null };
+        expectRefused(await restore({ stages: [{ ...stage, id: b.taskStageId }] }), b);
+        expectRefused(await restore({ stages: [{ ...stage, id: a.taskStageId, afterStageId: b.taskStageId, afterDays: 0 }] }), b);
       }
 
       const task = `${own}/${a.taskId}`;

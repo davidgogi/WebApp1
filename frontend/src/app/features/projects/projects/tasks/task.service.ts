@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/api';
 import { ProjectHistoryEntry } from '../project.model';
-import { NewTask, SubtaskChange, TaskBoardData, TaskChange, TaskComment, TaskDependency } from './task.model';
+import { NewTask, SubtaskChange, TaskBoardData, TaskChange, TaskComment, TaskDependency, TaskRestore } from './task.model';
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
@@ -43,6 +43,10 @@ export class TaskService {
 
   removeDependency(projectId: string, taskId: string, otherId: string): Observable<TaskBoardData> {
     return this.http.delete<TaskBoardData>(this.url(projectId, taskId, 'dependencies', otherId));
+  }
+
+  restore(projectId: string, restore: TaskRestore): Observable<TaskBoardData> {
+    return this.http.post<TaskBoardData>(this.url(projectId, 'restore'), restore);
   }
 
   history(projectId: string, taskId: string): Observable<ProjectHistoryEntry[]> {

@@ -313,7 +313,13 @@
         <app-tasks-tab [project]="p" [taskId]="task() ?? null" (changed)="updated($event)" (taskIdChanged)="showTask($event)" />
       }
       @case ('timeline') {
-        <app-project-stages [project]="p" (changed)="updated($event)" />
+        <app-tasks-tab
+          [project]="p"
+          [timeline]="true"
+          [taskId]="task() ?? null"
+          (changed)="updated($event)"
+          (taskIdChanged)="showTask($event)"
+        />
       }
       @default {
         <section class="pv-card pv-empty">{{ 'Coming soon' | t }}</section>

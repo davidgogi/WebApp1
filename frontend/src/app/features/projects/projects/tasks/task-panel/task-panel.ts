@@ -45,6 +45,7 @@ function blank(stageId: string | null, status: Task['status']): Task {
     comments: 0,
     createdByName: '',
     createdAt: '',
+    version: 0,
   };
 }
 

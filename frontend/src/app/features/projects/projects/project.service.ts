@@ -5,12 +5,6 @@ import { API_BASE_URL } from '../../../core/api';
 import { Counterparty, CounterpartyPayload } from '../../../shared/counterparties/counterparty.model';
 import { Project, ProjectHistoryEntry, ProjectOptions, ProjectPayload, TaskStagePayload } from './project.model';
 
-export interface StagePayload {
-  name: string;
-  startDate: string | null;
-  endDate: string | null;
-}
-
 const API_URL = `${API_BASE_URL}/projects/projects`;
 
 @Injectable({ providedIn: 'root' })
@@ -31,18 +25,6 @@ export class ProjectService {
 
   addMember(id: string, employeeId: string, role: string): Observable<Project> {
     return this.http.post<Project>(`${API_URL}/${id}/members`, { employeeId, role });
-  }
-
-  addStage(id: string, stage: StagePayload): Observable<Project> {
-    return this.http.post<Project>(`${API_URL}/${id}/stages`, stage);
-  }
-
-  updateStage(id: string, stageId: string, stage: StagePayload): Observable<Project> {
-    return this.http.patch<Project>(`${API_URL}/${id}/stages/${stageId}`, stage);
-  }
-
-  removeStage(id: string, stageId: string): Observable<Project> {
-    return this.http.delete<Project>(`${API_URL}/${id}/stages/${stageId}`);
   }
 
   addTaskStage(id: string, stage: TaskStagePayload): Observable<Project> {

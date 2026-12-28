@@ -10,8 +10,10 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsInt,
   Matches,
   MaxLength,
+  Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -139,6 +141,11 @@ export class CreateTaskDto extends TaskFieldsDto {
 
 export class UpdateTaskDto extends TaskFieldsDto {
   @IsOptional()
+  @IsInt()
+  @Min(1)
+  version?: number;
+
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'Enter the task name' })
@@ -152,4 +159,91 @@ export class CommentDto {
   @IsNotEmpty({ message: 'Write a comment' })
   @MaxLength(5000)
   text!: string;
+}
+
+export class RestoreTaskDto {
+  @IsUUID()
+  id!: string;
+
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  startDate!: string | null;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  dueDate!: string | null;
+}
+
+export class RestoreSubtaskDto {
+  @IsUUID()
+  id!: string;
+
+  @IsUUID()
+  taskId!: string;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @Matches(DATE, { message: 'Enter a valid date' })
+  dueDate!: string | null;
+}
+
+export class RestoreStageDto {
+  @IsUUID()
+  id!: string;
+
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @Matches(DATE, { message: 'Enter a valid date' })
+  startDate!: string;
+
+  @Matches(DATE, { message: 'Enter a valid date' })
+  endDate!: string;
+
+  @IsOptional()
+  @ValidateIf(given)
+  @IsUUID()
+  afterStageId!: string | null;
+
+  @IsOptional()
+  @ValidateIf(given)
+  @IsInt()
+  @Min(0)
+  afterDays!: number | null;
+
+  @IsOptional()
+  @ValidateIf(given)
+  @IsInt()
+  @Min(1)
+  durationDays!: number | null;
+}
+
+export class RestoreDto {
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => RestoreTaskDto)
+  tasks!: RestoreTaskDto[];
+
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => RestoreSubtaskDto)
+  subtasks!: RestoreSubtaskDto[];
+
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => RestoreStageDto)
+  stages!: RestoreStageDto[];
 }

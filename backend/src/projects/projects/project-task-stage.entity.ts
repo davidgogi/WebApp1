@@ -32,6 +32,9 @@ export class ProjectTaskStage extends TenantEntity {
   @Column({ type: 'int', default: 0 })
   position!: number;
 
+  @Column({ type: 'int', default: 1 })
+  version!: number;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
