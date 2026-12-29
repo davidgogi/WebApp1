@@ -62,9 +62,13 @@ export class CounterpartiesController {
     return this.counterpartiesService.supplierOptions(user);
   }
 
-  @Get('categories')
-  categories(@CurrentUser() user: AuthUser): Promise<string[]> {
-    return this.counterpartiesService.categories(user);
+  @Get('code-owner')
+  codeOwner(
+    @CurrentUser() user: AuthUser,
+    @Query('code') code = '',
+    @Query('exceptId') exceptId?: string,
+  ): Promise<{ id: string; name: string } | null> {
+    return this.counterpartiesService.codeOwner(user, code, exceptId);
   }
 
   @Get('export')
@@ -79,16 +83,16 @@ export class CounterpartiesController {
   }
 
   @Get('import/template')
-  async importTemplate(@Lang() language: Language): Promise<StreamableFile> {
-    return new StreamableFile(await this.excelService.template(language), {
+  async importTemplate(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<StreamableFile> {
+    return new StreamableFile(await this.excelService.template(user, language), {
       type: XLSX_TYPE,
       disposition: 'attachment; filename="counterparties-template.xlsx"',
     });
   }
 
   @Get('import/example')
-  async importExample(@Lang() language: Language): Promise<StreamableFile> {
-    return new StreamableFile(await this.excelService.example(language), {
+  async importExample(@CurrentUser() user: AuthUser, @Lang() language: Language): Promise<StreamableFile> {
+    return new StreamableFile(await this.excelService.example(user, language), {
       type: XLSX_TYPE,
       disposition: 'attachment; filename="counterparties-example.xlsx"',
     });

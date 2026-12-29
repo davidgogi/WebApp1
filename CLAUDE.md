@@ -10,7 +10,7 @@ Written so work can continue on another laptop. Update or delete it when it is o
   Timeline). Both were tested through the API, in a browser (manager, team member, viewer; English and Georgian)
   and by the cross-company test, and the production build passes. No known bugs.
 - **On another laptop**: the code and this file come with git; the database and `backend/.env` don't. The
-  migrations (`TaskVersions` is the newest) run at the backend's first start. No new npm packages, no new
+  migrations (`ProjectExpenseSetup` is the newest) run at the backend's first start. No new npm packages, no new
   settings. The throwaway test scripts were not saved.
 - **Open: CloudWatch on the user's AWS server.** The repo side is done and the old Grafana / Alloy files are
   gone. The AWS side is the user's, was explained but not confirmed as done, and the user said they would come
@@ -26,6 +26,7 @@ Written so work can continue on another laptop. Update or delete it when it is o
 - **Push back** on a requested change that looks wrong, with the reason and a better option, before building it.
 - **No comments in the source code**; explain in the chat.
 - Don't remind them about uncommitted work or offer to commit / push: they handle git.
+- When a Georgian text changes, change the English and Russian to match.
 - Mockups come as Georgian screenshots: read them all and ask the open questions first, then build.
 - AWS and server steps: give step-by-step instructions; the user does every step themselves.
 - Never try out write actions on Demo Company or the Risk Test companies: make a throwaway company and delete it.
@@ -297,10 +298,30 @@ submodules are planned, so keep to the structure below.
   supplier, a client or both (`is_supplier` / `is_client`, at least one, also a DB check): one firm,
   one row, one identification code. Fields: name (unique ignoring capitals / spaces),
   **organization type** `company` / `individual` (`organizationType`, column `organization_type`,
-  enum `OrganizationType`; "type" until 2026-11-18), identification code (9 digits, or the 11-digit personal ID;
-  unique per company), VAT payer, contact person, phone, email, address, **category** (free text,
-  e.g. Groceries / Dishware; the form suggests the company's existing ones from `GET
-  /counterparties/categories`), optional **note** (multi-line), status.
+  enum `OrganizationType`; "type" until 2026-11-18), identification code (since 2026-12-29 any 1–30 letters and digits, stored
+  without spaces and upper-cased, for foreign counterparties; unique per company; a digits-only code that isn't 9 for a
+  company / 11 for an individual gets an orange "Georgian code has N digits" hint in the forms and a warning in the import,
+  never an error; the forms show "This identification code already belongs to X" under the field while typing, from
+  `GET /counterparties/code-owner?code=&exceptId=`, `shared/counterparties/identification-code.ts`), VAT payer, contact person, phone, email, address, **category** (optional, picked
+  from the company's **Counterparty categories**, see below), optional **note** (multi-line), status.
+  **Counterparty categories** (2026-12-29; free text on `counterparties.category` until then; backend
+  `counterparties/categories/`, API **`/counterparty-categories`** [not under `/counterparties`, whose `:id` would catch it],
+  table `counterparty_categories`, migration `CounterpartyCategories` [also in `runDataMigrations`]; page
+  `/parameters/counterparty-categories`, frontend `features/parameters/counterparty-categories/`, a copy of the Project types
+  page: Name / Active switch / Used "N counterparties" / pencil + trash only when unused, History drawer, audit
+  `counterparty_category.*`). `counterparties.category_id` points at it by a composite FK RESTRICT; the API returns
+  `categoryId` + `category` (the **current** name, set in `Counterparty.setCode` from the `categoryRecord` relation, which the
+  list / page load; create / update set it by hand). Names unique per company ignoring capitals; an inactive category can't be
+  picked but a counterparty keeps it. **Defaults** (`DEFAULT_COUNTERPARTY_CATEGORIES`, by line of business so they fit clients and
+  suppliers alike): Catering and food, Venues and hotels, Decoration and flowers, Sound, light and stage, Photo and video, Artists
+  and entertainment, Printing and advertising, Transport and logistics, Equipment and furniture rental, Goods and materials,
+  Finance and banking, Public sector, Other; made in the reader's language the first time the list (or the import template) is
+  read. The migration gave every company that had category texts the defaults (system admin's language) plus its own texts
+  and linked them. Admins only (`@Access('counterparties')` + `ADMIN_ROLES`); managers see the name on counterparties. The form
+  and the counterparty page's inline edit use `shared/counterparties/category-picker/` (a dropdown of the active ones + a **+**
+  that adds one in place and selects it). Import: the Category cell must be an active category's name (dropdown from the
+  template's Categories sheet), else an error listing up to 10 valid names; never created by the import. Sidebar: Parameters →
+  "Counterparties" → Counterparty categories, for any admin who has Counterparties.
   **Deferred payment** (2026-11-18, ka კონსიგნაცია, ru Отсрочка платежа: the client pays later, not
   consignment stock): `deferred_payment_days`, null = pays at once, else 1–365 calendar days from the
   sale. Clients and "both" only: the form shows the checkbox + days only for them, and the backend
@@ -328,9 +349,11 @@ submodules are planned, so keep to the structure below.
   organization type, VAT status and status. Category, contact person, phone, email, address and note
   are optional in the form, the inline sections of the counterparty page, the API and the import
   (checked only when filled in; blank is saved as null, `blankToNull` in `counterparty.dto.ts`). The
-  form uses the same names as the table (Counterparty type / Organization type; the user chose that
-  on 2026-11-19 over the mockup's Role / Type), its text boxes have no example placeholders, Category
-  is a text box with suggestions styled like a dropdown ("Choose a category", `.combo`), and VAT
+  form uses the same names as the table: since 2026-12-29 **Counterparty role** (supplier / client; field
+  `counterpartyType`) and **Counterparty type** (company / individual; field `organizationType`), in all three
+  languages (ka კონტრაგენტის როლი / ტიპი, ru Роль / Тип контрагента); until then the English was Counterparty type /
+  Organization type. The code names didn't change. The import has no aliases for the old headers (strict), its text boxes have no example placeholders, Category
+  is a dropdown with a + (see Counterparty categories), and VAT
   status starts as "VAT payer".
   **Page layout follows the reviewer's mockup** (2026-11-13): header Import / Export / Add; a filter
   card (Search, Counterparty type, Status, "Additional filters" → Organization type, VAT status,
@@ -340,18 +363,25 @@ submodules are planned, so keep to the structure below.
   say დასახელება while `Name` stays სახელი elsewhere. Form: two columns in the mockup's order, Counterparty type
   is a dropdown (Supplier / Client / Supplier and client; not stored, `counterpartyTypeOf` derives it
   from `is_supplier` / `is_client`; called "role" until 2026-11-18), Address and Note are textareas, Cancel /
-  Save bottom right, tabs Main information / Contacts / **History**.
+  Save bottom right, tabs Main information / Contacts (a History tab was removed on 2026-12-29: history is the counterparty page's History button).
   **History** (2026-11-13): `audit_log` got `entity_id` and `source` (`form` / `import` / `rs`);
   counterparty changes record their id (`counterparty.create`, `counterparty.update`, `counterparty.status` when
   the status changed, `counterparty.supplier` when an RS receipt marks a client as supplier,
   `counterparty.import` one row per imported counterparty plus the old summary row, `counterparty.delete`).
-  `GET /counterparties/:id/history` (date, user, action, source). The company audit log hides
+  `GET /counterparties/:id/history` (date, user, action, source, `changes`). **Field-level lines** (2026-12-29, the
+  tester's mockup): `counterparty-history.ts` snapshots the counterparty (English labels for enums) before / after an
+  update and stores `{ field, from, to }` lines (`counterparty.status` when only the status changed, else
+  `counterparty.update`; nothing when nothing changed); contacts give `contact` lines (a removed + an added one are
+  paired as old → new), bank accounts `bankAccounts` / `mainAccount`, files `document`, the RS supplier mark
+  `counterpartyType`. Managers don't get term / bank / file lines (`MANAGER_HIDDEN_HISTORY_FIELDS`). Older entries have
+  no lines and show "Record: <action>". Shown in the shared drawer (520px, source badge UI / Excel import / WMS receipt
+  for `form` / `import` / `rs`, "System" when there is no author). The company audit log hides
   the per-row import entries (`AuditService.find`). Changes before 2026-11-13 have no link, so older
   counterparties start with an empty history. The RS "+ New supplier" form sends `source: 'rs'`. The RS "+ New supplier" form is the
   same form, so a seller can be saved with just the mandatory fields.
   **Additional contact persons** (2026-11-11, `counterparty_contacts`, `counterparty-contact.entity.ts`,
-  composite key to the counterparty, deleted with it): first name, last name, phone, position, email, all
-  required. The form has two tabs, **Main information** / **Contacts** (`.form-tabs` in `styles.css`);
+  composite key to the counterparty, deleted with it): first name, last name and phone required,
+  position and email optional (since 2026-12-29, migration `ContactOptionalFields`; shown "—" when empty). The form has two tabs, **Main information** / **Contacts** (`.form-tabs` in `styles.css`);
   contacts are kept in the form and sent with the counterparty as `contacts` on Save, which **replaces the
   whole list** (`saveContacts`, same transaction); a PATCH without `contacts` leaves them alone. The
   list returns each counterparty's `contacts`. Each row has **View**, Edit and Delete. Contacts are not in the
@@ -381,7 +411,7 @@ submodules are planned, so keep to the structure below.
   "Client, Supplier", Organization type, Identification code, VAT status, Category, Deferred
   payment [clients only: "N days" / "No"], Note, Internal code, Created = date · Manually / Import /
   RS from the history) and *Contact and address* (contact person, phone, email, address), each with
-  "Change" = inline editing of that section (one at a time; PATCH with only its fields; the type can
+  "Change" (a pen icon button since 2026-12-29) = inline editing of that section (one at a time; PATCH with only its fields; the type can
   be changed there and the tabs follow). *Bank accounts*: `counterparty_bank_accounts`
   (`counterparty-bank-account.entity.ts`, `CounterpartyBankAccountsService`, migration
   `CounterpartyBankAccounts`; RLS + composite key to the counterparty, deleted with it): optional bank
@@ -453,14 +483,14 @@ submodules are planned, so keep to the structure below.
   entries marked supplier can be picked); a counterparty on products or receipts must stay a supplier and
   can't be deleted (set it Inactive). Clients are **only a list so far**: nothing uses them yet.
   **Import / Export** (`counterparty-excel.service.ts`, same admins as the page): Counterparty name,
-  Organization type (Company / Individual), Counterparty type (Supplier / Client / Both), Category,
+  Counterparty type (Company / Individual), Counterparty role (Supplier / Client / Both), Category,
   Identification code [Text], VAT status (VAT payer / Not a VAT payer), Contact person, Phone, Email,
   Address, Note (optional), Status (the same names as the page's columns since 2026-11-14; the import is
   **strict**: files with the old headers Name / Type / Role / VAT payer or Yes / No values are
-  rejected, by the user's choice, confirmed 2026-11-19); no `*` marks
-  (`addTemplateSheet(..., { markRequired: false })`). `GET import/example` is the template with three
+  rejected, by the user's choice, confirmed 2026-11-19); required columns marked `*` like every other template (2026-12-29, the tester asked for it;
+  the `markRequired` option is gone). `GET import/example` is the template with three
   sample rows (the import window's "Download example"). Name and code must not
-  repeat an existing counterparty or another row, and the code must fit the type; every problem is listed
+  repeat an existing counterparty or another row, a code that does not have the Georgian length for its type is only a warning; every problem is listed
   (Excel row, column, value). The export has the same columns (no Products / Receipts since
   2026-11-13; old files with them still import). `CounterpartiesService.createMany`.
   The counterparties service reads the WMS `Product` and `Receipt` entities for the counts, and WMS
@@ -720,6 +750,11 @@ submodules are planned, so keep to the structure below.
     remembered per browser (`projects:columns`). Code: `features/projects/columns-menu/` (`ColumnSet`
     + `<app-columns-menu>`, shared by Projects and Requests, its own simpler thing than
     `shared/column-order/`). Table cells don't wrap; a wide table scrolls sideways inside its group.
+    **Column filters** (2026-12-29, the tester's mockup): a funnel at the right of every header except Budget, the shared
+    `app-column-filter` (values with checkboxes, like Counterparties); several columns combine, the active funnel is blue,
+    each filter is a removable chip next to the toolbar's chips ("Client: Alpha, Beta" / "N selected"), and Clear removes
+    them all. Values are the shown text (`columnValue` in `projects-list.ts`); dates sort by date, numbers by value, empty
+    last. Not remembered per browser.
   - **Requests** (P1 / R1b / R2 / R2b, 2026-12-11; `projects/requests/`, API `/projects/requests`, table
     `project_requests`, entity `ProjectRequest`, migrations `ProjectRequests` + `RequestForm`; frontend
     `features/projects/requests/`): a client's enquiry **before** it becomes a project (the sales /
@@ -833,9 +868,10 @@ submodules are planned, so keep to the structure below.
     - **Reasons** (backend `projects/reasons/`, API `/projects/reasons`, table `request_reasons`,
       migration `RequestReasons`; page R6–R6c at **`/parameters/reasons`**, frontend
       `features/parameters/reasons/` with the model / service in `shared/request-reasons/`, sidebar
-      Parameters → "Project management" → Reasons, for admins of a company with Projects (since
-      Counterparties moved out on 2026-12-14 Parameters holds only this and Project types, so the sidebar shows Parameters
-      only to them; the `/parameters` route has no guard of its own);
+      Parameters → "Project management" → Reasons, for admins of a company with Projects (the sidebar
+      shows Parameters to Projects managers and up and to every admin who has Counterparties, for Counterparty categories;
+      `/parameters` opens Project types, Project templates or Counterparty categories, whichever the user may see first; the
+      `/parameters` route has no guard of its own);
       `/projects/reasons` redirects): tabs **Rejection reasons** / **Reasons for loss** with counts
       (incl. Other), "+ Add" = an editable row above Other (✓ / ✕, Enter / Esc), columns Name / Active
       (a switch that saves at once, toast "Reason … deactivated") / Used / pencil + trash (trash only on
@@ -848,6 +884,23 @@ submodules are planned, so keep to the structure below.
       user's language (the names are data, never translated afterwards): the mockup's three rejection
       reasons, and for loss "Chose another company" (mockup) plus "The client cancelled the event" and
       "No reply from the client" (added; not in the mockup). Audited as `reason.create|update|delete` (no History view).
+    - **Expense categories and document types** (mockups C1–C3, 2026-12-29; backend `projects/expense-setup/` [one
+      service, two controllers], APIs `/projects/expense-categories` and `/projects/document-types`, tables
+      `project_expense_categories`, `project_document_types` and the link `project_expense_category_documents`
+      [composite FKs: category CASCADE, document type RESTRICT], enum `expense_setting_status`, migration
+      `ProjectExpenseSetup`; **not** the Store's `expense_categories`). Pages `/parameters/expense-categories` and
+      `/parameters/document-types`, one component `features/parameters/expense-setup/expense-setup-page/` (route `data:
+      { kind }`), sidebar Parameters → Project management, after Reasons. Like Project types (inline row, ✓ / ✕, switch,
+      trash only when unused, history drawer with sentences built in the browser) plus a **Required documents** column on
+      categories: `document-picker/` (checkbox dropdown of the active types; a category keeps an inactive one, shown
+      "(inactive)"; a new or added one must be active). Names unique per list ignoring capitals; no defaults (empty state).
+      "Used": categories = budgets · expenses (always 0, neither exists yet), types = categories that require it · files
+      (files always 0); a type required by a category can't be deleted (409). Admins change them, **Projects managers read
+      them** (the mockup's per-person "view" permission isn't built). Errors as in C1g–C1j: 403 → "You don't have
+      permission…" and the page turns read-only, 404 → "The record … was deleted" and the row goes, 409 on delete → toast +
+      reload, others → "Couldn't save. Try again" with the switch put back. Audit `project_expense_category.*` /
+      `project_document_type.*` with `changes` (`name`, `status`, one `document` line per added / removed type). Nothing
+      uses them yet (Budget / expenses aren't built). Covered by the cross-company test.
     - **Responsible person** (R2b): a searchable picker (name + position); the pool is active system
       admin, Projects module admins and Projects managers (viewers left out: they can't act); the
       default is the creator; only admins can pick someone else.
@@ -894,7 +947,9 @@ submodules are planned, so keep to the structure below.
       days left" / overdue, guests, budget [manager+], responsible; six cells in a row on the page),
       Description and Details (Request / Event / Registration: registrar, registration date, sent for
       review, project), pencil = Edit for open requests. History is the shared drawer
-      `features/projects/history-drawer/` (the project page still has its own copy; worth switching).
+      `shared/history-drawer/` (moved from `features/projects/` on 2026-12-29 for Counterparties; inputs `money`,
+      `createActions`, `actionLabels`, optional `sourceLabels` [badge + longer subtitle] and `width`; old values are
+      struck through; the project page still has its own copy, worth switching).
       Approve opens the pre-filled New project form; after saving, the user **stays on the request**
       (R4): the panel shows the green Approved box and the row moves to the Approved group.
     - **Not built yet**: Export, dragging rows between groups.
@@ -1009,7 +1064,7 @@ submodules are planned, so keep to the structure below.
     "Field: old → new" (labels, enum values and dates translated / formatted in the browser), "Record: —
     → Created" for `project.create`; the subtitle is "<name> · what, who, when". No source badge (removed
     2026-12-14 per the P3c remark; requests' drawer too), though `audit_log.source` is still recorded. Entries before 2026-12-10 have no
-    lines ("Record: Changed"). The counterparty History is still a pop-up, not this drawer.
+    lines ("Record: Changed"). The counterparty History uses the shared drawer since 2026-12-29.
   - The **counterparty page** (Projects variant) now uses real projects (P5, 2026-12-10): the Projects
     tab (count in the tab) lists the client's projects (internal ones never: they have no client), with
     Code (links to the project page), Project name, Type, Role in the project ("Client"), Event date,
@@ -1260,7 +1315,7 @@ companyId-only version and an optional RLS version). Remaining risks and next st
   company setting, only A's with it, and can't write B's rows; plus the composite foreign key. It
   drops the database and role afterwards. Shown to catch a permissive RLS policy and a missing
   `companyId` filter (once RLS is also off). CI runs it in its own job (`tenant-isolation`) before
-  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17; tasks, subtasks, dependencies and comments 2026-12-18; task restore 2026-12-28) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
+  the image build, so a failure blocks the deploy. Covers HR, Counterparties, WMS (including groups), Projects (2026-12-10, incl. initiators, assistant managers, team members and history; requests and reasons 2026-12-11; project types, templates, teams and stages 2026-12-16; task stages 2026-12-17; tasks, subtasks, dependencies and comments 2026-12-18; task restore 2026-12-28; counterparty categories, expense categories and document types 2026-12-29) and Store (stores, registers, sales, returns; 2026-11-18; expenses, their catalogue and transactions, 2026-11-24) so far: add
   RS when touching it. It also guards the patch on TypeORM's
   internal `PostgresQueryRunner` against upgrades.
 
@@ -1400,10 +1455,15 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
 - `playground/` (now: `zone-demo/` at `/playground/zone`, no login, patches `setTimeout` like Zone.js; disposable) — put learning/experiment pages here, never in `features/`;
   business modules must not import from it.
 - `shared/` — reusable components used across modules. Currently `shared/modal/` (`<app-modal
-  [open] title (closed)>`, built on native `<dialog>`; used for "Add employee"). Shared styles
+  [open] title (closed)>`, built on native `<dialog>`; used by every pop-up; closes only with × or Esc, never by a click outside, since 2026-12-29; optional `[width]` in px, default 760, the import windows use 880 so the Georgian step buttons fit on one row). Shared styles
   (tables, chips, `code-tag`, status badges, `form-grid`) live in `src/styles.css`; component CSS
   is only for page-specific bits. Modules may share code via `shared/`/`core/`, not by importing each other
   (a submodule may use another submodule of the same module, e.g. Products uses WarehouseService).
+  **Emails** (2026-12-29, the tester's request): one rule everywhere, Latin letters only, one @, a dotted domain with a
+  letter TLD (`backend/src/common/email.ts`: `@IsValidEmail()` instead of class-validator's `@IsEmail()`, which accepted
+  Georgian letters, and `isValidEmail` for imports; `frontend/src/app/shared/email/email.ts`: `validEmail` for reactive
+  forms, `isValidEmail` elsewhere). Message "Enter a valid email address" (ka მიუთითეთ სწორი ელფოსტა). Backend
+  translation drops a nested `contacts.0.` prefix before translating (`translate.ts`).
   **Dates** (2026-12-20): never use `<input type="date">` (it shows the browser's own format, e.g. US); use `shared/date-input/` (`<app-date-input inputId label [min] [max] [invalid] (dateChange)>`, works with `ngModel` and `formControlName`, shows dd/mm/yyyy, value stays ISO `yyyy-MM-dd`, `(dateChange)` fires only for a complete valid date or when cleared). Unsaved-changes warning on forms: `core/unsaved-changes.guard.ts` (`canDeactivate` + `hasUnsavedChanges()`), used by the template and team forms.
   Also in `shared/`: `credentials-modal/` (one-time login display), `audit-log/` and `xlsx-import/`
   (the Excel import pop-up, see below).
@@ -1430,12 +1490,13 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   resets to page 1])`, and `<app-pager [pagination]>`: bottom right "Per page [20] Previous Page 3 / 18
   Next", the mockup's style since 2026-11-13, on every table).
   Also in `shared/column-order/` (2026-11-13, used by Counterparties so far): `app-column-filter`
-  (funnel in a header: search values, checkboxes, Clear selection / Clear / Apply; fixed-position
+  (funnel in a header: search values, checkboxes, one Select all / Deselect all toggle [acts on the values the search shows] and Apply, 2026-12-29; fixed-position
   panel so the table's scroll doesn't clip it), `app-column-picker` ("Columns": show / hide, stored
   as `columns:<table>:hidden`, plus Reset), `SavedViews` + `app-saved-views` ("Views ▾": named
   snapshots of search, filters and `ColumnOrder.layout()`, per browser in `views:<table>`), and the
-  `data-table--grips` / `data-table--compact` table classes (grip dots before draggable headers,
-  tighter rows).
+  `data-table--compact` table class (tighter rows; the grip dots class `data-table--grips` was removed on 2026-12-29 at
+  the tester's request). Counterparties also has a **sort button** after each header name (asc → desc → off, by the
+  shown text, empty values last; in the browser, not remembered in Views).
   **List toolbar + Group by on every list** (2026-12-15, the user asked for the Projects list's format on
   all lists): `shared/list-tools/`. `<app-list-toolbar [search] placeholder [filters] [grouping]
   [extraActive] (cleared)>` = search, an optional `[listStart]` slot (date periods, checkboxes), a
@@ -1447,7 +1508,11 @@ sidebar WMS → Products = frontend route `/wms/products` = API `/wms/products`.
   choice and the collapsed groups per browser (`groupBy:<id>`, `groupBy:<id>:collapsed:<value>`).
   `<app-list-groups [grouping] [rows]><ng-template let-rows [listRows]="rows">…table…</ng-template>`
   renders one grey-edged card per group (20 rows, then "Show N more") or the plain table; the pager is
-  hidden while grouped (`@if (!grouping.active())`). Pages and their filters / groupings: Warehouses
+  hidden while grouped (`@if (!grouping.active())`). **Per-group pager** (2026-12-29, the tester's request, Counterparties only so
+  far): `ListGrouping`'s 5th argument `{ pageSize, sizes, resetOn }` replaces "Show N more" with an `app-pager` under each
+  group (shown once the group has `pageSize` rows, here 5; sizes 5 / 10 / 20 / 50); each group keeps its own page and size,
+  the count stays the group's total, and `resetOn` (the page's filters / search) or a new grouping sends every group to page 1.
+  `app-pager` takes any `PagerState` and an optional `[sizes]`. Pages and their filters / groupings: Warehouses
   (type, status, manager, stock / type, branch, manager, status), Products (category, group, supplier,
   warehouse, use, POS, production status, unit, stock / category, group, supplier, unit, use, production
   status), Receipts (status, warehouse, supplier / + month), Transfers (status, warehouse, from, to /

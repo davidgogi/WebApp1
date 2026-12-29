@@ -6,7 +6,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Download, Eye, LucideAngularModule, PenLine, Plus, Trash2, Upload } from 'lucide-angular';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, LucideAngularModule, PenLine, Plus, Trash2, Upload } from 'lucide-angular';
 import { Modal } from '../../../shared/modal/modal';
 import { Pager } from '../../../shared/pager/pager';
 import { Pagination } from '../../../shared/pager/pagination';
@@ -106,12 +106,16 @@ function cell(counterparty: Counterparty, key: string): string {
 })
 export class CounterpartiesList implements OnInit {
   private readonly i18n = inject(I18nService);
+  protected readonly SortIcon = ArrowUpDown;
+  protected readonly SortAscIcon = ArrowUp;
+  protected readonly SortDescIcon = ArrowDown;
+  protected readonly sort = signal<{ key: string; direction: 'asc' | 'desc' } | null>(null);
   protected readonly columnOrder = new ColumnOrder('counterparties', [
     { key: 'name', label: 'Counterparty name' },
-    { key: 'counterpartyType', label: 'Counterparty type' },
+    { key: 'counterpartyType', label: 'Counterparty role' },
     { key: 'category', label: 'Category' },
     { key: 'idCode', label: 'Identification code' },
-    { key: 'organizationType', label: 'Organization type' },
+    { key: 'organizationType', label: 'Counterparty type' },
     { key: 'vat', label: 'VAT status' },
     { key: 'contactPerson', label: 'Contact person' },
     { key: 'phone', label: 'Phone' },
@@ -161,7 +165,7 @@ export class CounterpartiesList implements OnInit {
 
   protected readonly filters: ListFilter[] = [
     {
-      label: 'Counterparty type',
+      label: 'Counterparty role',
       value: this.counterpartyTypeFilter,
       all: 'all',
       choices: () => [
@@ -179,7 +183,7 @@ export class CounterpartiesList implements OnInit {
       ],
     },
     {
-      label: 'Organization type',
+      label: 'Counterparty type',
       value: this.organizationTypeFilter,
       all: 'all',
       choices: () => [
@@ -204,12 +208,24 @@ export class CounterpartiesList implements OnInit {
     },
   ];
 
+  private filterKey(): unknown[] {
+    return [
+      this.search(),
+      this.counterpartyTypeFilter(),
+      this.statusFilter(),
+      this.organizationTypeFilter(),
+      this.vatFilter(),
+      this.categoryFilter(),
+      this.columnFilters(),
+    ];
+  }
+
   protected readonly grouping = new ListGrouping<Counterparty>(
     'counterparties',
     [
       {
         value: 'type',
-        label: 'Counterparty type',
+        label: 'Counterparty role',
         key: (p) => counterpartyTypeOf(p),
         title: (key) => COUNTERPARTY_TYPE_LABELS[key as keyof typeof COUNTERPARTY_TYPE_LABELS],
         translate: true,
@@ -218,7 +234,7 @@ export class CounterpartiesList implements OnInit {
       { value: 'category', label: 'Category', key: (p) => p.category, emptyTitle: 'No category' },
       {
         value: 'organization',
-        label: 'Organization type',
+        label: 'Counterparty type',
         key: (p) => p.organizationType,
         title: (key) => ORGANIZATION_TYPE_LABELS[key as keyof typeof ORGANIZATION_TYPE_LABELS],
         translate: true,
@@ -241,7 +257,9 @@ export class CounterpartiesList implements OnInit {
         order: Object.keys(COUNTERPARTY_STATUS_LABELS),
       },
     ],
-    () => this.filtered(),
+    () => this.sorted(),
+    undefined,
+    { pageSize: 5, sizes: [5, 10, 20, 50], resetOn: () => this.filterKey() },
   );
 
   protected readonly filterOptions = computed(() => {
@@ -278,17 +296,40 @@ export class CounterpartiesList implements OnInit {
           )),
     );
   });
+  protected readonly sorted = computed(() => {
+    const sort = this.sort();
+    const rows = this.filtered();
+    if (!sort) {
+      return rows;
+    }
+    this.i18n.language();
+    const translated = TRANSLATED.includes(sort.key as ColumnKey);
+    const text = (p: Counterparty) => (translated ? this.i18n.t(cell(p, sort.key)) : cell(p, sort.key));
+    const sign = sort.direction === 'asc' ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const left = text(a);
+      const right = text(b);
+      if (!left || !right) {
+        return left === right ? 0 : left ? -1 : 1;
+      }
+      return sign * left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  });
+
+  protected toggleSort(key: string): void {
+    const current = this.sort();
+    this.sort.set(
+      current?.key !== key
+        ? { key, direction: 'asc' }
+        : current.direction === 'asc'
+          ? { key, direction: 'desc' }
+          : null,
+    );
+  }
+
   protected readonly pages = new Pagination(
-    () => this.filtered(),
-    () => [
-      this.search(),
-      this.counterpartyTypeFilter(),
-      this.statusFilter(),
-      this.organizationTypeFilter(),
-      this.vatFilter(),
-      this.categoryFilter(),
-      this.columnFilters(),
-    ],
+    () => this.sorted(),
+    () => this.filterKey(),
   );
 
   protected readonly isFormOpen = signal(false);
@@ -296,10 +337,10 @@ export class CounterpartiesList implements OnInit {
   protected readonly isExporting = signal(false);
   protected readonly importColumns: PreviewColumn<CounterpartyPreviewRow>[] = [
     { label: 'Counterparty name', value: (row) => row.name, strong: true },
-    { label: 'Counterparty type', value: (row) => COUNTERPARTY_TYPE_LABELS[row.counterpartyType] },
+    { label: 'Counterparty role', value: (row) => COUNTERPARTY_TYPE_LABELS[row.counterpartyType] },
     { label: 'Category', value: (row) => row.category },
     { label: 'Identification code', value: (row) => row.identificationCode ?? '—' },
-    { label: 'Organization type', value: (row) => ORGANIZATION_TYPE_LABELS[row.organizationType] },
+    { label: 'Counterparty type', value: (row) => ORGANIZATION_TYPE_LABELS[row.organizationType] },
     { label: 'VAT status', value: (row) => vatLabel(row.vatPayer) },
     { label: 'Contact person', value: (row) => row.contactPerson ?? '—' },
     { label: 'Status', value: (row) => COUNTERPARTY_STATUS_LABELS[row.status] },

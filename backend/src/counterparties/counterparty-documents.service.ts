@@ -81,7 +81,7 @@ export class CounterpartyDocumentsService {
       'counterparty.document_add',
       `Added document ${saved.name} to counterparty ${counterparty.name}`,
       undefined,
-      { entityId: counterparty.id, source: 'form' },
+      { entityId: counterparty.id, source: 'form', changes: [{ field: 'document', from: null, to: saved.name }] },
     );
     const { content: _content, ...rest } = saved;
     return rest as CounterpartyDocument;
@@ -118,7 +118,7 @@ export class CounterpartyDocumentsService {
       'counterparty.document_delete',
       `Deleted document ${document.name} of counterparty ${counterparty.name}`,
       undefined,
-      { entityId: counterparty.id, source: 'form' },
+      { entityId: counterparty.id, source: 'form', changes: [{ field: 'document', from: document.name, to: null }] },
     );
   }
 

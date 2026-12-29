@@ -3,13 +3,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsIn,
   IsInt,
   IsNumber,
   IsNotEmpty,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -20,12 +20,20 @@ import {
 import { CounterpartyStatus } from '../counterparty-status.enum.js';
 import { LegalForm } from '../legal-form.enum.js';
 import { OrganizationType } from '../organization-type.enum.js';
+import { IsValidEmail } from '../../common/email.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 const sent = (_: object, value: unknown) => value !== undefined;
 const given = (_: object, value: unknown) =>
   value !== undefined && value !== null;
+export const IDENTIFICATION_CODE = /^[A-Z0-9]{1,30}$/;
+export const IDENTIFICATION_CODE_MESSAGE =
+  'The identification code has up to 30 letters and digits';
+export const normalizeCode = (value: string) =>
+  value.replace(/\s+/g, '').toUpperCase();
+const code = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? normalizeCode(value) : value;
 const blankToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
 const DEFERRED_PAYMENT_DAYS = 'The deferred payment term is 1–365 days';
@@ -52,16 +60,16 @@ export class CounterpartyContactDto {
   @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'phone must be a phone number' })
   phone!: string;
 
-  @Transform(trim)
+  @Transform(blankToNull)
+  @ValidateIf(given)
   @IsString()
-  @IsNotEmpty()
   @MaxLength(80)
-  position!: string;
+  position?: string | null;
 
-  @Transform(trim)
-  @IsNotEmpty()
-  @IsEmail()
-  email!: string;
+  @Transform(blankToNull)
+  @ValidateIf(given)
+  @IsValidEmail()
+  email?: string | null;
 }
 
 export class CounterpartyDetailsDto {
@@ -128,12 +136,9 @@ export class CreateCounterpartyDto extends CounterpartyDetailsDto {
   @IsBoolean()
   isClient!: boolean;
 
-  @Transform(trim)
+  @Transform(code)
   @IsNotEmpty()
-  @Matches(/^(\d{9}|\d{11})$/, {
-    message:
-      'The identification code has 9 digits (company) or 11 digits (personal ID)',
-  })
+  @Matches(IDENTIFICATION_CODE, { message: IDENTIFICATION_CODE_MESSAGE })
   identificationCode!: string;
 
   @IsBoolean()
@@ -152,7 +157,7 @@ export class CreateCounterpartyDto extends CounterpartyDetailsDto {
 
   @ValidateIf(given)
   @Transform(blankToNull)
-  @IsEmail()
+  @IsValidEmail()
   email?: string | null;
 
   @ValidateIf(given)
@@ -163,9 +168,8 @@ export class CreateCounterpartyDto extends CounterpartyDetailsDto {
 
   @ValidateIf(given)
   @Transform(blankToNull)
-  @IsString()
-  @MaxLength(80)
-  category?: string | null;
+  @IsUUID('all', { message: 'Choose the category' })
+  categoryId?: string | null;
 
   @ValidateIf(sent)
   @Transform(trim)
@@ -209,12 +213,9 @@ export class UpdateCounterpartyDto extends CounterpartyDetailsDto {
   isClient?: boolean;
 
   @ValidateIf(sent)
-  @Transform(trim)
+  @Transform(code)
   @IsNotEmpty()
-  @Matches(/^(\d{9}|\d{11})$/, {
-    message:
-      'The identification code has 9 digits (company) or 11 digits (personal ID)',
-  })
+  @Matches(IDENTIFICATION_CODE, { message: IDENTIFICATION_CODE_MESSAGE })
   identificationCode?: string;
 
   @ValidateIf(sent)
@@ -234,7 +235,7 @@ export class UpdateCounterpartyDto extends CounterpartyDetailsDto {
 
   @ValidateIf(given)
   @Transform(blankToNull)
-  @IsEmail()
+  @IsValidEmail()
   email?: string | null;
 
   @ValidateIf(given)
@@ -245,9 +246,8 @@ export class UpdateCounterpartyDto extends CounterpartyDetailsDto {
 
   @ValidateIf(given)
   @Transform(blankToNull)
-  @IsString()
-  @MaxLength(80)
-  category?: string | null;
+  @IsUUID('all', { message: 'Choose the category' })
+  categoryId?: string | null;
 
   @ValidateIf(sent)
   @Transform(trim)

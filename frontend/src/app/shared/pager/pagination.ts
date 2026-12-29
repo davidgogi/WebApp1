@@ -2,6 +2,14 @@ import { computed, effect, signal, untracked } from '@angular/core';
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
+export interface PagerState {
+  pageSize(): number;
+  current(): number;
+  pageCount(): number;
+  goTo(page: number): void;
+  setPageSize(size: number): void;
+}
+
 export class Pagination<T> {
   readonly page = signal(1);
   readonly pageSize = signal(20);

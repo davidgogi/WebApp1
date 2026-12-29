@@ -1,4 +1,6 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import { CategoryPicker } from '../../../shared/counterparties/category-picker/category-picker';
+import { CodeOwnerCheck, codeProblem, georgianCodeHint, normalizeCode } from '../../../shared/counterparties/identification-code';
 import { DateInput } from '../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,7 +23,9 @@ import {
   ibanProblem,
   normalizeIban,
   OrganizationType,
-  COUNTERPARTY_SOURCE_LABELS,
+  COUNTERPARTY_HISTORY_FIELDS,
+  COUNTERPARTY_HISTORY_SOURCES,
+  COUNTERPARTY_HISTORY_TRANSLATED,
   Counterparty,
   CounterpartyDocument,
   CounterpartyDocumentType,
@@ -38,6 +42,8 @@ import { Modal } from '../../../shared/modal/modal';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { saveFile } from '../../../shared/xlsx-import/xlsx-import.model';
+import { HistoryDrawer } from '../../../shared/history-drawer/history-drawer';
+import { isValidEmail } from '../../../shared/email/email';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 const DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';
@@ -54,7 +60,7 @@ interface Draft {
   organizationType: OrganizationType;
   identificationCode: string;
   vatPayer: boolean;
-  category: string;
+  categoryId: string;
   deferredPayment: boolean;
   deferredPaymentDays: number | null;
   note: string;
@@ -103,7 +109,7 @@ const SUPPLIER_TABS: TabItem[] = [
 
 @Component({
   selector: 'app-counterparty-view',
-  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm, CategoryPicker, HistoryDrawer],
   templateUrl: './counterparty-view.html',
   styleUrl: './counterparty-view.css',
 })
@@ -125,7 +131,9 @@ export class CounterpartyView implements OnInit {
 
   protected readonly organizationTypeLabels = ORGANIZATION_TYPE_LABELS;
   protected readonly historyActions = COUNTERPARTY_HISTORY_ACTIONS;
-  protected readonly sourceLabels = COUNTERPARTY_SOURCE_LABELS;
+  protected readonly historySources = COUNTERPARTY_HISTORY_SOURCES;
+  protected readonly historyFields = COUNTERPARTY_HISTORY_FIELDS;
+  protected readonly historyTranslated = COUNTERPARTY_HISTORY_TRANSLATED;
   protected readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
   protected readonly documentTypes = Object.keys(DOCUMENT_TYPE_LABELS) as CounterpartyDocumentType[];
   protected readonly documentAccept = DOCUMENT_ACCEPT;
@@ -150,6 +158,13 @@ export class CounterpartyView implements OnInit {
 
   protected readonly editing = signal<Section | null>(null);
   protected readonly draft = signal<Draft | null>(null);
+  protected readonly codeOwner = new CodeOwnerCheck();
+  protected readonly codeHint = computed(() => {
+    const d = this.draft();
+    return d ? georgianCodeHint(normalizeCode(d.identificationCode), d.organizationType) : '';
+  });
+  private readonly draftCode = computed(() => (this.editing() === 'main' ? (this.draft()?.identificationCode ?? '') : ''));
+  private readonly codeWatch = effect(() => this.codeOwner.check(this.draftCode(), this.id()));
   protected readonly sectionError = signal('');
   protected readonly isSaving = signal(false);
 
@@ -237,7 +252,7 @@ export class CounterpartyView implements OnInit {
       organizationType: c.organizationType,
       identificationCode: c.identificationCode ?? '',
       vatPayer: c.vatPayer,
-      category: c.category ?? '',
+      categoryId: c.categoryId ?? '',
       deferredPayment: !!c.deferredPaymentDays,
       deferredPaymentDays: c.deferredPaymentDays,
       note: c.note ?? '',
@@ -267,7 +282,12 @@ export class CounterpartyView implements OnInit {
     if (!id || !section || !draft) {
       return;
     }
-    const problem = section === 'main' ? this.mainProblem(draft) : '';
+    const problem =
+      section === 'main'
+        ? this.mainProblem(draft)
+        : draft.email.trim() && !isValidEmail(draft.email)
+          ? 'Enter a valid email address.'
+          : '';
     if (problem) {
       this.sectionError.set(problem);
       return;
@@ -292,15 +312,12 @@ export class CounterpartyView implements OnInit {
   }
 
   private mainProblem(d: Draft): string {
-    const code = d.identificationCode.trim();
-    if (!code) {
-      return 'The identification code is required.';
+    const problem = codeProblem(normalizeCode(d.identificationCode));
+    if (problem) {
+      return problem;
     }
-    const length = d.organizationType === 'company' ? 9 : 11;
-    if (!new RegExp(`^\\d{${length}}$`).test(code)) {
-      return d.organizationType === 'company'
-        ? "A company's identification code has 9 digits."
-        : "An individual's identification code is the 11-digit personal ID.";
+    if (this.codeOwner.owner()) {
+      return 'This identification code is already used by another counterparty.';
     }
     const days = d.deferredPaymentDays;
     if (d.counterpartyType !== 'supplier' && d.deferredPayment && (days === null || !Number.isInteger(days) || days < 1 || days > 365)) {
@@ -323,9 +340,9 @@ export class CounterpartyView implements OnInit {
       isClient,
       isSupplier: d.counterpartyType !== 'client',
       organizationType: d.organizationType,
-      identificationCode: d.identificationCode.trim(),
+      identificationCode: normalizeCode(d.identificationCode),
       vatPayer: d.vatPayer,
-      category: d.category.trim(),
+      categoryId: d.categoryId || null,
       deferredPaymentDays: isClient && d.deferredPayment ? d.deferredPaymentDays : null,
       note: d.note.trim(),
     };

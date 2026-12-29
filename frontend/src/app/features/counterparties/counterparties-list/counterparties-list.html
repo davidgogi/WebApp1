@@ -66,13 +66,32 @@
       <app-list-groups [grouping]="grouping" [rows]="pages.items()">
         <ng-template let-rows [listRows]="pages.items()">
           <div class="table-scroll">
-            <table class="data-table data-table--compact data-table--grips" [appColumns]="columnOrder">
+            <table class="data-table data-table--compact" [appColumns]="columnOrder">
               <thead>
                 <tr>
                   @for (column of columnOrder.columns(); track column.key) {
                     <th [appColumn]="column.key" [columnOrder]="columnOrder">
                       <span class="th-content">
                         {{ column.label | t }}
+                        <button
+                          type="button"
+                          class="column-filter__button"
+                          [class.column-filter__button--active]="sort()?.key === column.key"
+                          [title]="
+                            (sort()?.key !== column.key
+                              ? 'Sort ascending'
+                              : sort()?.direction === 'asc'
+                                ? 'Sort descending'
+                                : 'Remove sorting'
+                            ) | t
+                          "
+                          (click)="toggleSort(column.key)"
+                        >
+                          <lucide-icon
+                            [img]="sort()?.key !== column.key ? SortIcon : sort()?.direction === 'asc' ? SortAscIcon : SortDescIcon"
+                            [size]="12"
+                          ></lucide-icon>
+                        </button>
                         <app-column-filter
                           [title]="column.label | t"
                           [options]="optionsFor(column.key)"
@@ -201,6 +220,7 @@
 </app-modal>
 
 <app-modal
+  [width]="880"
   [open]="isImportOpen()"
   [title]="'Import counterparties' | t"
   (closed)="isImportOpen.set(false)"

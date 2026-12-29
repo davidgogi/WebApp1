@@ -309,7 +309,7 @@
       [labels]="labels"
       [translated]="translated"
       [dates]="dates"
-      createAction="project_task.create"
+      [createActions]="['project_task.create']"
       (closed)="historyOpen.set(false)"
     />
   }

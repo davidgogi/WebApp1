@@ -1,0 +1,50 @@
+<div class="category-picker">
+  <select
+    class="text-select"
+    [id]="inputId()"
+    [ngModel]="value()"
+    [ngModelOptions]="{ standalone: true }"
+    (ngModelChange)="value.set($event)"
+  >
+    <option value="">{{ 'Choose a category' | t }}</option>
+    @for (option of options(); track option.id) {
+      <option [value]="option.id">
+        {{ option.name }}{{ option.status === 'active' ? '' : ' (' + ('inactive' | t) + ')' }}
+      </option>
+    }
+  </select>
+  <button
+    type="button"
+    class="icon-action category-picker__add"
+    [title]="'New category' | t"
+    [attr.aria-label]="'New category' | t"
+    [disabled]="adding()"
+    (click)="open()"
+  >
+    <lucide-icon [img]="PlusIcon" [size]="15"></lucide-icon>
+  </button>
+</div>
+@if (adding()) {
+  <div class="category-picker__new">
+    <input
+      class="text-input"
+      type="text"
+      maxlength="100"
+      autocomplete="off"
+      [id]="inputId() + 'New'"
+      [attr.aria-label]="'New category' | t"
+      [placeholder]="'New category' | t"
+      [ngModel]="newName()"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="newName.set($event); error.set('')"
+      (keydown.enter)="$event.preventDefault(); add()"
+    />
+    <button type="button" class="button button--outline button--sm" [disabled]="saving()" (click)="add()">
+      {{ 'Add' | t }}
+    </button>
+    <button type="button" class="link-button" (click)="close()">{{ 'Cancel' | t }}</button>
+  </div>
+  @if (error()) {
+    <span class="field-error">{{ error() | t }}</span>
+  }
+}

@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ArrowDown, ArrowUp, Ellipsis, History, LucideAngularModule, Maximize2, Trash2, X } from 'lucide-angular';
 import { I18nService } from '../../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../../core/i18n/t.pipe';
-import { HistoryDrawer } from '../../../history-drawer/history-drawer';
+import { HistoryDrawer } from '../../../../../shared/history-drawer/history-drawer';
 import { ProjectHistoryEntry } from '../../project.model';
 import { TaskComments } from '../task-comments/task-comments';
 import { TaskField } from '../task-field/task-field';

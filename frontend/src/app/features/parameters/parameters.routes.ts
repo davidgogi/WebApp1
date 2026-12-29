@@ -9,8 +9,23 @@ export default [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: () =>
-      isAtLeast(inModule(inject(AuthService).sessionUser(), 'projects'), 'module_admin') ? 'project-types' : 'project-templates',
+    redirectTo: () => {
+      const user = inject(AuthService).sessionUser();
+      const projects = inModule(user, 'projects');
+      return isAtLeast(projects, 'module_admin')
+        ? 'project-types'
+        : isAtLeast(projects, 'manager')
+          ? 'project-templates'
+          : 'counterparty-categories';
+    },
+  },
+  {
+    path: 'counterparty-categories',
+    canActivate: [accessGuard('counterparties', atLeast('module_admin'))],
+    loadComponent: () =>
+      import('./counterparty-categories/counterparty-categories-page/counterparty-categories-page').then(
+        (m) => m.CounterpartyCategoriesPage,
+      ),
   },
   { path: 'partners', pathMatch: 'full', redirectTo: '/counterparties' },
   { path: 'counterparties', pathMatch: 'full', redirectTo: '/counterparties' },
@@ -55,6 +70,18 @@ export default [
     canActivate: [accessGuard('projects', atLeast('manager'))],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./project-teams/team-form/team-form').then((m) => m.TeamForm),
+  },
+  {
+    path: 'expense-categories',
+    canActivate: [accessGuard('projects', atLeast('manager'))],
+    data: { kind: 'categories' },
+    loadComponent: () => import('./expense-setup/expense-setup-page/expense-setup-page').then((m) => m.ExpenseSetupPage),
+  },
+  {
+    path: 'document-types',
+    canActivate: [accessGuard('projects', atLeast('manager'))],
+    data: { kind: 'documents' },
+    loadComponent: () => import('./expense-setup/expense-setup-page/expense-setup-page').then((m) => m.ExpenseSetupPage),
   },
   {
     path: 'reasons',

@@ -49,6 +49,10 @@ export function translate(text: string, language: Language): string {
   if (exact !== undefined) {
     return exact;
   }
+  const nested = /^(?:\w+\.\d+\.)+(.+)$/.exec(text);
+  if (nested) {
+    return translate(nested[1], language);
+  }
   for (const { regex, translated } of PATTERNS[language]) {
     const match = regex.exec(text);
     if (match) {

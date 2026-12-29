@@ -1,20 +1,23 @@
 import { DatePipe } from '@angular/common';
-import { Component, HostListener, inject, input, output } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output } from '@angular/core';
 import { LucideAngularModule, X } from 'lucide-angular';
-import { I18nService } from '../../../core/i18n/i18n.service';
-import { TranslatePipe } from '../../../core/i18n/t.pipe';
-import { ProjectChange } from '../projects/project.model';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/t.pipe';
+
+export interface HistoryChange {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
 
 export interface HistoryEntry {
   id: string;
   createdAt: string;
-  actorName: string;
-  source: 'form' | 'import' | 'rs' | null;
+  actorName: string | null;
+  source: string | null;
   action: string;
-  changes: ProjectChange[];
+  changes: HistoryChange[] | null;
 }
-
-const MONEY_FIELDS = new Set(['estimatedBudget']);
 
 @Component({
   selector: 'app-history-drawer',
@@ -29,12 +32,17 @@ export class HistoryDrawer {
   readonly labels = input<Record<string, string>>({});
   readonly translated = input<string[]>([]);
   readonly dates = input<string[]>([]);
-  readonly createAction = input('');
+  readonly money = input<string[]>([]);
+  readonly createActions = input<string[]>([]);
+  readonly actionLabels = input<Partial<Record<string, string>>>({});
+  readonly sourceLabels = input<Partial<Record<string, string>> | null>(null);
+  readonly width = input(420);
   readonly closed = output<void>();
 
   private readonly i18n = inject(I18nService);
 
   protected readonly XIcon = X;
+  protected readonly withSource = computed(() => this.sourceLabels() !== null);
 
   @HostListener('document:keydown.escape')
   protected escape(): void {
@@ -45,7 +53,11 @@ export class HistoryDrawer {
     return this.labels()[field] ?? field;
   }
 
-  protected value(change: ProjectChange, value: string | null): string {
+  protected sourceLabel(source: string | null): string {
+    return source ? (this.sourceLabels()?.[source] ?? '') : '';
+  }
+
+  protected value(change: HistoryChange, value: string | null): string {
     if (value === null || value === '') {
       return '—';
     }
@@ -53,7 +65,7 @@ export class HistoryDrawer {
       const [year, month, day] = value.split('-');
       return `${day}.${month}.${year}`;
     }
-    if (MONEY_FIELDS.has(change.field)) {
+    if (this.money().includes(change.field)) {
       return `₾${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
     return this.translated().includes(change.field) ? this.i18n.t(value) : value;

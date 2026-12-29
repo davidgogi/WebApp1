@@ -123,8 +123,8 @@
               <header class="cp-section__header">
                 <h2 class="cp-section__title">{{ 'Main details' | t }}</h2>
                 @if (editing() !== 'main') {
-                  @if (canEdit()) {<button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('main')">
-                    {{ 'Change' | t }}
+                  @if (canEdit()) {<button type="button" class="icon-action" [disabled]="!!editing()" [title]="'Change' | t" [attr.aria-label]="'Change' | t" (click)="startEdit('main')">
+                    <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
                   </button>}
                 }
               </header>
@@ -132,7 +132,7 @@
                 <form class="cp-edit" (ngSubmit)="saveSection()">
                   <div class="cp-edit__grid">
                     <div class="field">
-                      <label for="editRole">{{ 'Counterparty type' | t }}</label>
+                      <label for="editRole">{{ 'Counterparty role' | t }}</label>
                       <select
                         id="editRole"
                         class="text-select"
@@ -146,7 +146,7 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label for="editOrganizationType">{{ 'Organization type' | t }}</label>
+                      <label for="editOrganizationType">{{ 'Counterparty type' | t }}</label>
                       <select
                         id="editOrganizationType"
                         class="text-select"
@@ -163,11 +163,16 @@
                       <input
                         id="editCode"
                         class="text-input"
-                        inputmode="numeric"
                         name="identificationCode"
+                        maxlength="30"
                         [ngModel]="d.identificationCode"
                         (ngModelChange)="setDraft('identificationCode', $event)"
                       />
+                      @if (codeOwner.owner(); as owner) {
+                        <p class="field-error">{{ 'This identification code already belongs to {name}' | t: { name: owner } }}</p>
+                      } @else if (codeHint()) {
+                        <p class="field-warning">{{ codeHint() | t }}</p>
+                      }
                     </div>
                     <div class="field">
                       <label for="editVat">{{ 'VAT status' | t }}</label>
@@ -184,12 +189,10 @@
                     </div>
                     <div class="field">
                       <label for="editCategory">{{ 'Category' | t }}</label>
-                      <input
-                        id="editCategory"
-                        class="text-input"
-                        name="category"
-                        [ngModel]="d.category"
-                        (ngModelChange)="setDraft('category', $event)"
+                      <app-category-picker
+                        inputId="editCategory"
+                        [value]="d.categoryId"
+                        (valueChange)="setDraft('categoryId', $event)"
                       />
                     </div>
                     @if (d.counterpartyType !== 'supplier') {
@@ -240,7 +243,7 @@
               } @else {
                 <dl class="cp-section__grid">
                   <div>
-                    <dt>{{ 'Counterparty type' | t }}</dt>
+                    <dt>{{ 'Counterparty role' | t }}</dt>
                     <dd>
                       @for (role of roleText(); track role; let last = $last) {
                         {{ role | t }}{{ last ? '' : ', ' }}
@@ -248,7 +251,7 @@
                     </dd>
                   </div>
                   <div>
-                    <dt>{{ 'Organization type' | t }}</dt>
+                    <dt>{{ 'Counterparty type' | t }}</dt>
                     <dd>{{ organizationTypeLabels[counterparty.organizationType] | t }}</dd>
                   </div>
                   <div>
@@ -296,8 +299,8 @@
               <header class="cp-section__header">
                 <h2 class="cp-section__title">{{ 'Contact and address' | t }}</h2>
                 @if (editing() !== 'contact') {
-                  @if (canEdit()) {<button type="button" class="link-button" [disabled]="!!editing()" (click)="startEdit('contact')">
-                    {{ 'Change' | t }}
+                  @if (canEdit()) {<button type="button" class="icon-action" [disabled]="!!editing()" [title]="'Change' | t" [attr.aria-label]="'Change' | t" (click)="startEdit('contact')">
+                    <lucide-icon [img]="EditIcon" [size]="14"></lucide-icon>
                   </button>}
                 }
               </header>
@@ -817,36 +820,20 @@
   }
 </app-modal>
 
-<app-modal [open]="isHistoryOpen()" [title]="'History' | t" (closed)="isHistoryOpen.set(false)">
-  @if (isHistoryOpen()) {
-    <div class="table-scroll">
-      <table class="data-table data-table--compact">
-        <thead>
-          <tr>
-            <th>{{ 'Date' | t }}</th>
-            <th>{{ 'User' | t }}</th>
-            <th>{{ 'Action' | t }}</th>
-            <th>{{ 'Source' | t }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (entry of history(); track entry.id) {
-            <tr>
-              <td class="cell-nowrap">{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-              <td>{{ entry.actorName }}</td>
-              <td>{{ historyActions[entry.action] ?? entry.action | t }}</td>
-              <td>{{ entry.source ? (sourceLabels[entry.source] | t) : '—' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="cp-empty">{{ 'No history yet.' | t }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</app-modal>
+@if (isHistoryOpen()) {
+  <app-history-drawer
+    [subtitle]="counterparty()?.name ?? ''"
+    [entries]="history()"
+    [labels]="historyFields"
+    [translated]="historyTranslated"
+    [money]="['creditLimit']"
+    [createActions]="['counterparty.create', 'counterparty.import']"
+    [actionLabels]="historyActions"
+    [sourceLabels]="historySources"
+    [width]="520"
+    (closed)="isHistoryOpen.set(false)"
+  />
+}
 
 <app-modal [open]="isFormOpen()" [title]="'Edit counterparty' | t" (closed)="isFormOpen.set(false)">
   @if (isFormOpen()) {

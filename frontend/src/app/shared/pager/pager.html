@@ -3,7 +3,7 @@
   <label class="pager__size">
     {{ 'Per page' | t }}
     <select class="text-select" [value]="p.pageSize()" (change)="changeSize($event)">
-      @for (size of pageSizes; track size) {
+      @for (size of sizes(); track size) {
         <option [value]="size" [selected]="size === p.pageSize()">{{ size }}</option>
       }
     </select>

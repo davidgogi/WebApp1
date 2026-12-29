@@ -1,6 +1,5 @@
 import { Transform } from 'class-transformer';
 import {
-  IsEmail,
   IsArray,
   IsEnum,
   IsISO8601,
@@ -12,6 +11,7 @@ import {
 } from 'class-validator';
 import { AppModuleName } from '../../../companies/app-module.enum.js';
 import { EmployeeRole } from '../employee-role.enum.js';
+import { IsValidEmail } from '../../../common/email.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -34,7 +34,7 @@ export class CreateEmployeeDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsEmail()
+  @IsValidEmail()
   email!: string;
 
   @Transform(trim)

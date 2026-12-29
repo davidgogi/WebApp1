@@ -48,7 +48,15 @@
         </button>
       </span>
     }
-    @if (chips().length || search()) {
+    @for (chip of columnChips(); track chip.key) {
+      <span class="pj-chip">
+        {{ chip.label | t }}: {{ chip.value }}
+        <button type="button" [attr.aria-label]="'Remove filter' | t" (click)="setColumnFilter(chip.key, null)">
+          <lucide-icon [img]="XIcon" [size]="12"></lucide-icon>
+        </button>
+      </span>
+    }
+    @if (chips().length || columnChips().length || search()) {
       <button type="button" class="link-button" (click)="clearFilters()">{{ 'Clear' | t }}</button>
     }
     <label class="pj-toolbar__group">
@@ -165,7 +173,19 @@
                       (dragover)="headers.over($event, column.key)"
                       (drop)="headers.drop($event, column.key)"
                       (dragend)="headers.end()"
-                    >{{ column.label | t }}</th>
+                    >
+                      <span class="pj-th">
+                        <span>{{ column.label | t }}</span>
+                        @if (filterable(column.key)) {
+                          <app-column-filter
+                            [title]="column.label | t"
+                            [options]="optionsFor(column.key)"
+                            [selected]="selectedFor(column.key)"
+                            (applied)="setColumnFilter(column.key, $event)"
+                          />
+                        }
+                      </span>
+                    </th>
                   }
                 </tr>
               </thead>

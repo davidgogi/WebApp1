@@ -16,6 +16,11 @@
           <div class="lg-group__body">
             <ng-container *ngTemplateOutlet="table(); context: { $implicit: group.shown }" />
           </div>
+          @if (group.pager) {
+            <div class="lg-group__pager">
+              <app-pager [pagination]="group.pager" [sizes]="grouping().paging?.sizes ?? []" />
+            </div>
+          }
           @if (group.hidden > 0) {
             <div class="lg-group__more">
               <button type="button" class="link-button" (click)="grouping().showAll(group.key)">

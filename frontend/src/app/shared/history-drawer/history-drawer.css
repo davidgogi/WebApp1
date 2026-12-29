@@ -13,7 +13,6 @@
   z-index: 71;
   display: flex;
   flex-direction: column;
-  width: min(420px, 100vw);
   background: var(--surface);
   box-shadow: -8px 0 24px rgba(16, 36, 58, 0.18);
 }
@@ -83,4 +82,18 @@
 
 .hd-from {
   color: var(--ink-muted);
+}
+
+.hd-from--struck {
+  text-decoration: line-through;
+}
+
+.hd-source {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 0.78rem;
+  line-height: 1.6;
 }

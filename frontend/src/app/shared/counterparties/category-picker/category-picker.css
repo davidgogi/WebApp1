@@ -1,0 +1,23 @@
+:host {
+  display: grid;
+  gap: 6px;
+}
+
+.category-picker,
+.category-picker__new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.category-picker .text-select,
+.category-picker__new .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.category-picker__add {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+}

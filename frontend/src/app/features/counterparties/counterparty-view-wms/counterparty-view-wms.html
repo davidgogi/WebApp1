@@ -121,7 +121,7 @@
                 <form class="cp-edit" (ngSubmit)="saveSection()">
                   <div class="cp-edit__grid">
                     <div class="field">
-                      <label for="editOrganizationType">{{ 'Organization type' | t }}</label>
+                      <label for="editOrganizationType">{{ 'Counterparty type' | t }}</label>
                       <select
                         id="editOrganizationType"
                         class="text-select"
@@ -153,7 +153,7 @@
                       <input
                         id="editCode"
                         class="text-input"
-                        inputmode="numeric"
+                        maxlength="30"
                         name="identificationCode"
                         [ngModel]="d.identificationCode"
                         (ngModelChange)="setDraft('identificationCode', $event)"
@@ -174,12 +174,10 @@
                     </div>
                     <div class="field">
                       <label for="editCategory">{{ 'Category' | t }}</label>
-                      <input
-                        id="editCategory"
-                        class="text-input"
-                        name="category"
-                        [ngModel]="d.category"
-                        (ngModelChange)="setDraft('category', $event)"
+                      <app-category-picker
+                        inputId="editCategory"
+                        [value]="d.categoryId"
+                        (valueChange)="setDraft('categoryId', $event)"
                       />
                     </div>
                     <div class="field">
@@ -204,7 +202,7 @@
               } @else {
                 <dl class="cp-section__grid">
                   <div>
-                    <dt>{{ 'Organization type' | t }}</dt>
+                    <dt>{{ 'Counterparty type' | t }}</dt>
                     <dd>
                       {{ organizationTypeLabels[counterparty.organizationType] | t }}
                       @if (counterparty.legalForm) {
@@ -581,9 +579,9 @@
                     @for (contact of counterparty.contacts ?? []; track $index) {
                       <tr>
                         <td>{{ contact.firstName }} {{ contact.lastName }}</td>
-                        <td>{{ contact.position }}</td>
+                        <td>{{ contact.position || '—' }}</td>
                         <td>{{ contact.phone }}</td>
-                        <td>{{ contact.email }}</td>
+                        <td>{{ contact.email || '—' }}</td>
                       </tr>
                     }
                     @if (!counterparty.contactPerson && !counterparty.contacts?.length) {

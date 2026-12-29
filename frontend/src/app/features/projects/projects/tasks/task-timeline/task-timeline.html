@@ -41,7 +41,7 @@
       <svg class="tl-arrows" [attr.width]="width()" [attr.height]="rows().length * rowHeight">
         <defs>
           <marker id="tl-head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0,0 L6,3 L0,6 z" />
+            <path style="fill: var(--ink-faint)" d="M0,0 L6,3 L0,6 z" />
           </marker>
         </defs>
         @for (arrow of arrows(); track arrow.key) {
@@ -110,7 +110,7 @@
                     <i class="tl-dot" [title]="'Drag to another task to link them' | t" (pointerdown)="down($event, 'link', row.task.id)"></i>
                   }
                 </div>
-                <span class="tl-label" [style.left.px]="box.x + box.width + (editable() ? 12 : 6)">
+                <span class="tl-label" [style.left.px]="box.x + box.width + (editable() ? 22 : 6)">
                   @if (waits(row.task)) {
                     <lucide-icon class="tl-wait" [img]="WaitIcon" [size]="12" [title]="'Waits for unfinished tasks' | t"></lucide-icon>
                   }
@@ -148,7 +148,7 @@
 </div>
 
 @if (menu(); as open) {
-  <div class="menu__panel tl-menu" role="menu" [style.left.px]="open.x" [style.top.px]="open.y" (click)="$event.stopPropagation()">
+  <div class="menu__panel" style="position: fixed" role="menu" [style.left.px]="open.x" [style.top.px]="open.y" (click)="$event.stopPropagation()">
     <p class="menu__title">{{ '"{task}" waits for "{previous}"' | t: { task: open.task.name, previous: open.previous.name } }}</p>
     <button type="button" class="menu__item tl-danger" role="menuitem" (click)="deleteLink(open)">{{ 'Delete link' | t }}</button>
   </div>

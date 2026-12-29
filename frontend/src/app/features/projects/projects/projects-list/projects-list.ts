@@ -31,6 +31,7 @@ import { CancelDialog } from '../cancel-dialog/cancel-dialog';
 import { ColumnSet } from '../../columns-menu/column-set';
 import { ColumnsMenu } from '../../columns-menu/columns-menu';
 import { HeaderDrag } from '../../columns-menu/header-drag';
+import { ColumnFilter, FilterOption } from '../../../../shared/column-order/column-filter';
 
 const PAGE_SIZE = 20;
 const TOAST_MS = 6000;
@@ -48,6 +49,54 @@ const MONTHS = [
   'November',
   'December',
 ];
+
+const TRANSLATED_COLUMNS = ['client', 'status', 'priority'];
+const DATE_COLUMNS = ['eventDate', 'startDate', 'endDate', 'createdAt'];
+const NUMBER_COLUMNS = ['guests', 'estimatedBudget'];
+const UNFILTERED_COLUMNS = ['budget'];
+
+function isoDay(date: string | null | undefined): string {
+  return date ? date.slice(0, 10) : '';
+}
+
+function columnValue(project: Project, key: string): string {
+  switch (key) {
+    case 'code':
+      return project.code;
+    case 'project':
+      return project.name;
+    case 'client':
+      return project.client?.name ?? 'Internal';
+    case 'type':
+      return project.type;
+    case 'manager':
+      return project.manager.name;
+    case 'status':
+      return PROJECT_STATUS_LABELS[project.status];
+    case 'eventDate':
+      return isoDay(project.eventDate);
+    case 'assistants':
+      return project.assistants.map((person) => person.name).join(', ');
+    case 'startDate':
+      return isoDay(project.startDate);
+    case 'endDate':
+      return isoDay(project.endDate);
+    case 'location':
+      return project.location ?? '';
+    case 'guests':
+      return project.guests === null || project.guests === undefined ? '' : String(project.guests);
+    case 'priority':
+      return PROJECT_PRIORITY_LABELS[project.priority];
+    case 'request':
+      return project.request?.code ?? '';
+    case 'createdAt':
+      return project.createdAt ? new Date(project.createdAt).toLocaleDateString('sv-SE') : '';
+    case 'estimatedBudget':
+      return project.estimatedBudget === null || project.estimatedBudget === undefined ? '' : project.estimatedBudget.toFixed(2);
+    default:
+      return '';
+  }
+}
 
 export type Grouping = 'status' | 'manager' | 'type' | 'client' | 'priority' | 'month' | 'none';
 
@@ -93,6 +142,7 @@ interface Toast {
   selector: 'app-projects-list',
   imports: [
     CancelDialog,
+    ColumnFilter,
     ColumnsMenu,
     DatePipe,
     DecimalPipe,
@@ -141,6 +191,7 @@ export class ProjectsList implements OnInit {
   protected readonly priorityFilter = signal('');
   protected readonly priorities = Object.keys(PROJECT_PRIORITY_LABELS).reverse() as ProjectPriority[];
   protected readonly filtersOpen = signal(false);
+  protected readonly columnFilters = signal<Partial<Record<string, string[]>>>({});
 
   protected readonly grouping = signal<Grouping>(this.storedGrouping());
   protected readonly collapsed = signal<string[]>(this.storedCollapsed(this.grouping()));
@@ -234,7 +285,50 @@ export class ProjectsList implements OnInit {
     return chips;
   });
 
-  protected readonly filtering = computed(() => !!this.search().trim() || this.chips().length > 0);
+  protected readonly columnChips = computed(() => {
+    const options = this.columnOptions();
+    return Object.entries(this.columnFilters())
+      .filter((entry): entry is [string, string[]] => !!entry[1])
+      .map(([key, values]) => {
+        const labels = values.map((value) => options[key]?.find((option) => option.value === value)?.label ?? value);
+        return {
+          key,
+          label: this.columns.choices().find((column) => column.key === key)?.label ?? key,
+          value: labels.length === 0 ? this.i18n.t('Nothing selected') : labels.length <= 2 ? labels.map((l) => l || '—').join(', ') : this.i18n.t('{p0} selected', { p0: labels.length }),
+        };
+      });
+  });
+
+  protected readonly columnOptions = computed(() => {
+    this.i18n.language();
+    const options: Partial<Record<string, FilterOption[]>> = {};
+    const projects = this.projects();
+    for (const { key } of this.columns.choices()) {
+      if (UNFILTERED_COLUMNS.includes(key)) {
+        continue;
+      }
+      const values = [...new Set(projects.map((project) => columnValue(project, key)))];
+      options[key] = values
+        .map((value) => ({ value, label: this.filterLabel(key, value) }))
+        .sort((a, b) => {
+          if (!a.value || !b.value) {
+            return a.value ? -1 : b.value ? 1 : 0;
+          }
+          if (DATE_COLUMNS.includes(key)) {
+            return a.value.localeCompare(b.value);
+          }
+          if (NUMBER_COLUMNS.includes(key)) {
+            return Number(a.value) - Number(b.value);
+          }
+          return a.label.localeCompare(b.label, undefined, { numeric: true });
+        });
+    }
+    return options;
+  });
+
+  protected readonly filtering = computed(
+    () => !!this.search().trim() || this.chips().length > 0 || this.columnChips().length > 0,
+  );
 
   protected readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
@@ -253,7 +347,10 @@ export class ProjectsList implements OnInit {
         (!this.typeFilter() || project.type === this.typeFilter()) &&
         (!this.managerFilter() || project.manager.id === this.managerFilter()) &&
         (!this.clientFilter() || project.client?.id === this.clientFilter()) &&
-        (!this.priorityFilter() || project.priority === this.priorityFilter()),
+        (!this.priorityFilter() || project.priority === this.priorityFilter()) &&
+        Object.entries(this.columnFilters()).every(
+          ([key, values]) => !values || values.includes(columnValue(project, key)),
+        ),
     );
   });
 
@@ -390,7 +487,41 @@ export class ProjectsList implements OnInit {
     ({ type: this.typeFilter, manager: this.managerFilter, client: this.clientFilter, priority: this.priorityFilter })[key].set('');
   }
 
+  protected filterable(key: string): boolean {
+    return !UNFILTERED_COLUMNS.includes(key);
+  }
+
+  protected optionsFor(key: string): FilterOption[] {
+    return this.columnOptions()[key] ?? [];
+  }
+
+  protected selectedFor(key: string): string[] | null {
+    return this.columnFilters()[key] ?? null;
+  }
+
+  protected setColumnFilter(key: string, values: string[] | null): void {
+    this.columnFilters.update((filters) => {
+      const { [key]: _, ...rest } = filters;
+      return values === null ? rest : { ...rest, [key]: values };
+    });
+  }
+
+  private filterLabel(key: string, value: string): string {
+    if (!value) {
+      return '';
+    }
+    if (DATE_COLUMNS.includes(key)) {
+      const [year, month, day] = value.split('-');
+      return `${day}.${month}.${year}`;
+    }
+    if (key === 'estimatedBudget') {
+      return '₾' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    return TRANSLATED_COLUMNS.includes(key) ? this.i18n.t(value) : value;
+  }
+
   protected clearFilters(): void {
+    this.columnFilters.set({});
     this.search.set('');
     this.typeFilter.set('');
     this.managerFilter.set('');

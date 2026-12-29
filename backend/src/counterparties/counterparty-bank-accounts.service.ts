@@ -7,6 +7,7 @@ import { isValidIban, normalizeIban } from '../common/iban.js';
 import { CounterpartyBankAccount } from './counterparty-bank-account.entity.js';
 import { Counterparty } from './counterparty.entity.js';
 import { BankAccountDto } from './dto/bank-account.dto.js';
+import { bankAccountText } from './counterparty-history.js';
 
 export function ibanProblem(iban: string): string | null {
   if (iban.startsWith('GE') && iban.length !== 22) {
@@ -72,7 +73,14 @@ export class CounterpartyBankAccountsService {
       'counterparty.bank_account_add',
       `Added bank account ${iban} to counterparty ${counterparty.name}`,
       undefined,
-      { entityId: counterparty.id, source: 'form' },
+      {
+        entityId: counterparty.id,
+        source: 'form',
+        changes: [
+          { field: 'bankAccounts', from: null, to: bankAccountText(saved) },
+          ...(saved.isMain ? [{ field: 'mainAccount', from: null, to: saved.iban }] : []),
+        ],
+      },
     );
     return saved;
   }
@@ -89,6 +97,7 @@ export class CounterpartyBankAccountsService {
     if (iban !== account.iban) {
       await this.assertNotOnCounterparty(actor, counterpartyId, iban);
     }
+    const before = { text: bankAccountText(account), isMain: account.isMain, iban: account.iban };
     const saved = await this.dataSource.transaction(async (manager) => {
       if (dto.isMain && !account.isMain) {
         await manager.update(
@@ -111,7 +120,18 @@ export class CounterpartyBankAccountsService {
       'counterparty.bank_account_update',
       `Changed bank account ${iban} of counterparty ${counterparty.name}`,
       undefined,
-      { entityId: counterparty.id, source: 'form' },
+      {
+        entityId: counterparty.id,
+        source: 'form',
+        changes: [
+          ...(before.text !== bankAccountText(saved)
+            ? [{ field: 'bankAccounts', from: before.text, to: bankAccountText(saved) }]
+            : []),
+          ...(before.isMain !== saved.isMain
+            ? [{ field: 'mainAccount', from: before.isMain ? before.iban : null, to: saved.isMain ? saved.iban : null }]
+            : []),
+        ],
+      },
     );
     return saved;
   }
@@ -125,7 +145,11 @@ export class CounterpartyBankAccountsService {
       'counterparty.bank_account_delete',
       `Deleted bank account ${account.iban} of counterparty ${counterparty.name}`,
       undefined,
-      { entityId: counterparty.id, source: 'form' },
+      {
+        entityId: counterparty.id,
+        source: 'form',
+        changes: [{ field: 'bankAccounts', from: bankAccountText(account), to: null }],
+      },
     );
   }
 

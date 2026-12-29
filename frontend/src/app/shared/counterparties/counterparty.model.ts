@@ -103,18 +103,54 @@ export const vatLabel = (vatPayer: boolean) => (vatPayer ? 'VAT payer' : 'Not a 
 export interface CounterpartyHistoryEntry {
   id: string;
   createdAt: string;
-  actorName: string;
+  actorName: string | null;
   action: string;
   source: CounterpartySource | null;
+  changes: { field: string; from: string | null; to: string | null }[] | null;
 }
+
+export const COUNTERPARTY_HISTORY_SOURCES: Record<CounterpartySource, string> = {
+  form: 'UI',
+  import: 'Excel import',
+  rs: 'WMS receipt',
+};
+
+export const COUNTERPARTY_HISTORY_FIELDS: Record<string, string> = {
+  name: 'Counterparty name',
+  counterpartyType: 'Counterparty role',
+  organizationType: 'Counterparty type',
+  legalForm: 'Legal form',
+  identificationCode: 'Identification code',
+  vatPayer: 'VAT status',
+  category: 'Category',
+  contactPerson: 'Contact person',
+  phone: 'Phone',
+  email: 'Email',
+  address: 'Address',
+  actualAddress: 'Actual address',
+  note: 'Note',
+  deferredPaymentDays: 'Deferred payment term, days',
+  discountPercent: 'Discount, %',
+  creditLimit: 'Credit limit',
+  supplierPaymentDays: 'Payment term, days',
+  deliveryDays: 'Delivery term, working days',
+  bankAccount: 'Bank account',
+  bankAccounts: 'Bank account',
+  mainAccount: 'Main bank account',
+  contact: 'Contact',
+  document: 'File',
+  status: 'Status',
+};
+
+export const COUNTERPARTY_HISTORY_TRANSLATED = ['counterpartyType', 'organizationType', 'legalForm', 'vatPayer', 'status'];
 
 export interface CounterpartyContact {
   id?: string;
   firstName: string;
   lastName: string;
   phone: string;
-  position: string;
-  email: string;
+  position: string | null;
+  email: string | null;
 }
 
 export interface Counterparty {
@@ -138,6 +174,7 @@ export interface Counterparty {
   email: string | null;
   address: string | null;
   actualAddress: string | null;
+  categoryId: string | null;
   category: string | null;
   note: string | null;
   status: CounterpartyStatus;
@@ -166,7 +203,7 @@ export interface CounterpartyPreviewRow {
 
 type CounterpartyTerms = 'discountPercent' | 'creditLimit' | 'supplierPaymentDays' | 'deliveryDays' | 'bankAccount';
 
-export type CounterpartyPayload = Partial<Pick<Counterparty, CounterpartyTerms>> & Omit<Counterparty, CounterpartyTerms | 'id' | 'code' | 'productCount' | 'receiptCount' | 'createdAt' | 'updatedAt'> & {
+export type CounterpartyPayload = Partial<Pick<Counterparty, CounterpartyTerms>> & Omit<Counterparty, CounterpartyTerms | 'id' | 'code' | 'category' | 'productCount' | 'receiptCount' | 'createdAt' | 'updatedAt'> & {
   source?: 'form' | 'rs';
 };
 
@@ -221,4 +258,22 @@ export interface CounterpartyProject {
   endDate: string | null;
   eventDate: string | null;
   estimatedBudget?: number | null;
+}
+
+export type CounterpartyCategoryStatus = 'active' | 'inactive';
+
+export interface CounterpartyCategory {
+  id: string;
+  name: string;
+  status: CounterpartyCategoryStatus;
+  counterpartyCount: number;
+}
+
+export interface CounterpartyCategoryHistoryEntry {
+  id: string;
+  createdAt: string;
+  actorName: string;
+  kind: 'create' | 'rename' | 'activate' | 'deactivate' | 'delete';
+  name: string;
+  newName: string | null;
 }

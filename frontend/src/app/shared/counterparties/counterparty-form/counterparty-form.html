@@ -23,18 +23,6 @@
         <span class="form-tabs__count">{{ contacts().length }}</span>
       }
     </button>
-    <button
-      type="button"
-      role="tab"
-      class="form-tabs__tab"
-      [class.form-tabs__tab--active]="tab() === 'history'"
-      [attr.aria-selected]="tab() === 'history'"
-      [disabled]="!counterparty()"
-      [title]="counterparty() ? '' : ('History starts once the counterparty is saved' | t)"
-      (click)="openHistory()"
-    >
-      {{ 'History' | t }}
-    </button>
   </div>
 
   @if (hint()) {
@@ -60,7 +48,7 @@
 
         <div class="field">
           <label for="counterpartyType"
-            >{{ 'Counterparty type' | t }} <span class="required-mark">*</span></label
+            >{{ 'Counterparty role' | t }} <span class="required-mark">*</span></label
           >
           <select
             id="counterpartyType"
@@ -70,7 +58,7 @@
             [disabled]="clientOnly()"
             required
           >
-            <option value="" disabled>{{ 'Choose a counterparty type' | t }}</option>
+            <option value="" disabled>{{ 'Choose a counterparty role' | t }}</option>
             @if (!clientOnly()) {
               <option value="supplier">{{ 'Supplier' | t }}</option>
             }
@@ -91,16 +79,21 @@
             id="counterpartyCode"
             class="text-input"
             type="text"
-            inputmode="numeric"
             name="identificationCode"
+            maxlength="30"
             [(ngModel)]="identificationCode"
             required
           />
+          @if (codeOwner.owner(); as owner) {
+            <p class="field-error">{{ 'This identification code already belongs to {name}' | t: { name: owner } }}</p>
+          } @else if (codeHint()) {
+            <p class="field-warning">{{ codeHint() | t }}</p>
+          }
         </div>
 
         <div class="field">
           <label for="organizationType"
-            >{{ 'Organization type' | t }} <span class="required-mark">*</span></label
+            >{{ 'Counterparty type' | t }} <span class="required-mark">*</span></label
           >
           <select
             id="organizationType"
@@ -145,21 +138,7 @@
 
         <div class="field">
           <label for="counterpartyCategory">{{ 'Category' | t }}</label>
-          <input
-            id="counterpartyCategory"
-            class="text-input combo"
-            type="text"
-            name="category"
-            list="counterpartyCategories"
-            autocomplete="off"
-            [(ngModel)]="category"
-            [placeholder]="'Choose a category' | t"
-          />
-          <datalist id="counterpartyCategories">
-            @for (option of categories(); track option) {
-              <option [value]="option"></option>
-            }
-          </datalist>
+          <app-category-picker inputId="counterpartyCategory" [(value)]="categoryId" />
         </div>
 
         <div class="field">
@@ -192,7 +171,11 @@
             type="email"
             name="email"
             [(ngModel)]="email"
+            (blur)="emailChecked.set(true)"
           />
+          @if (emailInvalid()) {
+            <p class="field-error">{{ 'Enter a valid email address.' | t }}</p>
+          }
         </div>
 
         @if (isClient()) {
@@ -327,7 +310,7 @@
             <div class="contact-entry__column">
               <div class="field">
                 <label for="contactPosition"
-                  >{{ 'Position' | t }} <span class="required-mark">*</span></label
+                  >{{ 'Position' | t }}</label
                 >
                 <input
                   id="contactPosition"
@@ -340,7 +323,7 @@
               </div>
               <div class="field">
                 <label for="contactEmail"
-                  >{{ 'Email' | t }} <span class="required-mark">*</span></label
+                  >{{ 'Email' | t }}</label
                 >
                 <input
                   id="contactEmail"
@@ -358,7 +341,6 @@
           }
           <div class="button-row form-actions">
             <button type="button" class="button button--primary" (click)="addContact()">
-              <lucide-icon [img]="AddIcon" [size]="16"></lucide-icon>
               {{ 'Add' | t }}
             </button>
           </div>
@@ -382,8 +364,8 @@
                   <td>{{ contact.firstName }}</td>
                   <td>{{ contact.lastName }}</td>
                   <td>{{ contact.phone }}</td>
-                  <td>{{ contact.position }}</td>
-                  <td>{{ contact.email }}</td>
+                  <td>{{ contact.position || '—' }}</td>
+                  <td>{{ contact.email || '—' }}</td>
                   <td>
                     <button
                       type="button"
@@ -409,46 +391,6 @@
       </div>
     }
 
-    @case ('history') {
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>{{ 'Date' | t }}</th>
-              <th>{{ 'User' | t }}</th>
-              <th>{{ 'Action' | t }}</th>
-              <th>{{ 'Source' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @if (historyState() === 'loading') {
-              <tr>
-                <td colspan="4" class="contacts-empty">{{ 'Loading…' | t }}</td>
-              </tr>
-            } @else if (historyState() === 'error') {
-              <tr>
-                <td colspan="4" class="contacts-empty">{{ 'Could not load the history.' | t }}</td>
-              </tr>
-            } @else {
-              @for (entry of history(); track entry.id) {
-                <tr>
-                  <td class="cell-nowrap">{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-                  <td>{{ entry.actorName }}</td>
-                  <td>{{ historyActions[entry.action] ?? entry.action | t }}</td>
-                  <td>{{ entry.source ? (sourceLabels[entry.source] | t) : '—' }}</td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="4" class="contacts-empty">
-                    {{ 'No history yet. Changes are recorded from now on.' | t }}
-                  </td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-    }
   }
 
   @if (formError()) {

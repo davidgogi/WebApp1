@@ -2,8 +2,8 @@
   #dialog
   class="modal"
   [attr.aria-labelledby]="titleId"
+  [style.width]="width() ? 'min(' + width() + 'px, calc(100vw - 32px))' : null"
   (cancel)="onCancel($event)"
-  (click)="onDialogClick($event)"
 >
   <div class="modal__panel">
     <div class="modal__header">

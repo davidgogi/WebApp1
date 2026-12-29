@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { PAGE_SIZES, Pagination } from './pagination';
+import { PAGE_SIZES, PagerState } from './pagination';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 
 @Component({
@@ -9,9 +9,8 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
   styleUrl: './pager.css',
 })
 export class Pager {
-  readonly pagination = input.required<Pagination<unknown>>();
-
-  protected readonly pageSizes = PAGE_SIZES;
+  readonly pagination = input.required<PagerState>();
+  readonly sizes = input<readonly number[]>(PAGE_SIZES);
 
   protected changeSize(event: Event): void {
     this.pagination().setPageSize(Number((event.target as HTMLSelectElement).value));

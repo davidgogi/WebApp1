@@ -18,7 +18,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { Modal } from '../../../../shared/modal/modal';
-import { HistoryDrawer } from '../../history-drawer/history-drawer';
+import { HistoryDrawer } from '../../../../shared/history-drawer/history-drawer';
 import { Project } from '../../projects/project.model';
 import { ProjectForm } from '../../projects/project-form/project-form';
 import { ClarifyDialog } from '../clarify-dialog/clarify-dialog';

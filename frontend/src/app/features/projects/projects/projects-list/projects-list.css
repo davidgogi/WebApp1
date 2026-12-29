@@ -391,3 +391,10 @@ button.pj-badge:hover {
 .col-drop-after {
   box-shadow: inset -3px 0 0 var(--accent);
 }
+
+.pj-th {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

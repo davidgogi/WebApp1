@@ -74,9 +74,13 @@ export class Shell {
   protected readonly showHr = computed(() => canAccessModule(this.user(), 'hr'));
   protected readonly showRs = computed(() => canAccessModule(this.user(), 'rs'));
   protected readonly showCounterparties = computed(() => canAccessModule(this.user(), 'counterparties'));
-  protected readonly showParameters = computed(
+  protected readonly showProjectParameters = computed(
     () => this.showProjects() && isAtLeast(inModule(this.user(), 'projects'), 'manager'),
   );
+  protected readonly isCounterpartiesAdmin = computed(() =>
+    isAtLeast(inModule(this.user(), 'counterparties'), 'module_admin'),
+  );
+  protected readonly showParameters = computed(() => this.showProjectParameters() || this.isCounterpartiesAdmin());
   protected readonly showWms = computed(() => canAccessModule(this.user(), 'wms'));
   protected readonly showStore = computed(() => canAccessModule(this.user(), 'store'));
   protected readonly showRestaurant = computed(() => canAccessModule(this.user(), 'restaurant'));

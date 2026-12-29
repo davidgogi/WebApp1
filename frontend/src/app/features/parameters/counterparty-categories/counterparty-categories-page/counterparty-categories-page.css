@@ -1,0 +1,268 @@
+.pt-active {
+  width: 100px;
+}
+
+.pt-count {
+  width: 220px;
+  white-space: nowrap;
+}
+
+.pt-actions {
+  width: 110px;
+}
+
+.pt-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pt-icon,
+.pt-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pt-icon:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.pt-confirm {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.pt-switch {
+  position: relative;
+  display: inline-block;
+  width: 30px;
+  height: 17px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: var(--line);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.pt-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 36, 58, 0.25);
+  transition: transform 140ms ease;
+}
+
+.pt-switch--on {
+  background: var(--accent);
+}
+
+.pt-switch--on::after {
+  transform: translateX(13px);
+}
+
+.pt-switch--static {
+  cursor: default;
+}
+
+.pt-switch--locked {
+  opacity: 0.45;
+}
+
+.pt-switch:disabled {
+  cursor: progress;
+}
+
+.pt-input {
+  width: 100%;
+  max-width: 460px;
+}
+
+.pt-row--editing > td {
+  background: var(--surface-muted);
+}
+
+.pt-row--inactive > td:first-child {
+  color: var(--ink-faint);
+}
+
+.pt-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.pt-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(420px, 86vw);
+}
+
+.pt-dialog p {
+  margin: 0;
+}
+
+.pt-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pt-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 80;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  padding: 9px 14px;
+  background: var(--dark);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 36, 58, 0.24);
+}
+
+.pt-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pt-history-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pt-history-button:hover {
+  color: var(--ink);
+}
+
+.pt-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pt-icon:disabled:hover {
+  border-color: transparent;
+  color: var(--ink-muted);
+}
+
+.pt-icon--bordered {
+  border-color: var(--line);
+}
+
+.pt-row-error {
+  display: block;
+  margin-top: 3px;
+}
+
+.pt-empty {
+  color: var(--ink-muted);
+}
+
+.pt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(16, 36, 58, 0.35);
+}
+
+.pt-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 71;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100vw);
+  background: var(--surface);
+  box-shadow: -8px 0 24px rgba(16, 36, 58, 0.18);
+}
+
+.pt-drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pt-drawer__head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pt-drawer__head p {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.pt-drawer__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pt-drawer__body {
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+}
+
+.pt-entry {
+  display: grid;
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pt-entry__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+}
+
+.pt-entry__text {
+  margin: 0;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+
+.pt-input.invalid {
+  border-color: var(--danger);
+}

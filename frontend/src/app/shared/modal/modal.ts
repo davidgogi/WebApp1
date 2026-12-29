@@ -13,6 +13,7 @@ let nextId = 0;
 export class Modal {
   readonly open = input(false);
   readonly title = input('');
+  readonly width = input<number | null>(null);
   readonly closed = output<void>();
 
   protected readonly XIcon = X;
@@ -36,11 +37,5 @@ export class Modal {
     }
     event.preventDefault();
     this.closed.emit();
-  }
-
-  protected onDialogClick(event: MouseEvent): void {
-    if (event.target === this.dialog().nativeElement) {
-      this.closed.emit();
-    }
   }
 }

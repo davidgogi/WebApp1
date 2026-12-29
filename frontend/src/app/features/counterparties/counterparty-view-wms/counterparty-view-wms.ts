@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { CategoryPicker } from '../../../shared/counterparties/category-picker/category-picker';
+import { codeProblem, normalizeCode } from '../../../shared/counterparties/identification-code';
 import { DateInput } from '../../../shared/date-input/date-input';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -31,6 +33,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { canAccessModule, inModule, isAtLeast } from '../../../core/auth/access';
 import { saveFile } from '../../../shared/xlsx-import/xlsx-import.model';
+import { isValidEmail } from '../../../shared/email/email';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 const DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';
@@ -48,7 +51,7 @@ interface Draft {
   legalForm: LegalForm | '';
   identificationCode: string;
   vatPayer: boolean;
-  category: string;
+  categoryId: string;
   note: string;
   contactPerson: string;
   phone: string;
@@ -71,7 +74,7 @@ const isMoney = (value: number | null, max: number) =>
 
 @Component({
   selector: 'app-counterparty-view-wms',
-  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm],
+  imports: [DateInput, TranslatePipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, LucideAngularModule, Modal, CounterpartyForm, CategoryPicker],
   templateUrl: './counterparty-view-wms.html',
   styleUrl: './counterparty-view-wms.css',
 })
@@ -187,7 +190,7 @@ export class CounterpartyViewWms implements OnInit {
       legalForm: c.legalForm ?? '',
       identificationCode: c.identificationCode ?? '',
       vatPayer: c.vatPayer,
-      category: c.category ?? '',
+      categoryId: c.categoryId ?? '',
       note: c.note ?? '',
       contactPerson: c.contactPerson ?? '',
       phone: c.phone ?? '',
@@ -264,20 +267,10 @@ export class CounterpartyViewWms implements OnInit {
   private problem(section: Section, d: Draft): string {
     switch (section) {
       case 'main': {
-        const code = d.identificationCode.trim();
-        if (!code) {
-          return 'The identification code is required.';
-        }
-        const length = d.organizationType === 'company' ? 9 : 11;
-        if (!new RegExp(`^\\d{${length}}$`).test(code)) {
-          return d.organizationType === 'company'
-            ? "A company's identification code has 9 digits."
-            : "An individual's identification code is the 11-digit personal ID.";
-        }
-        return '';
+        return codeProblem(normalizeCode(d.identificationCode));
       }
       case 'contact':
-        return '';
+        return d.email.trim() && !isValidEmail(d.email) ? 'Enter a valid email address.' : '';
       case 'client':
         if (d.deferredPayment && (d.deferredPaymentDays === null || !isDays(d.deferredPaymentDays))) {
           return 'Enter the deferred payment term: 1–365 days.';
@@ -300,9 +293,9 @@ export class CounterpartyViewWms implements OnInit {
         return {
           organizationType: d.organizationType,
           legalForm: d.legalForm || null,
-          identificationCode: d.identificationCode.trim(),
+          identificationCode: normalizeCode(d.identificationCode),
           vatPayer: d.vatPayer,
-          category: d.category.trim(),
+          categoryId: d.categoryId || null,
           note: d.note.trim(),
         };
       case 'contact':

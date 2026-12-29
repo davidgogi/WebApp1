@@ -39,6 +39,7 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { ColumnHeader, ColumnTable } from '../../../../shared/column-order/column-header';
 import { ColumnTools } from '../../../../shared/column-order/column-tools';
 import { ColumnOrder } from '../../../../shared/column-order/column-order';
+import { validEmail } from '../../../../shared/email/email';
 
 type FieldName =
   | 'firstName'
@@ -344,7 +345,7 @@ export class EmployeesList implements OnInit {
       firstName: ['', notBlank],
       lastName: ['', notBlank],
       personalId: ['', [Validators.required, pattern(/^\d{11}$/, 'personalId')]],
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, validEmail]],
       phone: ['', [Validators.required, pattern(/^\+?[0-9 ()-]{7,20}$/, 'phone')]],
       position: ['', notBlank],
       birthDate: ['', [Validators.required, inThePast]],

@@ -3,9 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ImportReport, ImportSource } from '../xlsx-import/xlsx-import.model';
-import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyProject, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow } from './counterparty.model';
+import { BankAccountPayload, Counterparty, CounterpartyBankAccount, CounterpartyDocument, CounterpartyReceipt, CounterpartyProject, CounterpartyDocumentType, CounterpartyHistoryEntry, CounterpartyPayload, CounterpartyPreviewRow, CounterpartyCategory, CounterpartyCategoryHistoryEntry, CounterpartyCategoryStatus } from './counterparty.model';
 
 const API_URL = `${API_BASE_URL}/counterparties`;
+const CATEGORIES_URL = `${API_BASE_URL}/counterparty-categories`;
 
 @Injectable({
   providedIn: 'root',
@@ -15,6 +16,11 @@ export class CounterpartyService {
 
   list(): Observable<Counterparty[]> {
     return this.http.get<Counterparty[]>(API_URL);
+  }
+
+  codeOwner(code: string, exceptId?: string): Observable<{ id: string; name: string } | null> {
+    const params: Record<string, string> = exceptId ? { code, exceptId } : { code };
+    return this.http.get<{ id: string; name: string } | null>(`${API_URL}/code-owner`, { params });
   }
 
   get(id: string): Observable<Counterparty> {
@@ -74,8 +80,24 @@ export class CounterpartyService {
     return this.http.get<Pick<Counterparty, 'id' | 'name' | 'identificationCode'>[]>(`${API_URL}/supplier-options`);
   }
 
-  categories(): Observable<string[]> {
-    return this.http.get<string[]>(`${API_URL}/categories`);
+  categoryList(): Observable<CounterpartyCategory[]> {
+    return this.http.get<CounterpartyCategory[]>(CATEGORIES_URL);
+  }
+
+  categoryHistory(): Observable<CounterpartyCategoryHistoryEntry[]> {
+    return this.http.get<CounterpartyCategoryHistoryEntry[]>(`${CATEGORIES_URL}/history`);
+  }
+
+  createCategory(name: string): Observable<CounterpartyCategory> {
+    return this.http.post<CounterpartyCategory>(CATEGORIES_URL, { name });
+  }
+
+  updateCategory(id: string, changes: { name?: string; status?: CounterpartyCategoryStatus }): Observable<CounterpartyCategory> {
+    return this.http.patch<CounterpartyCategory>(`${CATEGORIES_URL}/${id}`, changes);
+  }
+
+  removeCategory(id: string): Observable<void> {
+    return this.http.delete<void>(`${CATEGORIES_URL}/${id}`);
   }
 
   history(id: string): Observable<CounterpartyHistoryEntry[]> {

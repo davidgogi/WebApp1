@@ -1,12 +1,12 @@
 import { Transform } from 'class-transformer';
 import {
-  IsEmail,
   IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
 } from 'class-validator';
+import { IsValidEmail } from '../../../common/email.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -33,7 +33,7 @@ export class UpdateEmployeeDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsEmail()
+  @IsValidEmail()
   email?: string;
 
   @IsOptional()

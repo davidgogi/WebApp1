@@ -1,15 +1,12 @@
 import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { CodeOwnerCheck, codeProblem, georgianCodeHint, normalizeCode } from '../identification-code';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Trash2 } from 'lucide-angular';
 import {
-  COUNTERPARTY_HISTORY_ACTIONS,
-  COUNTERPARTY_SOURCE_LABELS,
   Counterparty,
   CounterpartyContact,
-  CounterpartyHistoryEntry,
   CounterpartyPayload,
   CounterpartyType,
   CounterpartyStatus,
@@ -21,10 +18,12 @@ import {
 } from '../counterparty.model';
 import { CounterpartyService } from '../counterparty.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
+import { CategoryPicker } from '../category-picker/category-picker';
+import { isValidEmail } from '../../email/email';
 
 @Component({
   selector: 'app-counterparty-form',
-  imports: [TranslatePipe, FormsModule, LucideAngularModule, DatePipe],
+  imports: [TranslatePipe, FormsModule, LucideAngularModule, CategoryPicker],
   templateUrl: './counterparty-form.html',
   styleUrl: './counterparty-form.css',
 })
@@ -42,22 +41,20 @@ export class CounterpartyForm implements OnInit {
   readonly saved = output<Counterparty>();
   readonly cancelled = output<void>();
 
-  protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
 
-  protected readonly historyActions = COUNTERPARTY_HISTORY_ACTIONS;
-  protected readonly sourceLabels = COUNTERPARTY_SOURCE_LABELS;
 
   protected readonly legalFormLabels = LEGAL_FORM_LABELS;
-  protected readonly tab = signal<'main' | 'contacts' | 'history'>('main');
-  protected readonly categories = signal<string[]>([]);
-  protected readonly history = signal<CounterpartyHistoryEntry[]>([]);
-  protected readonly historyState = signal<'' | 'loading' | 'loaded' | 'error'>('');
+  protected readonly tab = signal<'main' | 'contacts'>('main');
   protected readonly isSaving = signal(false);
   protected readonly formError = signal('');
   protected readonly name = signal('');
   protected readonly organizationType = signal<OrganizationType>('company');
   protected readonly identificationCode = signal('');
+  protected readonly codeOwner = new CodeOwnerCheck();
+  protected readonly codeHint = computed(() =>
+    georgianCodeHint(normalizeCode(this.identificationCode()), this.organizationType()),
+  );
   protected readonly counterpartyType = signal<CounterpartyType | ''>('');
   protected readonly isClient = computed(() => this.counterpartyType() === 'client' || this.counterpartyType() === 'both');
   protected readonly legalForm = signal<LegalForm | ''>('');
@@ -75,8 +72,12 @@ export class CounterpartyForm implements OnInit {
   protected readonly contactPerson = signal('');
   protected readonly phone = signal('');
   protected readonly email = signal('');
+  protected readonly emailChecked = signal(false);
+  protected readonly emailInvalid = computed(
+    () => this.emailChecked() && this.email().trim() !== '' && !isValidEmail(this.email()),
+  );
   protected readonly address = signal('');
-  protected readonly category = signal('');
+  protected readonly categoryId = signal('');
   protected readonly note = signal('');
   protected readonly status = signal<CounterpartyStatus>('active');
   protected readonly contacts = signal<CounterpartyContact[]>([]);
@@ -88,6 +89,7 @@ export class CounterpartyForm implements OnInit {
   protected readonly contactEmail = signal('');
 
   constructor() {
+    effect(() => this.codeOwner.check(this.identificationCode(), this.counterparty()?.id));
     effect(() => {
       const form = this.legalForm();
       if (form && !this.legalForms().includes(form)) {
@@ -121,33 +123,10 @@ export class CounterpartyForm implements OnInit {
     this.phone.set(values?.phone ?? '');
     this.email.set(values?.email ?? '');
     this.address.set(values?.address ?? '');
-    this.category.set(values?.category ?? '');
+    this.categoryId.set(values?.categoryId ?? '');
     this.note.set(values?.note ?? '');
     this.status.set(values?.status ?? 'active');
     this.contacts.set(this.counterparty()?.contacts ?? []);
-    this.counterpartyService.categories().subscribe({
-      next: (categories) => this.categories.set(categories),
-      error: () => this.categories.set([]),
-    });
-  }
-
-  openHistory(): void {
-    const id = this.counterparty()?.id;
-    if (!id) {
-      return;
-    }
-    this.tab.set('history');
-    if (this.historyState() === 'loading' || this.historyState() === 'loaded') {
-      return;
-    }
-    this.historyState.set('loading');
-    this.counterpartyService.history(id).subscribe({
-      next: (entries) => {
-        this.history.set(entries);
-        this.historyState.set('loaded');
-      },
-      error: () => this.historyState.set('error'),
-    });
   }
 
   addContact(): void {
@@ -155,18 +134,18 @@ export class CounterpartyForm implements OnInit {
       firstName: this.contactFirstName().trim(),
       lastName: this.contactLastName().trim(),
       phone: this.contactPhone().trim(),
-      position: this.contactPosition().trim(),
-      email: this.contactEmail().trim(),
+      position: this.contactPosition().trim() || null,
+      email: this.contactEmail().trim() || null,
     };
-    if (Object.values(contact).some((value) => !value)) {
-      this.contactError.set('Fill in every field of the contact.');
+    if (!contact.firstName || !contact.lastName || !contact.phone) {
+      this.contactError.set('Fill in the first name, last name and phone of the contact.');
       return;
     }
     if (!/^\+?[0-9 ()-]{7,20}$/.test(contact.phone)) {
       this.contactError.set('Enter a valid phone number.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
+    if (contact.email && !isValidEmail(contact.email)) {
       this.contactError.set('Enter a valid email address.');
       return;
     }
@@ -203,18 +182,23 @@ export class CounterpartyForm implements OnInit {
   }
 
   save(): void {
-    const code = this.identificationCode().trim();
+    const code = normalizeCode(this.identificationCode());
     if (!this.name().trim()) {
       this.showError('The counterparty name is required.');
       return;
     }
     const counterpartyType = this.counterpartyType();
     if (!counterpartyType) {
-      this.showError('Choose a counterparty type.');
+      this.showError('Choose a counterparty role.');
       return;
     }
-    if (!code) {
-      this.showError('The identification code is required.');
+    const problem = codeProblem(code);
+    if (problem) {
+      this.showError(problem);
+      return;
+    }
+    if (this.codeOwner.owner()) {
+      this.showError('This identification code is already used by another counterparty.');
       return;
     }
     const deferred = this.isClient() && this.deferredPayment();
@@ -223,13 +207,10 @@ export class CounterpartyForm implements OnInit {
       this.showError('Enter the deferred payment term: 1–365 days.');
       return;
     }
-    const length = this.organizationType() === 'company' ? 9 : 11;
-    if (!new RegExp(`^\\d{${length}}$`).test(code)) {
-      this.showError(
-        this.organizationType() === 'company'
-          ? "A company's identification code has 9 digits."
-          : "An individual's identification code is the 11-digit personal ID.",
-      );
+    if (this.email().trim() && !isValidEmail(this.email())) {
+      this.emailChecked.set(true);
+      this.tab.set('main');
+      this.showError('Enter a valid email address.');
       return;
     }
     if (this.hasUnaddedContact()) {
@@ -251,7 +232,7 @@ export class CounterpartyForm implements OnInit {
       address: this.address().trim(),
       actualAddress: this.sameAsAddress() ? null : this.actualAddress().trim() || null,
       legalForm: this.legalForm() || null,
-      category: this.category().trim(),
+      categoryId: this.categoryId() || null,
       note: this.note().trim(),
       status: this.status(),
       contacts: this.contacts().map(({ firstName, lastName, phone, position, email }) => ({

@@ -1,4 +1,5 @@
-import { WritableSignal, computed, effect, signal } from '@angular/core';
+import { WritableSignal, computed, effect, signal, untracked } from '@angular/core';
+import { PagerState } from '../pager/pagination';
 
 export interface FilterChoice {
   value: string;
@@ -34,6 +35,13 @@ export interface RowGroup<T> {
   rows: T[];
   shown: T[];
   hidden: number;
+  pager: PagerState | null;
+}
+
+export interface GroupPaging {
+  pageSize: number;
+  sizes: readonly number[];
+  resetOn?: () => unknown;
 }
 
 const GROUP_PAGE = 20;
@@ -79,6 +87,8 @@ export class ListGrouping<T> {
   readonly value: WritableSignal<string>;
   readonly collapsed: WritableSignal<string[]>;
   private readonly expanded = signal<string[]>([]);
+  private readonly pageOf = signal<Record<string, number>>({});
+  private readonly sizeOf = signal<Record<string, number>>({});
 
   readonly choices = computed(() => [
     { value: NONE, label: 'No grouping' },
@@ -101,15 +111,37 @@ export class ListGrouping<T> {
       buckets.set(key, [...(buckets.get(key) ?? []), row]);
     }
     const expanded = this.expanded();
+    const pages = this.pageOf();
+    const sizes = this.sizeOf();
     const groups = [...buckets.entries()].map(([key, rows]) => {
-      const shown = expanded.includes(key) ? rows : rows.slice(0, GROUP_PAGE);
+      let shown = expanded.includes(key) ? rows : rows.slice(0, GROUP_PAGE);
+      let pager: PagerState | null = null;
+      if (this.paging) {
+        const size = sizes[key] ?? this.paging.pageSize;
+        const pageCount = Math.max(1, Math.ceil(rows.length / size));
+        const current = Math.min(pages[key] ?? 1, pageCount);
+        shown = rows.slice((current - 1) * size, current * size);
+        if (rows.length >= this.paging.pageSize) {
+          pager = {
+            pageSize: () => size,
+            current: () => current,
+            pageCount: () => pageCount,
+            goTo: (page) => this.pageOf.update((all) => ({ ...all, [key]: Math.min(Math.max(1, page), pageCount) })),
+            setPageSize: (next) => {
+              this.sizeOf.update((all) => ({ ...all, [key]: next }));
+              this.pageOf.update((all) => ({ ...all, [key]: 1 }));
+            },
+          };
+        }
+      }
       return {
         key,
         title: key ? (option.title?.(key) ?? key) : (option.emptyTitle ?? 'Not set'),
         translate: !key || (typeof option.translate === 'function' ? option.translate(key) : !!option.translate),
         rows,
         shown,
-        hidden: rows.length - shown.length,
+        hidden: this.paging ? 0 : rows.length - shown.length,
+        pager,
       };
     });
     const order = option.order ?? 'alpha';
@@ -132,18 +164,28 @@ export class ListGrouping<T> {
     private readonly options: GroupOption<T>[],
     private readonly rows: () => T[],
     defaultValue = NONE,
+    readonly paging: GroupPaging | null = null,
   ) {
     const stored = localStorage.getItem(`groupBy:${id}`);
     this.value = signal(stored && (stored === NONE || options.some((o) => o.value === stored)) ? stored : defaultValue);
     this.collapsed = signal(this.storedCollapsed(this.value()));
     effect(() => localStorage.setItem(`groupBy:${this.id}`, this.value()));
     effect(() => localStorage.setItem(`groupBy:${this.id}:collapsed:${this.value()}`, JSON.stringify(this.collapsed())));
+    const resetOn = paging?.resetOn;
+    if (resetOn) {
+      effect(() => {
+        resetOn();
+        untracked(() => this.pageOf.set({}));
+      });
+    }
   }
 
   set(value: string): void {
     this.value.set(value);
     this.collapsed.set(this.storedCollapsed(value));
     this.expanded.set([]);
+    this.pageOf.set({});
+    this.sizeOf.set({});
   }
 
   isCollapsed(key: string): boolean {

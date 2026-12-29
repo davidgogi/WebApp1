@@ -153,7 +153,7 @@ export class ProjectForm implements OnInit {
     const list = this.clients().filter((client) => client.status === 'active' || client.id === this.draft().clientId);
     return query
       ? list.filter(
-          (client) => client.name.toLowerCase().includes(query) || client.identificationCode.includes(query),
+          (client) => client.name.toLowerCase().includes(query) || client.identificationCode.toLowerCase().includes(query),
         )
       : list;
   });

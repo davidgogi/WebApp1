@@ -4,6 +4,9 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   type Relation,
@@ -12,6 +15,7 @@ import {
 } from 'typeorm';
 import { TenantEntity } from '../companies/tenant.entity.js';
 import { CounterpartyContact } from './counterparty-contact.entity.js';
+import { CounterpartyCategory } from './categories/counterparty-category.entity.js';
 import { formatDocumentNumber } from '../common/document-number.js';
 import { decimalTransformer } from '../common/decimal.transformer.js';
 import { CounterpartyStatus } from './counterparty-status.enum.js';
@@ -67,8 +71,18 @@ export class Counterparty extends TenantEntity {
   @Column({ name: 'actual_address', type: 'varchar', nullable: true })
   actualAddress!: string | null;
 
-  @Column({ type: 'varchar', nullable: true })
-  category!: string | null;
+  @Index()
+  @Column({ name: 'category_id', type: 'uuid', nullable: true })
+  categoryId!: string | null;
+
+  @ManyToOne(() => CounterpartyCategory, { onDelete: 'RESTRICT' })
+  @JoinColumn([
+    { name: 'company_id', referencedColumnName: 'companyId' },
+    { name: 'category_id', referencedColumnName: 'id' },
+  ])
+  categoryRecord?: Relation<CounterpartyCategory> | null;
+
+  category?: string | null;
 
   @Column({ type: 'text', nullable: true })
   note!: string | null;
@@ -130,5 +144,9 @@ export class Counterparty extends TenantEntity {
   @AfterLoad()
   setCode(): void {
     this.code = formatDocumentNumber('CP', this.number);
+    if (this.categoryRecord !== undefined || !this.categoryId) {
+      this.category = this.categoryRecord?.name ?? null;
+      delete this.categoryRecord;
+    }
   }
 }

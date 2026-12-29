@@ -3,7 +3,6 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsISO8601,
   IsNotEmpty,
@@ -19,6 +18,7 @@ import { AppModuleName } from '../../../companies/app-module.enum.js';
 import { CompanyStatus } from '../../../companies/company-status.enum.js';
 import { LegalForm } from '../../../companies/legal-form.enum.js';
 import { PaymentMethod } from '../payment-method.enum.js';
+import { IsValidEmail } from '../../../common/email.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -59,7 +59,7 @@ export class CreateCompanyDto {
   legalAddress!: string;
 
   @Transform(trim)
-  @IsEmail()
+  @IsValidEmail()
   contactEmail!: string;
 
   @Transform(trim)
@@ -138,7 +138,7 @@ export class UpdateCompanyDto {
 
   @IsOptional()
   @Transform(trim)
-  @IsEmail()
+  @IsValidEmail()
   contactEmail?: string;
 
   @IsOptional()

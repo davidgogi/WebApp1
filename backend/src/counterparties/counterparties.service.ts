@@ -17,15 +17,23 @@ import { Receipt } from '../wms/receipts/receipt.entity.js';
 import { Project } from '../projects/projects/project.entity.js';
 import {
   CreateCounterpartyDto,
+  normalizeCode,
   CounterpartyContactDto,
   UpdateCounterpartyDto,
 } from './dto/counterparty.dto.js';
 import { CounterpartyContact } from './counterparty-contact.entity.js';
+import { CounterpartyCategoriesService } from './categories/counterparty-categories.service.js';
 import { Counterparty } from './counterparty.entity.js';
 import { CounterpartyStatus } from './counterparty-status.enum.js';
-import { OrganizationType } from './organization-type.enum.js';
 import { LEGAL_FORMS_BY_TYPE } from './legal-form.enum.js';
 import { nextDocumentNumber } from '../common/document-number.js';
+import {
+  MANAGER_HIDDEN_HISTORY_FIELDS,
+  contactChanges,
+  counterpartySnapshot,
+  counterpartyTypeName,
+  snapshotChanges,
+} from './counterparty-history.js';
 import { isValidIban, normalizeIban } from '../common/iban.js';
 
 export type NewCounterparty = Pick<
@@ -48,14 +56,14 @@ export type NewCounterparty = Pick<
   | 'phone'
   | 'email'
   | 'address'
-  | 'category'
+  | 'categoryId'
   | 'note'
   | 'status'
 >;
 
 export type CounterpartyHistoryEntry = Pick<
   AuditLog,
-  'id' | 'createdAt' | 'actorName' | 'action' | 'source'
+  'id' | 'createdAt' | 'actorName' | 'action' | 'source' | 'changes'
 >;
 
 const STATUS_NAMES: Record<CounterpartyStatus, string> = {
@@ -68,14 +76,14 @@ type ContactFields = Pick<
   'firstName' | 'lastName' | 'phone' | 'position' | 'email'
 >;
 
-const contactsKey = (contacts: ContactFields[]) =>
+const contactsKey = (contacts: (Omit<ContactFields, 'position' | 'email'> & { position?: string | null; email?: string | null })[]) =>
   JSON.stringify(
     contacts.map(({ firstName, lastName, phone, position, email }) => [
       firstName,
       lastName,
       phone,
-      position,
-      email,
+      position ?? null,
+      email ?? null,
     ]),
   );
 
@@ -100,6 +108,7 @@ export class CounterpartiesService {
     @InjectRepository(Project)
     private readonly projectsRepository: Repository<Project>,
     private readonly audit: AuditService,
+    private readonly categories: CounterpartyCategoriesService,
   ) {}
 
   private forReader<T extends Counterparty>(actor: AuthUser, counterparty: T): T {
@@ -115,7 +124,7 @@ export class CounterpartiesService {
   async findAll(actor: AuthUser): Promise<Counterparty[]> {
     const counterparties = await this.counterpartiesRepository.find({
       where: { companyId: actor.companyId! },
-      relations: { contacts: true },
+      relations: { contacts: true, categoryRecord: true },
       order: { name: 'ASC', contacts: { createdAt: 'ASC' } },
     });
     const counts: { counterpartyId: string; count: string }[] =
@@ -159,7 +168,7 @@ export class CounterpartiesService {
   async findOne(actor: AuthUser, id: string): Promise<Counterparty> {
     const counterparty = await this.counterpartiesRepository.findOne({
       where: { id, companyId: actor.companyId! },
-      relations: { contacts: true },
+      relations: { contacts: true, categoryRecord: true },
       order: { contacts: { createdAt: 'ASC' } },
     });
     if (!counterparty) {
@@ -188,15 +197,18 @@ export class CounterpartiesService {
     });
   }
 
-  async categories(actor: AuthUser): Promise<string[]> {
-    const rows: { category: string }[] = await this.counterpartiesRepository
-      .createQueryBuilder('counterparty')
-      .select('DISTINCT counterparty.category', 'category')
-      .where('counterparty.company_id = :companyId', { companyId: actor.companyId })
-      .andWhere("COALESCE(counterparty.category, '') <> ''")
-      .orderBy('category')
-      .getRawMany();
-    return rows.map((row) => row.category);
+  async codeOwner(
+    actor: AuthUser,
+    code: string,
+    exceptId?: string,
+  ): Promise<{ id: string; name: string } | null> {
+    const identificationCode = normalizeCode(code);
+    if (!identificationCode) return null;
+    const owner = await this.counterpartiesRepository.findOne({
+      select: { id: true, name: true },
+      where: { companyId: actor.companyId!, identificationCode },
+    });
+    return owner && owner.id !== exceptId ? { id: owner.id, name: owner.name } : null;
   }
 
   async history(actor: AuthUser, id: string): Promise<CounterpartyHistoryEntry[]> {
@@ -206,13 +218,14 @@ export class CounterpartiesService {
         isAtLeast(actor, UserRole.MODULE_ADMIN) ||
         !(entry.action.startsWith('counterparty.bank_account') || entry.action.startsWith('counterparty.document')),
     );
-    return entries.map(({ id, createdAt, actorName, action, source }) => ({
-      id,
-      createdAt,
-      actorName,
-      action,
-      source,
-    }));
+    const admin = isAtLeast(actor, UserRole.MODULE_ADMIN);
+    return entries.flatMap(({ id, createdAt, actorName, action, source, changes }) => {
+      const shown = admin ? changes : changes?.filter((change) => !MANAGER_HIDDEN_HISTORY_FIELDS.has(change.field));
+      if (changes?.length && !shown?.length) {
+        return [];
+      }
+      return [{ id, createdAt, actorName, action, source, changes: shown ?? null }];
+    });
   }
 
   async create(actor: AuthUser, dto: CreateCounterpartyDto): Promise<Counterparty> {
@@ -223,10 +236,11 @@ export class CounterpartiesService {
       note: note || null,
       companyId: actor.companyId!,
     });
-    this.assertCodeFitsOrganizationType(counterparty);
     this.assertHasCounterpartyType(counterparty);
     this.applyDetailRules(counterparty, dto.legalForm !== undefined);
+    const category = fields.categoryId ? await this.categories.usable(actor, fields.categoryId) : null;
     const saved = await this.save(counterparty, actor, contacts);
+    saved.category = category?.name ?? null;
     await this.audit.record(
       actor,
       'counterparty.create',
@@ -297,6 +311,11 @@ export class CounterpartiesService {
   ): Promise<Counterparty> {
     const { contacts, ...given } = dto;
     const counterparty = await this.findEntity(actor, id);
+    const categoryNames = new Map((await this.categories.all(actor)).map((entry) => [entry.id, entry.name]));
+    const before = counterpartySnapshot(
+      counterparty,
+      counterparty.categoryId ? (categoryNames.get(counterparty.categoryId) ?? null) : null,
+    );
     const fields = {
       ...given,
       ...(given.note !== undefined && { note: given.note || null }),
@@ -305,27 +324,30 @@ export class CounterpartiesService {
     if (fields.name && nameKey(fields.name) !== nameKey(counterparty.name)) {
       await this.assertNameFree(actor, fields.name, id);
     }
+    const category =
+      fields.categoryId === undefined
+        ? undefined
+        : fields.categoryId
+          ? await this.categories.usable(actor, fields.categoryId, counterparty.categoryId)
+          : null;
 
     const sent = Object.entries(fields).filter(
       ([, value]) => value !== undefined,
     ) as [keyof Counterparty, unknown][];
-    const statusBefore = counterparty.status;
-    const fieldsChanged = sent.some(
-      ([key, value]) => key !== 'status' && counterparty[key] !== value,
-    );
-    const contactsChanged =
-      contacts !== undefined &&
-      contactsKey(contacts) !==
-        contactsKey(
-          await this.counterpartiesRepository.manager.find(CounterpartyContact, {
+    const contactsBefore =
+      contacts === undefined
+        ? []
+        : await this.counterpartiesRepository.manager.find(CounterpartyContact, {
             where: { companyId: actor.companyId!, counterpartyId: id },
             order: { createdAt: 'ASC' },
-          }),
-        );
+          });
+    const contactLines =
+      contacts !== undefined && contactsKey(contacts) !== contactsKey(contactsBefore)
+        ? contactChanges(contactsBefore, contacts)
+        : [];
 
     Object.assign(counterparty, Object.fromEntries(sent));
 
-    this.assertCodeFitsOrganizationType(counterparty);
     this.assertHasCounterpartyType(counterparty);
     this.applyDetailRules(counterparty, given.legalForm !== undefined);
     const productCount = await this.productCount(actor, id);
@@ -342,23 +364,21 @@ export class CounterpartiesService {
       throw new ConflictException(`${counterparty.name} is the client on requests, so it must stay a client`);
     }
     const saved = await this.save(counterparty, actor, contacts);
-    const statusChanged = saved.status !== statusBefore;
-    if (statusChanged) {
+    saved.category =
+      category === undefined
+        ? (saved.categoryId ? (categoryNames.get(saved.categoryId) ?? null) : null)
+        : (category?.name ?? null);
+    const changes = [...snapshotChanges(before, counterpartySnapshot(saved, saved.category)), ...contactLines];
+    if (changes.length) {
+      const onlyStatus = changes.every((change) => change.field === 'status');
       await this.audit.record(
         actor,
-        'counterparty.status',
-        `Set counterparty ${saved.name} to ${STATUS_NAMES[saved.status]}`,
+        onlyStatus ? 'counterparty.status' : 'counterparty.update',
+        onlyStatus
+          ? `Set counterparty ${saved.name} to ${STATUS_NAMES[saved.status]}`
+          : `Updated counterparty ${saved.name}`,
         undefined,
-        { entityId: saved.id, source },
-      );
-    }
-    if (fieldsChanged || contactsChanged || !statusChanged) {
-      await this.audit.record(
-        actor,
-        'counterparty.update',
-        `Updated counterparty ${saved.name}`,
-        undefined,
-        { entityId: saved.id, source },
+        { entityId: saved.id, source, changes },
       );
     }
     return Object.assign(saved, { productCount, receiptCount });
@@ -403,6 +423,7 @@ export class CounterpartiesService {
     if (counterparty.isSupplier) {
       return;
     }
+    const typeBefore = counterpartyTypeName(counterparty);
     counterparty.isSupplier = true;
     await this.counterpartiesRepository.save(counterparty);
     await this.audit.record(
@@ -410,7 +431,11 @@ export class CounterpartiesService {
       'counterparty.supplier',
       `Marked ${counterparty.name} as a supplier (first receipt from it)`,
       undefined,
-      { entityId: counterparty.id, source: 'rs' },
+      {
+        entityId: counterparty.id,
+        source: 'rs',
+        changes: [{ field: 'counterpartyType', from: typeBefore, to: counterpartyTypeName(counterparty) }],
+      },
     );
   }
 
@@ -419,7 +444,7 @@ export class CounterpartiesService {
     if (counterparty.legalForm && !forms.includes(counterparty.legalForm)) {
       if (legalFormSent) {
         throw new BadRequestException(
-          "This legal form doesn't fit the organization type",
+          "This legal form doesn't fit the counterparty type",
         );
       }
       counterparty.legalForm = null;
@@ -451,20 +476,6 @@ export class CounterpartiesService {
   private assertHasCounterpartyType(counterparty: Counterparty): void {
     if (!counterparty.isSupplier && !counterparty.isClient) {
       throw new BadRequestException('Choose at least one: Supplier or Client');
-    }
-  }
-
-  private assertCodeFitsOrganizationType(counterparty: Counterparty): void {
-    const code = counterparty.identificationCode;
-    if (code && counterparty.organizationType === OrganizationType.COMPANY && code.length !== 9) {
-      throw new BadRequestException(
-        "A company's identification code has 9 digits",
-      );
-    }
-    if (code && counterparty.organizationType === OrganizationType.INDIVIDUAL && code.length !== 11) {
-      throw new BadRequestException(
-        "An individual's identification code is the 11-digit personal ID",
-      );
     }
   }
 

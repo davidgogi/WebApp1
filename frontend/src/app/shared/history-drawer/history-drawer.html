@@ -1,9 +1,21 @@
 <div class="hd-overlay" (click)="closed.emit()"></div>
-<aside class="hd-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Change history' | t">
+<aside
+  class="hd-drawer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'Change history' | t"
+  [style.width]="'min(' + width() + 'px, 100vw)'"
+>
   <header class="hd-head">
     <div>
       <h2>{{ 'Change history' | t }}</h2>
-      <p>{{ '{p0} · what, who, when' | t: { p0: subtitle() } }}</p>
+      <p>
+        @if (withSource()) {
+          {{ '{p0} · field by field: what, who, when, where from' | t: { p0: subtitle() } }}
+        } @else {
+          {{ '{p0} · what, who, when' | t: { p0: subtitle() } }}
+        }
+      </p>
     </div>
     <button type="button" class="hd-close" [attr.aria-label]="'Close' | t" (click)="closed.emit()">
       <lucide-icon [img]="XIcon" [size]="16"></lucide-icon>
@@ -18,22 +30,27 @@
       @for (entry of entries(); track entry.id) {
         <article class="hd-entry">
           <div class="hd-meta">
-            <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName }}</span>
+            <span>{{ entry.createdAt | date: 'dd.MM.yyyy HH:mm' }} · {{ entry.actorName || ('System' | t) }}</span>
+            @if (sourceLabel(entry.source); as source) {
+              <span class="hd-source">{{ source | t }}</span>
+            }
           </div>
-          @for (change of entry.changes; track $index) {
+          @for (change of entry.changes ?? []; track $index) {
             <p class="hd-line">
               <strong>{{ fieldLabel(change.field) | t }}:</strong>
-              <span class="hd-from">{{ value(change, change.from) }}</span>
+              <span class="hd-from" [class.hd-from--struck]="change.from !== null && change.from !== ''">{{
+                value(change, change.from)
+              }}</span>
               →
               <span>{{ value(change, change.to) }}</span>
             </p>
           } @empty {
             <p class="hd-line">
               <strong>{{ 'Record' | t }}:</strong>
-              @if (entry.action === createAction()) {
+              @if (createActions().includes(entry.action)) {
                 — → {{ 'Created' | t }}
               } @else {
-                {{ 'Changed' | t }}
+                {{ (actionLabels()[entry.action] ?? 'Changed') | t }}
               }
             </p>
           }

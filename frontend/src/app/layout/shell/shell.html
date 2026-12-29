@@ -415,6 +415,17 @@
 
           @if (isSidebarOpen() && isParametersExpanded()) {
             <div class="shell-nav__submenu">
+              @if (isCounterpartiesAdmin()) {
+                <span class="shell-nav__sublabel">{{ 'Counterparties' | t }}</span>
+                <a
+                  class="shell-nav__subitem"
+                  routerLink="/parameters/counterparty-categories"
+                  routerLinkActive="shell-nav__subitem--active"
+                >
+                  {{ 'Counterparty categories' | t }}
+                </a>
+              }
+              @if (showProjectParameters()) {
               <span class="shell-nav__sublabel">{{ 'Project management' | t }}</span>
               @if (isProjectsAdmin()) {
                 <a
@@ -446,6 +457,21 @@
                 routerLinkActive="shell-nav__subitem--active"
               >
                 {{ 'Reasons' | t }}
+              </a>
+              }
+              <a
+                class="shell-nav__subitem"
+                routerLink="/parameters/expense-categories"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Expense categories' | t }}
+              </a>
+              <a
+                class="shell-nav__subitem"
+                routerLink="/parameters/document-types"
+                routerLinkActive="shell-nav__subitem--active"
+              >
+                {{ 'Document types' | t }}
               </a>
               }
             </div>

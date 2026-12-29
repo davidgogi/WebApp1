@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { isEmail } from 'class-validator';
+import { isValidEmail } from '../common/email.js';
 import ExcelJS from 'exceljs';
 import { Repository } from 'typeorm';
 import { AuthUser } from '../auth/auth-user.js';
-import { Language } from '../common/i18n/translate.js';
+import { Language, translate } from '../common/i18n/translate.js';
 import { nameKey } from '../common/name-key.js';
 import {
   ImportReport,
   SheetColumn,
   addInstructionsSheet,
+  addListDropdown,
   addTableSheet,
   addTemplateSheet,
   choiceKey,
@@ -24,6 +25,13 @@ import { OrganizationType } from './organization-type.enum.js';
 import { LEGAL_FORMS_BY_TYPE, LegalForm } from './legal-form.enum.js';
 import { isValidIban, normalizeIban } from '../common/iban.js';
 import { NewCounterparty, CounterpartiesService } from './counterparties.service.js';
+import { CounterpartyCategoriesService } from './categories/counterparty-categories.service.js';
+import { CounterpartyCategory, CounterpartyCategoryStatus } from './categories/counterparty-category.entity.js';
+import {
+  IDENTIFICATION_CODE,
+  IDENTIFICATION_CODE_MESSAGE,
+  normalizeCode,
+} from './dto/counterparty.dto.js';
 
 type Field =
   | 'name'
@@ -85,7 +93,7 @@ const COLUMNS: SheetColumn<Field>[] = [
   },
   {
     field: 'organizationType',
-    header: 'Organization type',
+    header: 'Counterparty type',
     width: 13,
     required: true,
     choices: Object.values(ORGANIZATION_TYPE_LABELS),
@@ -93,7 +101,7 @@ const COLUMNS: SheetColumn<Field>[] = [
   },
   {
     field: 'counterpartyType',
-    header: 'Counterparty type',
+    header: 'Counterparty role',
     width: 18,
     required: true,
     choices: Object.values(COUNTERPARTY_TYPE_LABELS),
@@ -288,7 +296,13 @@ const EXAMPLE_ROWS = [
     '',
   ],
 ];
-const CODE = /^(\d{9}|\d{11})$/;
+const EXAMPLE_CATEGORIES = ['Goods and materials', 'Goods and materials', 'Catering and food'];
+const georgianCodeProblem = (code: string, type: OrganizationType | undefined | null) => {
+  if (!/^\d+$/.test(code)) return null;
+  if (type === OrganizationType.COMPANY && code.length !== 9) return 'A Georgian company code has 9 digits';
+  if (type === OrganizationType.INDIVIDUAL && code.length !== 11) return 'A Georgian personal ID has 11 digits';
+  return null;
+};
 const PHONE = /^\+?[0-9 ()-]{7,20}$/;
 
 const labelKeys = <T extends string>(labels: Record<T, string>) =>
@@ -354,6 +368,7 @@ export class CounterpartyExcelService {
     @InjectRepository(Counterparty)
     private readonly counterpartiesRepository: Repository<Counterparty>,
     private readonly counterpartiesService: CounterpartiesService,
+    private readonly categoriesService: CounterpartyCategoriesService,
   ) {}
 
   async export(actor: AuthUser, language: Language): Promise<Buffer> {
@@ -365,8 +380,8 @@ export class CounterpartyExcelService {
       [
         { header: 'Internal code', width: 12 },
         { header: 'Counterparty name', width: 30 },
-        { header: 'Organization type', width: 18, translated: true },
         { header: 'Counterparty type', width: 18, translated: true },
+        { header: 'Counterparty role', width: 18, translated: true },
         { header: 'Deferred payment, days', width: 14 },
         { header: 'Category', width: 18 },
         { header: 'Identification code', width: 20, text: true },
@@ -412,19 +427,40 @@ export class CounterpartyExcelService {
     return workbookBuffer(workbook, language);
   }
 
-  template(language: Language): Promise<Buffer> {
-    return workbookBuffer(this.templateWorkbook(), language);
+  async template(actor: AuthUser, language: Language): Promise<Buffer> {
+    return workbookBuffer(this.templateWorkbook(await this.activeCategories(actor, language)), language);
   }
 
-  example(language: Language): Promise<Buffer> {
-    return workbookBuffer(this.templateWorkbook(EXAMPLE_ROWS), language);
+  async example(actor: AuthUser, language: Language): Promise<Buffer> {
+    const categories = await this.activeCategories(actor, language);
+    const pick = (english: string) =>
+      categories.find((category) => nameKey(category.name) === nameKey(translate(english, language)))?.name ?? '';
+    const categoryColumn = COLUMNS.findIndex((column) => column.field === 'category');
+    const rows = EXAMPLE_ROWS.map((row, index) =>
+      row.map((value, column) =>
+        column === categoryColumn ? pick(EXAMPLE_CATEGORIES[index] ?? '') : value,
+      ),
+    );
+    return workbookBuffer(this.templateWorkbook(categories, rows), language);
   }
 
-  private templateWorkbook(rows: string[][] = []): ExcelJS.Workbook {
+  private async activeCategories(actor: AuthUser, language: Language): Promise<CounterpartyCategory[]> {
+    await this.categoriesService.ensureDefaults(actor, language);
+    return (await this.categoriesService.all(actor)).filter(
+      (category) => category.status === CounterpartyCategoryStatus.ACTIVE,
+    );
+  }
+
+  private templateWorkbook(categories: CounterpartyCategory[], rows: string[][] = []): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
-    const sheet = addTemplateSheet(workbook, SHEET_NAME, COLUMNS, {
-      markRequired: false,
-    });
+    const sheet = addTemplateSheet(workbook, SHEET_NAME, COLUMNS);
+    addListDropdown(
+      sheet,
+      COLUMNS.findIndex((column) => column.field === 'category') + 1,
+      'Categories',
+      categories.length,
+      'Choose a category from the list (see the Categories sheet)',
+    );
     // Not addRows: the dropdown setup already created rows 2..1001, so appending would put the examples at row 1002.
     rows.forEach((values, index) =>
       values.forEach((value, column) => {
@@ -440,8 +476,8 @@ export class CounterpartyExcelService {
           'Must not repeat an existing counterparty or another row (capitals and extra spaces are ignored).',
           'Mars Georgia',
         ],
-        ['Organization type', 'Yes', 'Company or Individual.', 'Company'],
-        ['Counterparty type', 'Yes', 'Supplier, Client or Both.', 'Supplier'],
+        ['Counterparty type', 'Yes', 'Company or Individual.', 'Company'],
+        ['Counterparty role', 'Yes', 'Supplier, Client or Both.', 'Supplier'],
         [
           'Deferred payment, days',
           'No',
@@ -451,13 +487,13 @@ export class CounterpartyExcelService {
         [
           'Category',
           'No',
-          'Free text: what the counterparty deals in.',
-          'Groceries',
+          'An active category, as on the Categories sheet (pick it from the dropdown).',
+          'Goods and materials',
         ],
         [
           'Identification code',
           'Yes',
-          '9 digits for a company, the 11-digit personal ID for an individual. Must not repeat an existing counterparty or another row.',
+          'Up to 30 letters and digits. Georgian codes: 9 digits for a company, the 11-digit personal ID for an individual. Must not repeat an existing counterparty or another row.',
           '405123456',
         ],
         ['VAT status', 'Yes', 'VAT payer or Not a VAT payer.', 'VAT payer'],
@@ -488,10 +524,19 @@ export class CounterpartyExcelService {
       [
         `The sheet named "${SHEET_NAME}" is read (or the first sheet). Empty rows are skipped.`,
         'An exported counterparties file can be imported too: its extra columns (Products, Receipts) are ignored.',
-        'Counterparty name, Organization type, Counterparty type, Identification code, VAT status and Status must be filled in for every counterparty; the other columns are optional.',
+        'Counterparty name, Counterparty type, Counterparty role, Identification code, VAT status and Status must be filled in for every counterparty; the other columns are optional.',
         'At most 1000 counterparties per file. If any row has an error, nothing is imported.',
         'This only adds new counterparties: a counterparty that already exists is reported as an error, not updated.',
+        'New categories are added in Parameters → Counterparty categories first.',
       ],
+    );
+    addTableSheet(
+      workbook,
+      'Categories',
+      [{ header: 'Category', width: 34, translated: categories.length === 0 }],
+      categories.length
+        ? categories.map((category) => [category.name])
+        : [['No active categories yet. Add them in Parameters → Counterparty categories first.']],
     );
     return workbook;
   }
@@ -539,6 +584,13 @@ export class CounterpartyExcelService {
       select: { name: true, identificationCode: true },
       where: { companyId: actor.companyId! },
     });
+    const allCategories = await this.categoriesService.all(actor);
+    const activeCategories = allCategories.filter((category) => category.status === CounterpartyCategoryStatus.ACTIVE);
+    const categoryByKey = new Map(activeCategories.map((category) => [nameKey(category.name), category]));
+    const categoryList = activeCategories
+      .slice(0, 10)
+      .map((category) => category.name)
+      .join(', ');
     const byName = new Map(existing.map((p) => [nameKey(p.name), p]));
     const byCode = new Map(
       existing.flatMap((p) =>
@@ -584,10 +636,10 @@ export class CounterpartyExcelService {
       if (!organizationTypeText) {
         error(
           'organizationType',
-          'Organization type is required: Company or Individual',
+          'Counterparty type is required: Company or Individual',
         );
       } else if (!organizationType) {
-        error('organizationType', 'Organization type must be Company or Individual');
+        error('organizationType', 'Counterparty type must be Company or Individual');
       }
 
       const counterpartyTypeText = values.counterpartyType ?? '';
@@ -596,12 +648,12 @@ export class CounterpartyExcelService {
       if (!counterpartyTypeText) {
         error(
           'counterpartyType',
-          'Counterparty type is required: Supplier, Client or Both',
+          'Counterparty role is required: Supplier, Client or Both',
         );
       } else if (!counterpartyType) {
         error(
           'counterpartyType',
-          'Counterparty type must be Supplier, Client or Both',
+          'Counterparty role must be Supplier, Client or Both',
         );
       }
 
@@ -637,7 +689,7 @@ export class CounterpartyExcelService {
           organizationType &&
           !LEGAL_FORMS_BY_TYPE[organizationType].includes(form)
         ) {
-          error('legalForm', "This legal form doesn't fit the organization type");
+          error('legalForm', "This legal form doesn't fit the counterparty type");
         } else {
           legalForm = form;
         }
@@ -715,33 +767,16 @@ export class CounterpartyExcelService {
         }
       }
 
-      const identificationCode = values.identificationCode ?? '';
+      const identificationCode = normalizeCode(values.identificationCode ?? '');
       if (!identificationCode) {
         error('identificationCode', 'Identification code is required');
       } else {
         const firstRow = firstRowByCode.get(identificationCode);
         const taken = byCode.get(identificationCode);
-        if (!CODE.test(identificationCode)) {
-          error(
-            'identificationCode',
-            'The identification code has 9 digits (company) or 11 digits (personal ID)',
-          );
-        } else if (
-          organizationType === OrganizationType.COMPANY &&
-          identificationCode.length !== 9
-        ) {
-          error(
-            'identificationCode',
-            "A company's identification code has 9 digits",
-          );
-        } else if (
-          organizationType === OrganizationType.INDIVIDUAL &&
-          identificationCode.length !== 11
-        ) {
-          error(
-            'identificationCode',
-            "An individual's identification code is the 11-digit personal ID",
-          );
+        const georgianLength = georgianCodeProblem(identificationCode, organizationType);
+        if (georgianLength) warning('identificationCode', georgianLength);
+        if (!IDENTIFICATION_CODE.test(identificationCode)) {
+          error('identificationCode', IDENTIFICATION_CODE_MESSAGE);
         } else if (taken) {
           error(
             'identificationCode',
@@ -778,16 +813,24 @@ export class CounterpartyExcelService {
         error('phone', 'Phone must be a valid phone number');
       }
       const email = values.email ?? '';
-      if (email && !isEmail(email)) {
+      if (email && !isValidEmail(email)) {
         error('email', 'Email must be a valid email address');
       }
       const contactPerson = values.contactPerson ?? '';
       const address = values.address ?? '';
       const category = values.category ?? '';
+      const categoryRecord = category ? categoryByKey.get(nameKey(category)) : undefined;
+      if (category && !categoryRecord) {
+        error(
+          'category',
+          activeCategories.length
+            ? `Unknown category. Use one of: ${categoryList}`
+            : 'There are no active categories yet. Add them in Parameters → Counterparty categories first',
+        );
+      }
       const note = values.note ?? '';
       tooLong('contactPerson', 120);
       tooLong('address', 240);
-      tooLong('category', 80);
       tooLong('note', 1000);
 
       if (report.errors.length === errorCount) {
@@ -803,7 +846,7 @@ export class CounterpartyExcelService {
           phone: phone || null,
           email: email || null,
           address: address || null,
-          category: category || null,
+          categoryId: categoryRecord?.id ?? null,
           note: note || null,
           status,
           legalForm,
@@ -820,7 +863,7 @@ export class CounterpartyExcelService {
           organizationType,
           counterpartyType,
           deferredPaymentDays,
-          category,
+          category: categoryRecord?.name ?? '',
           identificationCode,
           vatPayer,
           contactPerson,

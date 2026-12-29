@@ -92,7 +92,6 @@ function counterpartyDetails() {
     phone: '+995 555 12 34 56',
     email: 'test@example.com',
     address: 'Tbilisi',
-    category: 'Groceries',
     status: 'active',
   };
 }
@@ -710,8 +709,8 @@ describe('tenant isolation', () => {
     const sheet = workbook.addWorksheet('Counterparties');
     sheet.addRow([
       'Counterparty name',
-      'Organization type',
       'Counterparty type',
+      'Counterparty role',
       'Category',
       'Identification code',
       'VAT status',
@@ -725,7 +724,7 @@ describe('tenant isolation', () => {
       name,
       'Company',
       'Client',
-      'Groceries',
+      '',
       code,
       'Not a VAT payer',
       'Nino',
@@ -748,6 +747,50 @@ describe('tenant isolation', () => {
     const report = await response.json();
     expect(report.errors).toEqual([]);
     expect(report.validRows).toBe(1);
+  });
+
+  it("the other company's counterparty categories cannot be seen or used", async () => {
+    const category = await ok('POST', '/counterparty-categories', b.wmsAdmin, {
+      name: `${b.secret} category`,
+    });
+    const list = await call('GET', '/counterparty-categories', a.wmsAdmin);
+    expect(list.status).toBe(200);
+    expect(list.text).not.toContain(category.id);
+    expect(list.text).not.toContain(b.secret);
+    expect(
+      (await call('PATCH', `/counterparty-categories/${category.id}`, a.wmsAdmin, { name: 'hacked' })).status,
+    ).toBe(404);
+    expect((await call('DELETE', `/counterparty-categories/${category.id}`, a.wmsAdmin)).status).toBe(404);
+    expect(
+      (
+        await call('POST', '/counterparties', a.wmsAdmin, {
+          ...counterpartyDetails(),
+          name: `${a.secret} with foreign category`,
+          isSupplier: true,
+          isClient: false,
+          categoryId: category.id,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call('PATCH', `/counterparties/${a.supplierId}`, a.wmsAdmin, { categoryId: category.id })).status,
+    ).toBe(400);
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Counterparties');
+    sheet.addRow(['Counterparty name', 'Counterparty type', 'Counterparty role', 'Category', 'Identification code', 'VAT status', 'Status']);
+    sheet.addRow([`${a.secret} imported`, 'Company', 'Client', `${b.secret} category`, digits(9), 'Not a VAT payer', 'Active']);
+    const form = new FormData();
+    form.append('file', new Blob([(await workbook.xlsx.writeBuffer()) as ArrayBuffer]), 'counterparties.xlsx');
+    const report = await (
+      await fetch(`${baseUrl}/counterparties/import/check`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${a.wmsAdmin}` },
+        body: form,
+      })
+    ).json();
+    expect(report.validRows).toBe(0);
+    expect(JSON.stringify(report.errors)).toContain('Unknown category');
+    expect((await call('GET', '/counterparty-categories', b.wmsAdmin)).text).toContain(category.id);
   });
 
   it("the other company's counterparty documents cannot be reached", async () => {
@@ -1246,6 +1289,35 @@ describe('tenant isolation', () => {
     const bProject = await call('GET', `/projects/projects/${b.projectId}`, b.systemAdmin);
     expect(bProject.body.stages.map((stage: { name: string }) => stage.name)).toEqual([`${b.secret} stage`]);
     expect(bProject.body.taskStages.map((stage: { name: string }) => stage.name)).toEqual([`${b.secret} task stage`]);
+  });
+
+  it("the other company's expense categories and document types stay out of reach", async () => {
+    const type = await ok('POST', '/projects/document-types', b.systemAdmin, { name: `${b.secret} document` });
+    const category = await ok('POST', '/projects/expense-categories', b.systemAdmin, {
+      name: `${b.secret} expense`,
+      documentTypeIds: [type.id],
+    });
+    for (const token of [a.systemAdmin, a.projectManager]) {
+      for (const path of [
+        '/projects/document-types',
+        '/projects/expense-categories',
+        '/projects/document-types/history',
+        '/projects/expense-categories/history',
+      ]) {
+        const list = await call('GET', path, token);
+        expect(list.status, path).toBe(200);
+        expect(list.text, path).not.toContain(b.secret);
+      }
+    }
+    expect((await call('PATCH', `/projects/document-types/${type.id}`, a.systemAdmin, { name: 'hacked' })).status).toBe(404);
+    expect((await call('DELETE', `/projects/document-types/${type.id}`, a.systemAdmin)).status).toBe(404);
+    expect((await call('PATCH', `/projects/expense-categories/${category.id}`, a.systemAdmin, { name: 'hacked' })).status).toBe(404);
+    expect((await call('DELETE', `/projects/expense-categories/${category.id}`, a.systemAdmin)).status).toBe(404);
+    expect(
+      (await call('POST', '/projects/expense-categories', a.systemAdmin, { name: `${a.secret} expense`, documentTypeIds: [type.id] }))
+        .status,
+    ).toBe(400);
+    expect((await call('GET', '/projects/expense-categories', b.systemAdmin)).text).toContain(category.id);
   });
 
   it("the other company's requests stay out of reach", async () => {

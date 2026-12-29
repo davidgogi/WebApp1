@@ -16,6 +16,7 @@ import {
 import { CompanyService } from '../company.service';
 import { TranslatePipe } from '../../../../core/i18n/t.pipe';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import { validEmail } from '../../../../shared/email/email';
 
 const ALL_MODULES: AppModule[] = ['wms', 'store', 'restaurant', 'projects'];
 const TRIAL_DAYS = 14;
@@ -78,7 +79,7 @@ export class CompanyForm implements OnInit {
       legalAddress: ['', notBlank],
       adminFirst: ['', notBlank],
       adminLast: ['', notBlank],
-      contactEmail: ['', [Validators.required, Validators.email]],
+      contactEmail: ['', [Validators.required, validEmail]],
       contactPhone: ['', [Validators.required, pattern(PHONE, 'phone')]],
       subscriptionStart: [todayIso(), Validators.required],
       hasTrial: this.fb.control(false),

@@ -36,11 +36,11 @@ export class CounterpartyContact extends TenantEntity {
   @Column()
   phone!: string;
 
-  @Column()
-  position!: string;
+  @Column({ type: 'varchar', nullable: true })
+  position!: string | null;
 
-  @Column()
-  email!: string;
+  @Column({ type: 'varchar', nullable: true })
+  email!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

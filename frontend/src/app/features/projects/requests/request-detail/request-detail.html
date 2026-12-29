@@ -326,7 +326,8 @@
     [labels]="fieldLabels"
     [translated]="translatedFields"
     [dates]="dateFields"
-    createAction="request.create"
+    [createActions]="['request.create']"
+    [money]="['estimatedBudget']"
     (closed)="historyOpen.set(false)"
   />
 }
