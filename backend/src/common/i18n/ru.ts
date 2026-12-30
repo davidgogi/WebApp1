@@ -402,9 +402,8 @@ export const RU: Record<string, string> = {
   "Counterparties": "Контрагенты",
   "Deferred payment, days": "Отсрочка платежа, дней",
   "deferredPaymentDays": "Срок отсрочки платежа",
-  "The deferred payment term is 1–365 days": "Срок отсрочки платежа: от 1 до 365 дней",
   "Deferred payment is only for clients; ignored": "Отсрочка платежа бывает только у клиентов; пропущено",
-  "Clients only: how many calendar days after the sale the client may pay (1–365). Empty: pays at once.": "Только для клиентов: через сколько календарных дней после продажи клиент может оплатить (1–365). Пусто: оплата сразу.",
+  "Clients only: how many calendar days after the sale the client may pay (1–3650). Empty: pays at once.": "Только для клиентов: через сколько календарных дней после продажи клиент может оплатить (1–3650). Пусто: оплата сразу.",
   "Company": "Компания",
   "Individual": "Физическое лицо",
   "Client": "Клиент",
@@ -839,4 +838,7 @@ export const RU: Record<string, string> = {
   "Counterparty role must be Supplier, Client or Both": "Роль контрагента должна быть Поставщик, Клиент или Оба",
   "Counterparty name, Counterparty type, Counterparty role, Identification code, VAT status and Status must be filled in for every counterparty; the other columns are optional.": "Наименование, тип контрагента, роль контрагента, идентификационный код, статус НДС и статус обязательны для каждого контрагента; остальные столбцы необязательны.",
   "This legal form doesn't fit the counterparty type": "Эта форма не подходит к типу контрагента",
+  "Enter the deferred payment term in days": "Укажите срок отсрочки платежа в днях",
+  "The term must be greater than 0": "Срок должен быть больше 0",
+  "The term can be at most 3650 days": "Срок не может превышать 3650 дней",
 };

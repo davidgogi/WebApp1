@@ -1067,13 +1067,10 @@ export const KA: Record<string, string> = {
   'Companies and people this company buys from or sells to.':
     'კომპანიები და პირები, რომლებისგანაც ყიდულობთ ან რომლებსაც ყიდით.',
   'Search counterparties': 'კონტრაგენტების ძებნა',
-  '{p0} of {p1} counterparties': '{p0} / {p1} კონტრაგენტი',
-  '{p0} counterparties': '{p0} კონტრაგენტი',
   'No counterparties yet. Use “Add counterparty” to create the first one.':
     'კონტრაგენტები ჯერ არ არის. პირველის შესაქმნელად გამოიყენეთ „კონტრაგენტის დამატება“.',
   'No counterparties match the search and filters.':
     'ძებნასა და ფილტრებს არცერთი კონტრაგენტი არ შეესაბამება.',
-  'Delete the counterparty {name}?': 'წავშალოთ კონტრაგენტი {name}?',
   'Could not load counterparties. Is the backend running?':
     'კონტრაგენტების ჩატვირთვა ვერ მოხერხდა. მუშაობს სერვერი?',
   'Could not delete the counterparty.': 'კონტრაგენტის წაშლა ვერ მოხერხდა.',
@@ -1082,8 +1079,6 @@ export const KA: Record<string, string> = {
   'Choose at least one: Supplier or Client': 'აირჩიეთ ერთი მაინც: მომწოდებელი ან კლიენტი',
   "Inactive counterparties can't be chosen for new products or receipts.":
     'არააქტიური კონტრაგენტის არჩევა ახალი პროდუქტებისა და მიღებებისთვის შეუძლებელია.',
-  'In use on products or receipts: set it to Inactive instead':
-    'გამოიყენება პროდუქტებზე ან მიღებებზე: ნაცვლად ამისა, გახადეთ არააქტიური',
   'No active suppliers yet. Add one in Counterparties.':
     'აქტიური მომწოდებლები ჯერ არ არის. დაამატეთ კონტრაგენტებში.',
   'No active suppliers yet. Admins add them in Counterparties.':
@@ -1182,8 +1177,6 @@ export const KA: Record<string, string> = {
   'Marked as supplier': 'მონიშნულია მომწოდებლად',
   Imported: 'დაიმპორტდა',
   Form: 'ფორმა',
-  'Name, identification code, category, contact, phone or email':
-    'დასახელება, საიდენტიფიკაციო კოდი, კატეგორია, კონტაქტი, ტელეფონი ან ელფოსტა',
   All: 'ყველა',
   'Additional filters': 'დამატებითი ფილტრები',
   'No counterparties yet. Use “Add” to create the first one.':
@@ -1194,8 +1187,6 @@ export const KA: Record<string, string> = {
   'Counterparty name': 'დასახელება',
   'Deferred payment': 'კონსიგნაცია',
   'Deferred payment term, days': 'კონსიგნაციის ვადა, დღე',
-  'Enter the term: 1–365 days': 'მიუთითე ვადა: 1–365 დღე',
-  'Enter the deferred payment term: 1–365 days.': 'მიუთითე კონსიგნაციის ვადა: 1–365 დღე.',
   'Calendar days from the date of sale': 'კალენდარული დღეები, გაყიდვის დღიდან',
   '{p0} days': '{p0} დღე',
   Activity: 'აქტივობა',
@@ -2244,4 +2235,25 @@ export const KA: Record<string, string> = {
   "Counterparty type": "კონტრაგენტის ტიპი",
   "{p0} selected": "არჩეულია {p0}",
   "Nothing selected": "არაფერია არჩეული",
+  'Delete the counterparty': 'კონტრაგენტის წაშლა',
+  'Delete "{name}"? Its contact persons and bank accounts will be deleted with it.': 'წაიშალოს „{name}“? მასთან ერთად წაიშლება მისი საკონტაქტო პირები და საბანკო ანგარიშები.',
+  ' and ': ' და ',
+  'on {n} product': '{n} პროდუქტზე',
+  'on {n} products': '{n} პროდუქტზე',
+  'on {n} receipt': '{n} მიღებაზე',
+  'on {n} receipts': '{n} მიღებაზე',
+  'on {n} project': '{n} პროექტზე',
+  'on {n} request': '{n} მოთხოვნაზე',
+  'Supplier {items}': 'მომწოდებელი {items}',
+  'Client {items}': 'კლიენტი {items}',
+  'client {items}': 'კლიენტი {items}',
+  '{reasons}: set it to Inactive instead': '{reasons}: წაშლის ნაცვლად გახადეთ არააქტიური',
+  'on {n} projects': '{n} პროექტზე',
+  'on {n} requests': '{n} მოთხოვნაზე',
+  "{reasons}, so it can't be deleted": '{reasons}, ამიტომ მისი წაშლა შეუძლებელია',
+  'Name, identification code': 'დასახელება, საიდენტიფიკაციო კოდი',
+  "Enter the deferred payment term in days": "მიუთითეთ კონსიგნაციის ვადა დღეებში",
+  "The term must be greater than 0": "ვადა უნდა იყოს 0-ზე მეტი",
+  "The term can be at most 3650 days": "ვადა არ უნდა აღემატებოდეს 3650 დღეს",
+  'Found {p0} / {p1}': 'ნაპოვნია {p0} / {p1}',
 };

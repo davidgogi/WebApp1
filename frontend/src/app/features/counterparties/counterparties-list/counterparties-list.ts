@@ -103,6 +103,7 @@ function cell(counterparty: Counterparty, key: string): string {
     XlsxImport,
   ],
   templateUrl: './counterparties-list.html',
+  styleUrl: './counterparties-list.css',
 })
 export class CounterpartiesList implements OnInit {
   private readonly i18n = inject(I18nService);
@@ -291,7 +292,7 @@ export class CounterpartiesList implements OnInit {
         (category === 'all' || p.category === category) &&
         columnFilters.every(([key, values]) => !values || values.includes(cell(p, key))) &&
         (!query ||
-          [p.name, p.identificationCode, p.category, p.contactPerson, p.phone, p.email].some((value) =>
+          [p.name, p.identificationCode].some((value) =>
             (value ?? '').toLowerCase().includes(query),
           )),
     );
@@ -453,23 +454,72 @@ export class CounterpartiesList implements OnInit {
     this.loadCounterparties();
   }
 
+  protected readonly deleting = signal<Counterparty | null>(null);
+  protected readonly deleteBusy = signal(false);
+  protected readonly deleteError = signal('');
+
   deleteCounterparty(counterparty: Counterparty): void {
-    if (!this.i18n.confirm(this.i18n.t('Delete the counterparty {name}?', { name: counterparty.name }))) {
+    this.deleteError.set('');
+    this.deleting.set(counterparty);
+  }
+
+  closeDelete(): void {
+    if (!this.deleteBusy()) {
+      this.deleting.set(null);
+    }
+  }
+
+  confirmDelete(): void {
+    const counterparty = this.deleting();
+    if (!counterparty || this.deleteBusy()) {
       return;
     }
-    this.errorMessage.set('');
+    this.deleteBusy.set(true);
+    this.deleteError.set('');
     this.counterpartyService.remove(counterparty.id).subscribe({
-      next: () => this.loadCounterparties(),
-      error: (error: HttpErrorResponse) =>
-        this.errorMessage.set(error.error?.message ?? 'Could not delete the counterparty.'),
+      next: () => {
+        this.deleteBusy.set(false);
+        this.deleting.set(null);
+        this.loadCounterparties();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.deleteBusy.set(false);
+        this.deleteError.set(error.error?.message ?? 'Could not delete the counterparty.');
+      },
     });
   }
 
   protected isUsed(counterparty: Counterparty): boolean {
-    return counterparty.productCount + counterparty.receiptCount > 0;
+    return (
+      counterparty.productCount + counterparty.receiptCount + counterparty.projectCount + counterparty.requestCount > 0
+    );
   }
 
   protected deleteTitle(counterparty: Counterparty): string {
-    return this.isUsed(counterparty) ? 'In use on products or receipts: set it to Inactive instead' : 'Delete';
+    if (!this.isUsed(counterparty)) {
+      return this.i18n.t('Delete');
+    }
+    const t = (text: string, n: number) => this.i18n.t(text, { n });
+    const count = (n: number, one: string, many: string) => (n === 1 ? t(one, n) : t(many, n));
+    const and = (items: string[]) => items.join(this.i18n.t(' and '));
+    const supplied = [
+      counterparty.productCount ? count(counterparty.productCount, 'on {n} product', 'on {n} products') : '',
+      counterparty.receiptCount ? count(counterparty.receiptCount, 'on {n} receipt', 'on {n} receipts') : '',
+    ].filter(Boolean);
+    const client = [
+      counterparty.projectCount ? count(counterparty.projectCount, 'on {n} project', 'on {n} projects') : '',
+      counterparty.requestCount ? count(counterparty.requestCount, 'on {n} request', 'on {n} requests') : '',
+    ].filter(Boolean);
+    const clauses: string[] = [];
+    if (supplied.length) {
+      clauses.push(this.i18n.t('Supplier {items}', { items: and(supplied) }));
+    }
+    if (client.length) {
+      clauses.push(this.i18n.t(clauses.length ? 'client {items}' : 'Client {items}', { items: and(client) }));
+    }
+    const reasons = clauses.join(', ');
+    return counterparty.status === 'inactive'
+      ? this.i18n.t("{reasons}, so it can't be deleted", { reasons })
+      : this.i18n.t('{reasons}: set it to Inactive instead', { reasons });
   }
 }

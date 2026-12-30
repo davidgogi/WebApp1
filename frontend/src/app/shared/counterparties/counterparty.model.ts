@@ -181,6 +181,8 @@ export interface Counterparty {
   contacts?: CounterpartyContact[];
   productCount: number;
   receiptCount: number;
+  projectCount: number;
+  requestCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -203,7 +205,7 @@ export interface CounterpartyPreviewRow {
 
 type CounterpartyTerms = 'discountPercent' | 'creditLimit' | 'supplierPaymentDays' | 'deliveryDays' | 'bankAccount';
 
-export type CounterpartyPayload = Partial<Pick<Counterparty, CounterpartyTerms>> & Omit<Counterparty, CounterpartyTerms | 'id' | 'code' | 'category' | 'productCount' | 'receiptCount' | 'createdAt' | 'updatedAt'> & {
+export type CounterpartyPayload = Partial<Pick<Counterparty, CounterpartyTerms>> & Omit<Counterparty, CounterpartyTerms | 'id' | 'code' | 'category' | 'productCount' | 'receiptCount' | 'projectCount' | 'requestCount' | 'createdAt' | 'updatedAt'> & {
   source?: 'form' | 'rs';
 };
 

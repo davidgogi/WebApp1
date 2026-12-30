@@ -1,3 +1,4 @@
+import { deferredPaymentProblem } from '../../../shared/counterparties/deferred-payment';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { CategoryPicker } from '../../../shared/counterparties/category-picker/category-picker';
 import { codeProblem, normalizeCode } from '../../../shared/counterparties/identification-code';
@@ -272,8 +273,8 @@ export class CounterpartyViewWms implements OnInit {
       case 'contact':
         return d.email.trim() && !isValidEmail(d.email) ? 'Enter a valid email address.' : '';
       case 'client':
-        if (d.deferredPayment && (d.deferredPaymentDays === null || !isDays(d.deferredPaymentDays))) {
-          return 'Enter the deferred payment term: 1–365 days.';
+        if (d.deferredPayment && deferredPaymentProblem(d.deferredPaymentDays)) {
+          return deferredPaymentProblem(d.deferredPaymentDays);
         }
         if (!isMoney(d.discountPercent, 100)) {
           return 'The discount is 0–100% with at most 2 decimals';

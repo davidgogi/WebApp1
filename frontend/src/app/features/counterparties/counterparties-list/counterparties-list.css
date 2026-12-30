@@ -1,0 +1,113 @@
+
+.cp-delete {
+  display: grid;
+  gap: 14px;
+}
+
+.cp-delete p {
+  margin: 0;
+}
+
+.cp-delete__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cp-table td {
+  height: 46px;
+  white-space: nowrap;
+}
+
+.cp-found {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cp-table th {
+  height: 32px;
+  padding-block: 0;
+  background: var(--th-surface);
+  color: var(--th-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cp-th {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+}
+
+.cp-th__label {
+  flex: 1;
+  margin-right: 4px;
+}
+
+.cp-th ::ng-deep .column-filter__button {
+  color: var(--th-ink);
+}
+
+.cp-th ::ng-deep .column-filter__button--active {
+  color: var(--accent);
+}
+
+.cp-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cp-code {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cp-text {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.cp-roles {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cp-role {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--tag-surface);
+  border: 1px solid var(--tag-line);
+  border-radius: 3px;
+  color: var(--tag-ink);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.cp-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot-active);
+}
+
+.cp-status--inactive::before {
+  background: var(--dot-inactive);
+}

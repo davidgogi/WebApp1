@@ -1,6 +1,6 @@
 <div class="lt-bar">
   @if (search(); as text) {
-    <label class="search-input lt-bar__search">
+    <label class="search-input lt-bar__search" [style.flex-basis.px]="searchWidth()">
       <lucide-icon [img]="SearchIcon" [size]="15" class="search-input__icon"></lucide-icon>
       <input
         class="text-input"
@@ -15,7 +15,11 @@
   <ng-content select="[listStart]" />
   @if (shownFilters().length) {
     <button type="button" class="button button--secondary" [class.button--active]="open()" (click)="open.set(!open())">
-      {{ 'Filters' | t }}{{ chips().length ? ' · ' + chips().length : '' }}
+      <lucide-icon [img]="FilterIcon" [size]="12"></lucide-icon>
+      {{ 'Filters' | t }}
+      @if (chips().length) {
+        <span class="lt-count">{{ chips().length }}</span>
+      }
     </button>
   }
   @for (chip of chips(); track chip.filter.label) {

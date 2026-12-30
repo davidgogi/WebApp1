@@ -17,14 +17,22 @@
 }
 
 .pager__size .text-select {
-  width: auto;
-  min-height: 28px;
-  padding: 2px 26px 2px 8px;
+  width: 64px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 2px 22px 2px 8px;
   font-size: 0.92rem;
+}
+
+.pager .button {
+  height: var(--control-height);
+  min-height: var(--control-height);
 }
 
 .pager__current {
   padding: 0 4px;
-  color: var(--ink);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }

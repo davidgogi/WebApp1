@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsPositive,
   IsNumber,
   IsNotEmpty,
   IsString,
@@ -36,7 +37,7 @@ const code = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? normalizeCode(value) : value;
 const blankToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
-const DEFERRED_PAYMENT_DAYS = 'The deferred payment term is 1–365 days';
+const DEFERRED_PAYMENT_DAYS = 'The term must be greater than 0';
 const SUPPLIER_PAYMENT_DAYS = "The supplier's payment term is 1–365 days";
 const DELIVERY_DAYS = 'The delivery term is 1–365 working days';
 const DISCOUNT = 'The discount is 0–100% with at most 2 decimals';
@@ -75,8 +76,8 @@ export class CounterpartyContactDto {
 export class CounterpartyDetailsDto {
   @ValidateIf(given)
   @IsInt({ message: DEFERRED_PAYMENT_DAYS })
-  @Min(1, { message: DEFERRED_PAYMENT_DAYS })
-  @Max(365, { message: DEFERRED_PAYMENT_DAYS })
+  @IsPositive({ message: DEFERRED_PAYMENT_DAYS })
+  @Max(3650, { message: 'The term can be at most 3650 days' })
   deferredPaymentDays?: number | null;
 
   @ValidateIf(given)

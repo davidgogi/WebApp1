@@ -1,6 +1,6 @@
 import { Component, WritableSignal, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Search, X } from 'lucide-angular';
+import { Filter, LucideAngularModule, Search, X } from 'lucide-angular';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { ListFilter, ListGrouping, isFilterActive } from '../list-tools';
 
@@ -13,12 +13,14 @@ import { ListFilter, ListGrouping, isFilterActive } from '../list-tools';
 export class ListToolbar {
   readonly search = input<WritableSignal<string> | null>(null);
   readonly placeholder = input('Search…');
+  readonly searchWidth = input(300);
   readonly filters = input<ListFilter[]>([]);
   readonly grouping = input<ListGrouping<any> | null>(null);
   readonly extraActive = input(false);
   readonly cleared = output<void>();
 
   protected readonly SearchIcon = Search;
+  protected readonly FilterIcon = Filter;
   protected readonly XIcon = X;
   protected readonly open = signal(false);
 

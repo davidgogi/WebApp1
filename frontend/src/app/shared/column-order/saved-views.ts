@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
-import { Check, ChevronDown, LucideAngularModule, X } from 'lucide-angular';
+import { Check, LucideAngularModule, X } from 'lucide-angular';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 
 export interface SavedView<S> {
@@ -68,7 +68,6 @@ export class SavedViews<S> {
       (click)="open.set(!open())"
     >
       {{ 'Views' | t }}
-      <lucide-icon [img]="OpenIcon" [size]="14"></lucide-icon>
     </button>
     @if (open()) {
       <div class="menu__panel menu__panel--right">
@@ -127,7 +126,6 @@ export class SavedViewsMenu {
   readonly capture = input.required<() => unknown>();
   readonly applied = output<unknown | null>();
 
-  protected readonly OpenIcon = ChevronDown;
   protected readonly ActiveIcon = Check;
   protected readonly RemoveIcon = X;
   protected readonly open = signal(false);

@@ -37,7 +37,7 @@ A new internal app, built from scratch: Angular 20 (frontend) + NestJS (backend)
 
 Visually, the app started from the look of `/home/david/Desktop/Job/RetailApp/retailapp-frontend`
 (`src/App.css`); on 2026-10-23 it was restyled from the user's mockups to a **compact, rectangular**
-look: 13px base text, 3-4px corners, blue accent `#1a9bd7`, white page-header bar, grid tables
+look: 13px base text, 3-4px corners, blue accent `#0e86ba` (was `#1a9bd7` until 2026-12-30, changed app-wide at the tester's request), white page-header bar, grid tables
 (grey header row, lines between rows and columns), small bordered square row actions, Noto Sans
 Georgian font, white 292px collapsible sidebar. All colours, corners and greys are CSS variables
 on `:root` in `src/styles.css` (`--accent`, `--radius`, `--line`, `--ink`, ...): use them in every
@@ -323,8 +323,8 @@ submodules are planned, so keep to the structure below.
   template's Categories sheet), else an error listing up to 10 valid names; never created by the import. Sidebar: Parameters →
   "Counterparties" → Counterparty categories, for any admin who has Counterparties.
   **Deferred payment** (2026-11-18, ka კონსიგნაცია, ru Отсрочка платежа: the client pays later, not
-  consignment stock): `deferred_payment_days`, null = pays at once, else 1–365 calendar days from the
-  sale. Clients and "both" only: the form shows the checkbox + days only for them, and the backend
+  consignment stock): `deferred_payment_days`, null = pays at once, else a whole number of calendar days from the
+  sale, 1–3650 (2026-12-30: the tester wanted no upper limit, the user chose a generous cap against typos; was 1–365). One check everywhere, `shared/counterparties/deferred-payment.ts` (`deferredPaymentProblem`): empty "Enter the deferred payment term in days", 0 / negative / fraction "The term must be greater than 0", over 3650 "The term can be at most 3650 days", the same text under the field and at the bottom of the form; the API (`@IsInt` + `@IsPositive` + `@Max(3650)`) and the import use the same texts. Clients and "both" only: the form shows the checkbox + days only for them, and the backend
   clears it whenever the counterparty isn't a client (`applyDeferredPaymentRule`); the import
   column "Deferred payment, days" is optional (on a supplier row it's ignored with a warning).
   Nothing uses it yet (no sales to clients). Changes show in History as an edit.
@@ -468,6 +468,9 @@ submodules are planned, so keep to the structure below.
   `counterparty.document_delete`, so they show in the counterparty's History. If files ever get
   big or many, move the content to object storage and keep the table. Covered by the
   cross-company test.
+  **Table look** (2026-12-30, the tester's Figma notes): "Found X / Y" above the table; name 12px semibold with the internal code (CP-…) under it; role as one tag per role (Client, Supplier); identification code plain text; status a 7px green / red dot + text; headers 11px semibold on `--th-surface`, 32px, sort + filter icons at the right edge (page CSS `counterparties-list.css`, class `cp-table`). The Figma colours are `:root` variables (`--text-primary`, `--text-secondary`, `--th-ink`, `--tag-*`, `--dot-*`, `--control-line`, `--icon-ink`, `--scroll-thumb*`). Not done, by the user's decision (2026-12-30): the tester's bluish palette for page / lines / texts, removing the group cards' grey left edge, a full-width title bar, and search / Filters inside the table card. Rows are 46px. Shared, so every list: the toolbar's Filters button has a 12px funnel icon and a blue count badge, and Views has no arrow. Shared, so every page: row action buttons (`--icon-ink` icons, the same grey border on Delete, icon centred), the pager (32px buttons and select, select 64px, page number semibold) and `.table-scroll`'s thin 6px scrollbar without arrows.
+  **Search** (2026-12-30, the tester's request): name and identification code only (phone, email, contact and category were dropped), placeholder "Name, identification code", box 340px (`<app-list-toolbar [searchWidth]>`, default 300) so the Georgian text fits.
+  **Delete** (2026-12-30, the tester's mockup L3): the list's trash opens a pop-up "Delete the counterparty" ("Its contact persons and bank accounts will be deleted with it", Cancel / red Delete) instead of the browser's confirm; a server refusal (client on projects / requests, supplier on products / receipts) is shown inside the pop-up and Delete is disabled. The list returns `productCount`, `receiptCount`, `projectCount` and `requestCount` (one grouped query over `projects` + `project_requests`), the trash is greyed out when any is above 0, and its tooltip lists every reason ("Supplier on 3 products and on 2 receipts, client on 8 projects and on 1 request: set it to Inactive instead", built in `deleteTitle`; an inactive one gets "…, so it can't be deleted" without the advice).
   **Always included, like RS, and not separated by module** (the user's agreement): the system admin
   and every module admin see and edit all of the company's counterparties (`@Access('counterparties')`); hiding
   them by module would cause duplicates or "already exists" errors about invisible rows.

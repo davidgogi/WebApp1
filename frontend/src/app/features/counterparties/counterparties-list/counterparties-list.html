@@ -31,7 +31,8 @@
   @if (counterparties().length > 0) {
     <app-list-toolbar
       [search]="search"
-      placeholder="Name, identification code, category, contact, phone or email"
+      placeholder="Name, identification code"
+      [searchWidth]="340"
       [filters]="filters"
       [grouping]="grouping"
       [extraActive]="hasColumnFilters()"
@@ -48,14 +49,8 @@
       </p>
     } @else {
       <div class="table-toolbar">
-        <span>
-          @if (hasFilters()) {
-            {{
-              '{p0} of {p1} counterparties' | t: { p0: filtered().length, p1: counterparties().length }
-            }}
-          } @else {
-            {{ '{p0} counterparties' | t: { p0: counterparties().length } }}
-          }
+        <span class="cp-found">
+          {{ 'Found {p0} / {p1}' | t: { p0: filtered().length, p1: counterparties().length } }}
         </span>
         <div class="table-toolbar__tools">
           <app-saved-views [views]="views" [capture]="captureView" (applied)="applyView($event)" />
@@ -66,13 +61,13 @@
       <app-list-groups [grouping]="grouping" [rows]="pages.items()">
         <ng-template let-rows [listRows]="pages.items()">
           <div class="table-scroll">
-            <table class="data-table data-table--compact" [appColumns]="columnOrder">
+            <table class="data-table data-table--compact cp-table" [appColumns]="columnOrder">
               <thead>
                 <tr>
                   @for (column of columnOrder.columns(); track column.key) {
                     <th [appColumn]="column.key" [columnOrder]="columnOrder">
-                      <span class="th-content">
-                        {{ column.label | t }}
+                      <span class="th-content cp-th">
+                        <span class="cp-th__label">{{ column.label | t }}</span>
                         <button
                           type="button"
                           class="column-filter__button"
@@ -110,12 +105,15 @@
                     @for (column of columnOrder.columns(); track column.key) {
                       @switch (column.key) {
                         @case ('name') {
-                          <td class="cell-strong">{{ counterparty.name }}</td>
+                          <td>
+                            <span class="cp-name">{{ counterparty.name }}</span>
+                            <span class="cp-code">{{ counterparty.code }}</span>
+                          </td>
                         }
                         @case ('idCode') {
                           <td>
                             @if (counterparty.identificationCode) {
-                              <code class="code-tag">{{ counterparty.identificationCode }}</code>
+                              <span class="cp-text">{{ counterparty.identificationCode }}</span>
                             } @else {
                               <span class="muted">—</span>
                             }
@@ -123,18 +121,22 @@
                         }
                         @case ('status') {
                           <td>
-                            <span
-                              class="badge"
-                              [class]="
-                                counterparty.status === 'active' ? 'badge--active' : 'badge--inactive'
-                              "
-                            >
+                            <span class="cp-status" [class.cp-status--inactive]="counterparty.status !== 'active'">
                               {{ cell(counterparty, 'status') | t }}
                             </span>
                           </td>
                         }
                         @case ('counterpartyType') {
-                          <td>{{ cell(counterparty, 'counterpartyType') | t }}</td>
+                          <td>
+                            <span class="cp-roles">
+                              @if (counterparty.isClient) {
+                                <span class="cp-role">{{ 'Client' | t }}</span>
+                              }
+                              @if (counterparty.isSupplier) {
+                                <span class="cp-role">{{ 'Supplier' | t }}</span>
+                              }
+                            </span>
+                          </td>
                         }
                         @case ('organizationType') {
                           <td>{{ cell(counterparty, 'organizationType') | t }}</td>
@@ -216,6 +218,32 @@
       (saved)="onSaved()"
       (cancelled)="isFormOpen.set(false)"
     />
+  }
+</app-modal>
+
+<app-modal [width]="480" [open]="deleting() !== null" [title]="'Delete the counterparty' | t" (closed)="closeDelete()">
+  @if (deleting(); as counterparty) {
+    <div class="cp-delete">
+      <p>
+        {{ 'Delete "{name}"? Its contact persons and bank accounts will be deleted with it.' | t: { name: counterparty.name } }}
+      </p>
+      @if (deleteError()) {
+        <p class="field-error">{{ deleteError() | t }}</p>
+      }
+      <div class="cp-delete__actions">
+        <button type="button" class="button button--secondary" [disabled]="deleteBusy()" (click)="closeDelete()">
+          {{ 'Cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="button button--danger"
+          [disabled]="deleteBusy() || !!deleteError()"
+          (click)="confirmDelete()"
+        >
+          {{ 'Delete' | t }}
+        </button>
+      </div>
+    </div>
   }
 </app-modal>
 

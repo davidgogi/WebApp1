@@ -135,6 +135,10 @@ export class Counterparty extends TenantEntity {
 
   receiptCount?: number;
 
+  projectCount?: number;
+
+  requestCount?: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

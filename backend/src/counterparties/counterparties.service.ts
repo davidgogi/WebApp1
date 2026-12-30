@@ -148,6 +148,16 @@ export class CounterpartiesService {
         .andWhere('receipt.supplier_id IS NOT NULL')
         .groupBy('receipt.supplier_id')
         .getRawMany();
+    const clientCounts: { counterpartyId: string; projects: number; requests: number }[] =
+      await this.projectsRepository.query(
+        `SELECT client_id AS "counterpartyId", sum(projects)::int AS projects, sum(requests)::int AS requests
+           FROM (SELECT client_id, 1 AS projects, 0 AS requests FROM projects WHERE company_id = $1 AND client_id IS NOT NULL
+                 UNION ALL
+                 SELECT client_id, 0, 1 FROM project_requests WHERE company_id = $1 AND client_id IS NOT NULL) used
+          GROUP BY client_id`,
+        [actor.companyId],
+      );
+    const clientsById = new Map(clientCounts.map((row) => [row.counterpartyId, row]));
     const byId = new Map(
       counts.map((row) => [row.counterpartyId, Number(row.count)]),
     );
@@ -160,6 +170,8 @@ export class CounterpartiesService {
         Object.assign(counterparty, {
           productCount: byId.get(counterparty.id) ?? 0,
           receiptCount: receiptsById.get(counterparty.id) ?? 0,
+          projectCount: clientsById.get(counterparty.id)?.projects ?? 0,
+          requestCount: clientsById.get(counterparty.id)?.requests ?? 0,
         }),
       ),
     );
@@ -179,6 +191,8 @@ export class CounterpartiesService {
       Object.assign(counterparty, {
         productCount: await this.productCount(actor, id),
         receiptCount: await this.receiptCount(actor, id),
+        projectCount: await this.projectCount(actor, id),
+        requestCount: await this.requestCount(actor, id),
       }),
     );
   }
@@ -248,7 +262,7 @@ export class CounterpartiesService {
       undefined,
       { entityId: saved.id, source },
     );
-    return Object.assign(saved, { productCount: 0, receiptCount: 0 });
+    return Object.assign(saved, { productCount: 0, receiptCount: 0, projectCount: 0, requestCount: 0 });
   }
 
   async createMany(actor: AuthUser, rows: NewCounterparty[]): Promise<Counterparty[]> {
@@ -357,10 +371,12 @@ export class CounterpartiesService {
         `${counterparty.name} is the supplier on products or receipts, so it must stay a supplier`,
       );
     }
-    if (!counterparty.isClient && (await this.projectCount(actor, id)) > 0) {
+    const projectCount = await this.projectCount(actor, id);
+    const requestCount = await this.requestCount(actor, id);
+    if (!counterparty.isClient && projectCount > 0) {
       throw new ConflictException(`${counterparty.name} is the client on projects, so it must stay a client`);
     }
-    if (!counterparty.isClient && (await this.requestCount(actor, id)) > 0) {
+    if (!counterparty.isClient && requestCount > 0) {
       throw new ConflictException(`${counterparty.name} is the client on requests, so it must stay a client`);
     }
     const saved = await this.save(counterparty, actor, contacts);
@@ -381,7 +397,7 @@ export class CounterpartiesService {
         { entityId: saved.id, source, changes },
       );
     }
-    return Object.assign(saved, { productCount, receiptCount });
+    return Object.assign(saved, { productCount, receiptCount, projectCount, requestCount });
   }
 
   async remove(actor: AuthUser, id: string): Promise<void> {

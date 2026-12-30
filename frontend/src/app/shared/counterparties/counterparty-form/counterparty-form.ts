@@ -1,3 +1,4 @@
+import { deferredPaymentProblem } from '../deferred-payment';
 import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CodeOwnerCheck, codeProblem, georgianCodeHint, normalizeCode } from '../identification-code';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -64,10 +65,8 @@ export class CounterpartyForm implements OnInit {
   protected readonly deferredPayment = signal(false);
   protected readonly deferredPaymentDays = signal<number | null>(null);
   protected readonly deferredPaymentTouched = signal(false);
-  protected readonly deferredPaymentInvalid = computed(() => {
-    const days = this.deferredPaymentDays();
-    return days === null || !Number.isInteger(days) || days < 1 || days > 365;
-  });
+  protected readonly deferredPaymentError = computed(() => deferredPaymentProblem(this.deferredPaymentDays()));
+  protected readonly deferredPaymentInvalid = computed(() => this.deferredPaymentError() !== '');
   protected readonly vatPayer = signal(true);
   protected readonly contactPerson = signal('');
   protected readonly phone = signal('');
@@ -204,7 +203,7 @@ export class CounterpartyForm implements OnInit {
     const deferred = this.isClient() && this.deferredPayment();
     if (deferred && this.deferredPaymentInvalid()) {
       this.deferredPaymentTouched.set(true);
-      this.showError('Enter the deferred payment term: 1–365 days.');
+      this.showError(this.deferredPaymentError());
       return;
     }
     if (this.email().trim() && !isValidEmail(this.email())) {

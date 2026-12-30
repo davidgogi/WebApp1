@@ -481,7 +481,7 @@ export class CounterpartyExcelService {
         [
           'Deferred payment, days',
           'No',
-          'Clients only: how many calendar days after the sale the client may pay (1–365). Empty: pays at once.',
+          'Clients only: how many calendar days after the sale the client may pay (1–3650). Empty: pays at once.',
           '14',
         ],
         [
@@ -661,11 +661,10 @@ export class CounterpartyExcelService {
       let deferredPaymentDays: number | null = null;
       if (deferredText) {
         const days = /^\d+$/.test(deferredText) ? Number(deferredText) : NaN;
-        if (!(days >= 1 && days <= 365)) {
-          error(
-            'deferredPaymentDays',
-            'The deferred payment term is 1–365 days',
-          );
+        if (!(days >= 1)) {
+          error('deferredPaymentDays', 'The term must be greater than 0');
+        } else if (days > 3650) {
+          error('deferredPaymentDays', 'The term can be at most 3650 days');
         } else if (counterpartyType === 'supplier') {
           warning(
             'deferredPaymentDays',

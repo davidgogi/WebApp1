@@ -1,24 +1,20 @@
-function func(array) {
-  let maxEndingHere = array[0];
-  let minEndingHere = array[0];
-  let maxSoFar = array[0];
-  for (let i = 1; i < array.length; i++) {
-    let temp = maxEndingHere;
-    maxEndingHere = Math.max(
-      maxEndingHere * array[i],
-      minEndingHere * array[i],
-      array[i],
-    );
-    minEndingHere = Math.min(
-      temp * array[i],
-      minEndingHere * array[i],
-      array[i],
-    );
-    maxSoFar = Math.max(maxEndingHere, maxSoFar);
+function findSublist(nums, target) {
+  let map = new Map();
+  map.set(0, -1);
+  let count = 0;
+  for (let i = 0; i < nums.length; i++) {
+    count += nums[i];
+    if (map.has(count - target)) {
+      console.log(nums.slice(map.get(count - target) + 1, i + 1));
+
+      return;
+    }
+    map.set(count, i);
   }
-  return maxSoFar;
+  console.log("no");
 }
 
-const array = [-6, 4, -5, 8, -10, 0, 8];
+const nums = [5, -7, 1, -4, 7, 6, 1, 4, 1, 10];
+const target = 15;
 
-console.log(func(array));
+findSublist(nums, target);

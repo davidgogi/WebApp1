@@ -197,7 +197,6 @@
                   type="number"
                   inputmode="numeric"
                   min="1"
-                  max="365"
                   step="1"
                   name="deferredPaymentDays"
                   [attr.aria-label]="'Deferred payment term, days' | t"
@@ -209,7 +208,7 @@
             </div>
             @if (deferredPayment()) {
               @if (deferredPaymentTouched() && deferredPaymentInvalid()) {
-                <p class="field-error">{{ 'Enter the term: 1–365 days' | t }}</p>
+                <p class="field-error">{{ deferredPaymentError() | t }}</p>
               } @else {
                 <p class="field-hint">{{ 'Calendar days from the date of sale' | t }}</p>
               }

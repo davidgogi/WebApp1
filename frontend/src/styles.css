@@ -1,11 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap');
 
 :root {
-  --accent: #1a9bd7;
-  --accent-hover: #1587be;
-  --accent-strong: #0f6f9e;
+  --accent: #0e86ba;
+  --accent-hover: #0b74a2;
+  --accent-strong: #095e83;
   --accent-soft: #e8f5fc;
-  --accent-ring: rgba(26, 155, 215, 0.18);
+  --accent-ring: rgba(14, 134, 186, 0.18);
   --ink: #1f2937;
   --ink-strong: #111827;
   --ink-muted: #6b7280;
@@ -27,6 +27,19 @@
   --radius-sm: 3px;
   --radius: 4px;
   --control-height: 32px;
+  --text-primary: #18324f;
+  --text-secondary: #536c85;
+  --th-ink: #40576e;
+  --th-surface: #eef3f7;
+  --control-line: #c8d3df;
+  --icon-ink: #46627d;
+  --tag-surface: #f7f9fb;
+  --tag-line: #cfd8e3;
+  --tag-ink: #425b75;
+  --dot-active: #2e9e5b;
+  --dot-inactive: #c0392b;
+  --scroll-thumb: #cfd8e3;
+  --scroll-thumb-hover: #b8c5d2;
   font-family: 'Noto Sans Georgian', 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   line-height: 1.45;
   font-weight: 400;
@@ -593,6 +606,39 @@ textarea {
   overflow-x: auto;
 }
 
+@supports (-moz-appearance: none) {
+  .table-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+
+  .table-scroll:hover {
+    scrollbar-color: var(--scroll-thumb-hover) transparent;
+  }
+}
+
+.table-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 3px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.table-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
 .data-table td {
   vertical-align: middle;
 }
@@ -968,10 +1014,11 @@ lucide-icon.search-input__icon {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--icon-ink);
+  line-height: 0;
   cursor: pointer;
   transition:
     background 140ms ease,
@@ -986,7 +1033,6 @@ lucide-icon.search-input__icon {
 }
 
 .icon-action--danger {
-  border-color: #f5c2c2;
   color: var(--danger);
 }
 
@@ -1367,8 +1413,13 @@ lucide-icon.search-input__icon {
 }
 
 .icon-action svg {
+  display: block;
   width: 14px;
   height: 14px;
+}
+
+.icon-action lucide-icon {
+  display: flex;
 }
 
 .data-table th.th-draggable {

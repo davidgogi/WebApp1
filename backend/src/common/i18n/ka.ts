@@ -402,9 +402,8 @@ export const KA: Record<string, string> = {
   "Counterparties": "კონტრაგენტები",
   "Deferred payment, days": "კონსიგნაცია, დღე",
   "deferredPaymentDays": "კონსიგნაციის ვადა",
-  "The deferred payment term is 1–365 days": "კონსიგნაციის ვადა 1–365 დღეა",
   "Deferred payment is only for clients; ignored": "კონსიგნაცია მხოლოდ კლიენტებისთვისაა; გამოტოვებულია",
-  "Clients only: how many calendar days after the sale the client may pay (1–365). Empty: pays at once.": "მხოლოდ კლიენტებისთვის: გაყიდვიდან რამდენ კალენდარულ დღეში შეუძლია კლიენტს გადახდა (1–365). ცარიელი: იხდის მაშინვე.",
+  "Clients only: how many calendar days after the sale the client may pay (1–3650). Empty: pays at once.": "მხოლოდ კლიენტებისთვის: გაყიდვიდან რამდენ კალენდარულ დღეში შეუძლია კლიენტს გადახდა (1–3650). ცარიელი: იხდის მაშინვე.",
   "Company": "კომპანია",
   "Individual": "ფიზიკური პირი",
   "Client": "კლიენტი",
@@ -839,4 +838,7 @@ export const KA: Record<string, string> = {
   "Counterparty role must be Supplier, Client or Both": "კონტრაგენტის როლი უნდა იყოს მომწოდებელი, კლიენტი ან ორივე",
   "Counterparty name, Counterparty type, Counterparty role, Identification code, VAT status and Status must be filled in for every counterparty; the other columns are optional.": "დასახელება, კონტრაგენტის ტიპი, კონტრაგენტის როლი, საიდენტიფიკაციო კოდი, დღგ სტატუსი და სტატუსი ყველა კონტრაგენტისთვის უნდა იყოს შევსებული; დანარჩენი სვეტები არასავალდებულოა.",
   "This legal form doesn't fit the counterparty type": "ეს სამართლებრივი ფორმა კონტრაგენტის ტიპს არ შეესაბამება",
+  "Enter the deferred payment term in days": "მიუთითეთ კონსიგნაციის ვადა დღეებში",
+  "The term must be greater than 0": "ვადა უნდა იყოს 0-ზე მეტი",
+  "The term can be at most 3650 days": "ვადა არ უნდა აღემატებოდეს 3650 დღეს",
 };

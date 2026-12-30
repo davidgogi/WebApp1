@@ -1,3 +1,4 @@
+import { deferredPaymentProblem } from '../../../shared/counterparties/deferred-payment';
 import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { CategoryPicker } from '../../../shared/counterparties/category-picker/category-picker';
 import { CodeOwnerCheck, codeProblem, georgianCodeHint, normalizeCode } from '../../../shared/counterparties/identification-code';
@@ -320,8 +321,8 @@ export class CounterpartyView implements OnInit {
       return 'This identification code is already used by another counterparty.';
     }
     const days = d.deferredPaymentDays;
-    if (d.counterpartyType !== 'supplier' && d.deferredPayment && (days === null || !Number.isInteger(days) || days < 1 || days > 365)) {
-      return 'Enter the deferred payment term: 1–365 days.';
+    if (d.counterpartyType !== 'supplier' && d.deferredPayment && deferredPaymentProblem(days)) {
+      return deferredPaymentProblem(days);
     }
     return '';
   }
