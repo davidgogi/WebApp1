@@ -24,8 +24,8 @@ server {
   root /usr/share/nginx/html;
   access_log /dev/stdout json_line if=$log_this;
 
-  # Excel imports are up to 5 MB.
-  client_max_body_size 6m;
+  # Counterparty files are up to 10 MB, Excel imports up to 5 MB.
+  client_max_body_size 11m;
 
   # The API lives at /api/... for the browser; the backend itself has no /api prefix.
   # BACKEND_URL is filled in when the container starts (nginx image template, see Dockerfile).
